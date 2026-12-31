@@ -1,17 +1,32 @@
 import * as THREE from "three";
-/** Undo eng_core's tagged Z-up to glTF Y-up conversion for the Z-up viewport. */
+/** Undo Z-up to glTF Y-up conversion (eng_core or SolidCraft) for the Z-up viewport. */
 export function restoreZUpFromGltf(root, assetExtras) {
-    if (typeof assetExtras !== "object" ||
-        assetExtras === null ||
-        assetExtras.upAxisBeforeConversion !== "Z") {
-        return false;
+    if (typeof assetExtras === "object" &&
+        assetExtras !== null &&
+        assetExtras.upAxisBeforeConversion === "Z") {
+        const conversion = root.getObjectByName("EngineeringToolkit_ZupToYup");
+        if (conversion) {
+            conversion.rotateX(Math.PI / 2);
+            root.updateMatrixWorld(true);
+            return true;
+        }
     }
-    const conversion = root.getObjectByName("EngineeringToolkit_ZupToYup");
-    if (!conversion)
-        return false;
-    conversion.rotateX(Math.PI / 2);
-    root.updateMatrixWorld(true);
-    return true;
+    // SolidCraft GLB exports wrap Z-up CAD scenes in a single root node with -90deg X rotation.
+    if (root.children.length === 1) {
+        const single = root.children[0];
+        const q = single.quaternion;
+        const s = Math.SQRT1_2;
+        if (Math.abs(Math.abs(q.x) - s) < 1e-3 &&
+            Math.abs(q.y) < 1e-3 &&
+            Math.abs(q.z) < 1e-3 &&
+            Math.abs(Math.abs(q.w) - s) < 1e-3 &&
+            q.x * q.w < 0) {
+            single.rotateX(Math.PI / 2);
+            root.updateMatrixWorld(true);
+            return true;
+        }
+    }
+    return false;
 }
 function taggedPartId(object) {
     const nodeId = object.userData.nodeId;
@@ -42,10 +57,29 @@ export function discoverSceneParts(root) {
         return Boolean(id) || hasTaggedDescendant;
     };
     visit(root);
+    let container = root;
+    while (tagged.length === 0 &&
+        container.children.length === 1 &&
+        !container.children[0].isMesh &&
+        container.children[0].children.length > 0) {
+        container = container.children[0];
+    }
+    const seenIds = new Set();
+    const uniqueId = (base) => {
+        if (!seenIds.has(base)) {
+            seenIds.add(base);
+            return base;
+        }
+        let n = 2;
+        while (seenIds.has(`${base}_${n}`)) n += 1;
+        const next = `${base}_${n}`;
+        seenIds.add(next);
+        return next;
+    };
     const discovered = tagged.length > 0
         ? tagged
-        : (root.children.length > 0 ? root.children : [root]).map((object, index) => ({
-            id: object.name || `part_${index + 1}`,
+        : (container.children.length > 0 ? container.children : [container]).map((object, index) => ({
+            id: uniqueId(object.name || `part_${index + 1}`),
             object,
         }));
     return discovered.map(({ id, object }) => ({
