@@ -201,6 +201,14 @@ class FdmDfmAdapter:
                 raise AdapterError(f"Invalid workshop profile: {ws_path}")
 
         raw_input = config.get("input_file")
+        requested_nodes = config.get("node_ids")
+        if requested_nodes or (
+            not raw_input
+            and not (context.project_dir / "artifacts" / "latest" / "assembly.stl").is_file()
+            and (context.project_dir / "artifacts" / "latest").is_dir()
+        ):
+            return self._run_batch_nodes(context, config, workshop, backend, timeout_seconds)
+
         mesh_path = (
             safe_project_path(context.project_dir, str(raw_input))
             if raw_input
@@ -269,6 +277,14 @@ class FdmDfmAdapter:
         if "nozzle_diameter" in config:
             nozzle_d = float(as_quantity(config["nozzle_diameter"]).to("mm").magnitude)
             cli_args.append(f"--nozzle-diameter={nozzle_d}")
+
+        bed_preset = str(config.get("bed_preset") or "").strip().lower()
+        bed_dims = {"200mm": 200, "256mm": 256, "300mm": 300}.get(bed_preset)
+        if bed_dims is not None:
+            cli_args.extend([
+                f"--bed-shape=0x0,{bed_dims}x0,{bed_dims}x{bed_dims},0x{bed_dims}",
+                f"--center={bed_dims // 2},{bed_dims // 2}",
+            ])
 
         cli_args.extend(["--output", "dryrun.gcode", mesh_path.name])
         stage_dir = context.run_dir / "stage"
@@ -433,4 +449,163 @@ class FdmDfmAdapter:
                 **provenance_metadata(outcome, verification_status),
             },
             command=outcome.command,
+        )
+
+    def _run_batch_nodes(
+        self,
+        context: AdapterContext,
+        config: dict[str, Any],
+        workshop: Any,
+        backend: str,
+        timeout_seconds: float,
+    ) -> AdapterResult:
+        """Auto-export STLs from artifacts/latest/*.sc, auto-orient flat if needed, and slice all printable parts."""
+        import asyncio
+
+        from ..spine import walk_nodes
+        from .solidcraft_runner import SolidCraftMcpSession
+
+        latest_dir = context.project_dir / "artifacts" / "latest"
+        explicit_nodes = config.get("node_ids")
+        if isinstance(explicit_nodes, list) and explicit_nodes:
+            target_ids = [str(n) for n in explicit_nodes]
+        else:
+            target_ids = [
+                node.id
+                for node, _ in walk_nodes(context.spine.root)
+                if node.kind.value == "part"
+                and node.source is not None
+                and not Path(node.source.script).name.startswith("import_")
+                and not node.id.startswith("fasteners_")
+                and (latest_dir / f"{node.id}.sc").is_file()
+            ]
+        if not target_ids:
+            raise AdapterError("fdm_dfm found no printable part .sc files in artifacts/latest/")
+
+        stl_dir = context.run_dir / "batch_stls"
+        stl_dir.mkdir(parents=True, exist_ok=True)
+        auto_orient = bool(config.get("auto_orient", True))
+
+        async def _export_stls() -> list[tuple[str, Path]]:
+            exported: list[tuple[str, Path]] = []
+            async with SolidCraftMcpSession(
+                [context.project_dir], timeout=120.0, cwd=context.project_dir, probe_contracts=False
+            ) as design:
+                for node_id in target_ids:
+                    sc_file = latest_dir / f"{node_id}.sc"
+                    if not sc_file.is_file():
+                        continue
+                    await design._object_tool("open", {"path": str(sc_file)})
+                    if auto_orient:
+                        meas = await design.measure_async(summary=True)
+                        bbox = (meas.get("total") or {}).get("bbox")
+                        if isinstance(bbox, dict) and "min" in bbox and "max" in bbox:
+                            dx = float(bbox["max"][0]) - float(bbox["min"][0])
+                            dy = float(bbox["max"][1]) - float(bbox["min"][1])
+                            dz = float(bbox["max"][2]) - float(bbox["min"][2])
+                            # Lay tall thin circular/plate parts flat onto XY bed
+                            if dz > 1.5 * dx and dy > 1.5 * dx:
+                                cx = (float(bbox["min"][0]) + float(bbox["max"][0])) / 2.0
+                                cy = (float(bbox["min"][1]) + float(bbox["max"][1])) / 2.0
+                                cz = (float(bbox["min"][2]) + float(bbox["max"][2])) / 2.0
+                                body_names = [
+                                    str(b["name"])
+                                    for b in (meas.get("bodies") or [])
+                                    if isinstance(b, dict) and b.get("name")
+                                ]
+                                if body_names:
+                                    await design.call_command(
+                                        "solid.move",
+                                        {
+                                            "bodies": body_names,
+                                            "origin": [cx, cy, cz],
+                                            "axis": [0, 1, 0],
+                                            "angle": -90,
+                                        },
+                                    )
+                    stl_path = stl_dir / f"{node_id}.stl"
+                    await design.export_stl(stl_path, quality="fine")
+                    exported.append((node_id, stl_path))
+            return exported
+
+        exported_stls = asyncio.run(_export_stls())
+        part_results: list[dict[str, Any]] = []
+        passed = 0
+        failed = 0
+        total_g = 0.0
+        total_s = 0.0
+
+        for node_id, stl_path in exported_stls:
+            sub_dir = context.run_dir / f"part_{node_id}"
+            sub_dir.mkdir(parents=True, exist_ok=True)
+            rel_stl = stl_path.resolve().relative_to(context.project_dir.resolve()).as_posix()
+            sub_params = {
+                **context.parameters,
+                "input_file": rel_stl,
+            }
+            sub_params.pop("node_ids", None)
+            sub_ctx = AdapterContext(
+                project_dir=context.project_dir,
+                spine=context.spine,
+                run_dir=sub_dir,
+                build=context.build,
+                parameters=sub_params,
+                workshop=workshop,
+            )
+            try:
+                res = self.run(sub_ctx)
+                mass = float(res.metrics["filament_mass"].value) if "filament_mass" in res.metrics else 0.0
+                ptime = float(res.metrics["print_time"].value) if "print_time" in res.metrics else 0.0
+                fails = float(res.metrics["fail_findings"].value) if "fail_findings" in res.metrics else 0.0
+                total_g += mass
+                total_s += ptime
+                if fails == 0:
+                    passed += 1
+                else:
+                    failed += 1
+                part_results.append({
+                    "node_id": node_id,
+                    "status": "passed" if fails == 0 else "failed",
+                    "filament_g": round(mass, 2),
+                    "print_time_s": round(ptime, 1),
+                    "layer_count": int(res.metrics["layer_count"].value) if "layer_count" in res.metrics else 0,
+                    "fail_findings": int(fails),
+                })
+            except Exception as exc:
+                failed += 1
+                part_results.append({
+                    "node_id": node_id,
+                    "status": "error",
+                    "error": str(exc),
+                })
+
+        metrics: dict[str, Quantity] = {
+            "passed_part_count": Quantity(value=float(passed), unit="count"),
+            "failed_part_count": Quantity(value=float(failed), unit="count"),
+            "total_filament_mass": Quantity(value=round(total_g, 2), unit="g"),
+            "total_print_time": Quantity(value=round(total_s, 1), unit="s"),
+        }
+        report_path = context.run_dir / "slicer-dfm-batch-report.json"
+        report_path.write_text(
+            json.dumps({"adapter": self.name, "parts": part_results}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        report_art = make_artifact(
+            report_path, context.project_dir, "slicer-dfm-report", "application/json"
+        )
+        req_results, verification_status = evaluate_adapter_requirements(
+            context.spine, self.name, metrics, [report_art.path]
+        )
+        return AdapterResult(
+            metrics=metrics,
+            requirement_results=req_results,
+            artifacts=[report_art],
+            inputs=[],
+            metadata={
+                "available": True,
+                "mode": "batch_nodes",
+                "parts": part_results,
+                "verification_status": verification_status,
+            },
+            command=["prusa-slicer", "--batch"],
         )

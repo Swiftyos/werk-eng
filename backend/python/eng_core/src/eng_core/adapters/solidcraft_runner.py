@@ -1326,11 +1326,14 @@ async def _run_python_async(request: dict[str, Any]) -> dict[str, Any]:
             stdout_buf = io.StringIO()
             with contextlib.redirect_stdout(stdout_buf):
                 if isinstance(code, str) and code:
+                    from eng_core import cad_helpers as _cad_helpers
+
                     ns: dict[str, Any] = {
                         "__name__": "__solidcraft_script__",
                         "design": design,
                         "parameters": parameters,
                         "project_dir": project_dir,
+                        "helpers": _cad_helpers,
                     }
                     exec(compile(code, "<solidcraft_python>", "exec"), ns)
                 else:
@@ -1369,6 +1372,27 @@ async def _run_python_async(request: dict[str, Any]) -> dict[str, Any]:
             await design.save(design_target)
             design_out = str(design_target)
 
+        views: list[dict[str, str]] = []
+        if request.get("capture_views"):
+            for view_name in ("isometric", "front", "top"):
+                view_target = _resolve_confined_output(
+                    project_dir, f".engbench_preview/view_{view_name}.png"
+                )
+                try:
+                    await design._call_tool(
+                        "screenshot",
+                        {
+                            "path": str(view_target),
+                            "view": view_name,
+                            "width": 1024,
+                            "height": 768,
+                        },
+                    )
+                    if view_target.is_file():
+                        views.append({"view": view_name, "path": str(view_target)})
+                except Exception:
+                    pass
+
         return {
             "ok": True,
             "operation": "run_python",
@@ -1380,6 +1404,7 @@ async def _run_python_async(request: dict[str, Any]) -> dict[str, Any]:
             "preview_glb_path": preview_glb_path,
             "step_path": step_out,
             "design_path": design_out,
+            "views": views,
             "solidcraft_version": design.server_version,
             "solidcraft_mcp_protocol": design.protocol_version,
         }

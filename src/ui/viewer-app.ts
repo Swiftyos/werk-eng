@@ -550,6 +550,24 @@ el.retryBtn.addEventListener('click', () => {
   else discoverAndLoad(el.pathInput.value.trim() || undefined);
 });
 
+// Auto-reload the active 3D model when an agent rebuilds or exports a preview
+mod.onEvent?.((eventName: string, payload: unknown) => {
+  if (eventName !== 'viewer.reload') return;
+  const info = payload && typeof payload === 'object' ? (payload as {path?: string; projectPath?: string}) : {};
+  const activePath = state.activeModel?.gltfPath || '';
+  if (!activePath) return;
+  const changed = typeof info.path === 'string' ? info.path : '';
+  const proj = typeof info.projectPath === 'string' ? info.projectPath : '';
+  if (
+    !changed ||
+    activePath === changed ||
+    activePath.startsWith(changed + '/') ||
+    (proj && activePath.startsWith(proj + '/'))
+  ) {
+    void loadModel(state.activeModel!);
+  }
+});
+
 /* ── Boot ── */
 (async () => {
   let prefs = {};

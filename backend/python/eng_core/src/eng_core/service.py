@@ -185,9 +185,6 @@ class EngineeringService:
 
     def _load_and_validate(self) -> tuple[Spine | None, ValidationReport]:
         store = self._ensure_store()
-        yaml_file = self.project_dir / "spine.yaml"
-        if yaml_file.is_file():
-            return validate_project(self.project_dir)
         if store is not None:
             try:
                 _, head_rev = store.head()

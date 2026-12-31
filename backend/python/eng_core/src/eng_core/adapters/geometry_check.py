@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from ..geometry import BuiltNode, Geometry, json_value
 from ..models import Artifact, Quantity, RequirementResult, Transform
@@ -123,6 +125,15 @@ class GeometryCheckAdapter:
             if environment.get("PYTHONPATH")
             else ""
         )
+        sc_assembly = (
+            context.project_dir
+            / "artifacts"
+            / "latest"
+            / f"{context.spine.root.id}.sc"
+        )
+        if config.get("interference_engine") == "solidcraft" and sc_assembly.is_file():
+            return self._run_solidcraft_fast_check(context, sc_assembly, report_path)
+
         try:
             completed = subprocess.run(
                 command,
@@ -132,11 +143,13 @@ class GeometryCheckAdapter:
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=120,
+                timeout=int(config.get("timeout_seconds", 120)),
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
-            raise AdapterError("geometry_check exceeded 120s") from exc
+            if sc_assembly.is_file():
+                return self._run_solidcraft_fast_check(context, sc_assembly, report_path)
+            raise AdapterError("geometry_check exceeded timeout") from exc
         except OSError as exc:
             raise AdapterError(f"geometry_check failed to launch: {exc}") from exc
         outcome = ExecutionOutcome(
@@ -190,4 +203,88 @@ class GeometryCheckAdapter:
                 "hollowness_audit": report.get("hollowness_audit", []),
             },
             command=command,
+        )
+
+    def _run_solidcraft_fast_check(
+        self,
+        context: AdapterContext,
+        sc_assembly: Path,
+        report_path: Path,
+    ) -> AdapterResult:
+        """Fast SolidCraft native Rust B-rep interference check separating cross-part vs internal vendor overlaps."""
+        from .runtime import evaluate_adapter_requirements
+        from .solidcraft_runner import SolidCraftMcpSession
+
+        async def _probe() -> dict[str, Any]:
+            async with SolidCraftMcpSession(
+                [context.project_dir], timeout=90.0, cwd=context.project_dir, probe_contracts=False
+            ) as design:
+                await design._object_tool("open", {"path": str(sc_assembly)})
+                inter = await design.call_command("inspect.interference", {})
+                meas = await design.measure_async(summary=True)
+                return {"interference": inter, "measure": meas}
+
+        raw = asyncio.run(_probe())
+        inter = raw["interference"]
+        meas = raw["measure"]
+        cross_pairs: list[dict[str, Any]] = []
+        internal_overlaps: list[dict[str, Any]] = []
+        for item in inter.get("interferences") or []:
+            pa = (item.get("a_part") or {}).get("path") or [item.get("a")]
+            pb = (item.get("b_part") or {}).get("path") or [item.get("b")]
+            root_a = str(pa[0]) if pa else str(item.get("a"))
+            root_b = str(pb[0]) if pb else str(item.get("b"))
+            entry = {
+                "a": root_a,
+                "b": root_b,
+                "volume_mm3": round(float(item.get("volume_mm3", 0.0)), 6),
+            }
+            if root_a == root_b:
+                internal_overlaps.append(entry)
+            else:
+                cross_pairs.append(entry)
+
+        total = meas.get("total") or {}
+        metrics: dict[str, Quantity] = {
+            "interference_pair_count": Quantity(value=float(len(cross_pairs)), unit="count"),
+            "internal_vendor_overlap_count": Quantity(
+                value=float(len(internal_overlaps)), unit="count"
+            ),
+            "checked_pair_count": Quantity(
+                value=float(inter.get("checked", 0)), unit="count"
+            ),
+            "body_count": Quantity(
+                value=float(len(meas.get("bodies") or [])), unit="count"
+            ),
+            "volume": Quantity(
+                value=float(total.get("volume_mm3", 0.0)), unit="mm**3"
+            ),
+        }
+
+        report_payload = {
+            "adapter": self.name,
+            "engine": "solidcraft_native",
+            "metrics": {k: v.model_dump(mode="json") for k, v in metrics.items()},
+            "interference_pairs": cross_pairs,
+            "internal_vendor_overlaps": internal_overlaps,
+        }
+        report_path.write_text(
+            json.dumps(report_payload, indent=2) + "\n", encoding="utf-8"
+        )
+        artifact = self._artifact(report_path, context.project_dir, "solver-report")
+        results, verification_status = evaluate_adapter_requirements(
+            context.spine, self.name, metrics, [artifact.path]
+        )
+        return AdapterResult(
+            metrics=metrics,
+            requirement_results=results,
+            artifacts=[artifact],
+            inputs=[],
+            metadata={
+                "engine": "solidcraft_native",
+                "verification_status": verification_status,
+                "interference_pairs": cross_pairs,
+                "internal_vendor_overlaps": internal_overlaps,
+            },
+            command=["solidcraft-cli", "mcp", "inspect.interference"],
         )

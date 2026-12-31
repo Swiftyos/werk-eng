@@ -279,11 +279,14 @@ class _PooledSession:
             stdout_buf = io.StringIO()
             with contextlib.redirect_stdout(stdout_buf):
                 if isinstance(code, str) and code:
+                    from . import cad_helpers as _cad_helpers
+
                     ns: dict[str, Any] = {
                         "__name__": "__solidcraft_interactive__",
                         "design": session,
                         "parameters": parameters,
                         "project_dir": self.project,
+                        "helpers": _cad_helpers,
                     }
                     exec(compile(code, "<solidcraft_python>", "exec"), ns)
                 else:

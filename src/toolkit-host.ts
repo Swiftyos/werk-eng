@@ -767,6 +767,44 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     return response.result;
   }
 
+  async function runBackendPythonModule(
+    moduleName: string,
+    requestBody: Record<string, unknown>,
+    context?: ModToolRunContext,
+    timeoutSeconds = 120,
+  ): Promise<Record<string, unknown>> {
+    const scope: WorkspaceScopeInput | undefined = context
+      ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
+      : undefined;
+    const cfg = configuration(scope);
+    const venvPython = path.join(cfg.root, '.venv', 'bin', 'python');
+    const hasVenv = await stat(venvPython).then(s => s.isFile()).catch(() => false);
+    const tmpDir = path.join(os.tmpdir(), 'werk-engcore-' + randomUUID());
+    await mkdir(tmpDir, {recursive: true});
+    const reqPath = path.join(tmpDir, 'request.json');
+    try {
+      await writeFile(reqPath, JSON.stringify(requestBody), 'utf8');
+      const cmd = hasVenv ? venvPython : 'uv';
+      const args = hasVenv
+        ? ['-m', moduleName, '--request', reqPath]
+        : ['run', 'python', '-m', moduleName, '--request', reqPath];
+      const {stdout, stderr} = await execFileAsync(cmd, args, {
+        cwd: cfg.root,
+        env: augmentedEnv(),
+        timeout: (timeoutSeconds + 30) * 1000,
+        maxBuffer: 16 * 1024 * 1024,
+        signal: context?.signal,
+      });
+      const parsed = JSON.parse(stdout.trim()) as Record<string, unknown>;
+      if (stderr && stderr.trim()) {
+        parsed.stderr = stderr.trim().slice(-4000);
+      }
+      return parsed;
+    } finally {
+      await rm(tmpDir, {recursive: true, force: true}).catch(() => undefined);
+    }
+  }
+
   async function runSolidCraftPython(
     input: Record<string, unknown>,
     context?: ModToolRunContext,
@@ -778,21 +816,6 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       type: 'directory',
       scope,
     });
-    const cfg = configuration(scope);
-    const venvPython = path.join(cfg.root, '.venv', 'bin', 'python');
-    const hasVenv = await stat(venvPython).then(s => s.isFile()).catch(() => false);
-    const runnerScript = path.join(
-      cfg.root,
-      'python',
-      'eng_core',
-      'src',
-      'eng_core',
-      'adapters',
-      'solidcraft_runner.py',
-    );
-    const tmpDir = path.join(os.tmpdir(), 'werk-solidcraft-' + randomUUID());
-    await mkdir(tmpDir, {recursive: true});
-    const reqPath = path.join(tmpDir, 'request.json');
     const timeoutSeconds =
       typeof input.timeoutSeconds === 'number' && input.timeoutSeconds > 0
         ? input.timeoutSeconds
@@ -810,31 +833,21 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       ...(typeof input.previewQuality === 'string' ? {preview_quality: input.previewQuality} : {}),
       ...(typeof input.exportStepPath === 'string' && input.exportStepPath.trim() ? {export_step_path: input.exportStepPath} : {}),
       ...(typeof input.saveDesignPath === 'string' && input.saveDesignPath.trim() ? {save_design_path: input.saveDesignPath} : {}),
+      ...(typeof input.captureViews === 'boolean' ? {capture_views: input.captureViews} : {}),
       ...(typeof input.strictNames === 'boolean' ? {strict_names: input.strictNames} : {}),
       ...(typeof input.failOnBooleanRetry === 'boolean' ? {fail_on_boolean_retry: input.failOnBooleanRetry} : {}),
       timeout: timeoutSeconds,
     };
-    try {
-      await writeFile(reqPath, JSON.stringify(requestBody), 'utf8');
-      const cmd = hasVenv ? venvPython : 'uv';
-      const args = hasVenv
-        ? ['-m', 'eng_core.adapters.solidcraft_runner', '--request', reqPath]
-        : ['run', 'python', runnerScript, '--request', reqPath];
-      const {stdout, stderr} = await execFileAsync(cmd, args, {
-        cwd: cfg.root,
-        env: augmentedEnv(),
-        timeout: (timeoutSeconds + 30) * 1000,
-        maxBuffer: 16 * 1024 * 1024,
-        signal: context?.signal,
-      });
-      const parsed = JSON.parse(stdout.trim()) as Record<string, unknown>;
-      if (stderr && stderr.trim()) {
-        parsed.stderr = stderr.trim().slice(-4000);
-      }
-      return parsed;
-    } finally {
-      await rm(tmpDir, {recursive: true, force: true}).catch(() => undefined);
+    const parsed = await runBackendPythonModule(
+      'eng_core.adapters.solidcraft_runner',
+      requestBody,
+      context,
+      timeoutSeconds,
+    );
+    if (typeof parsed.preview_glb_path === 'string' && parsed.preview_glb_path) {
+      ctx.emit('viewer.reload', {path: parsed.preview_glb_path, projectPath});
     }
+    return parsed;
   }
 
   function registerRpc() {
@@ -1293,11 +1306,134 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         additionalProperties: false,
       },
       readOnly: false,
-      run: (input, context) => directEngineering('eng_build', {
+      run: async (input, context) => {
+        const projectPath = text(input.projectPath, 'projectPath', 4096);
+        const result = await directEngineering('eng_build', {
+          project_path: projectPath,
+          ...(typeof input.nodeId === 'string' && input.nodeId.trim() ? {node_id: input.nodeId.trim()} : {}),
+          ...(typeof input.force === 'boolean' ? {force: input.force} : {}),
+        }, context);
+        ctx.emit('viewer.reload', {path: projectPath, projectPath});
+        return result;
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_run',
+      description: 'Run any eng-bench solver or DFM adapter (geometry_check, fdm_dfm, geometric_dfm, materials, standard_parts, etc.) on an engineering project.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
+          adapter: {type: 'string', description: 'Adapter ID (e.g. geometry_check, fdm_dfm, geometric_dfm, materials)'},
+          parameters: {type: 'object', description: 'Optional adapter parameters (e.g. {interference_engine: "solidcraft"} or {bed_preset: "256mm"})'},
+          forceBuild: {type: 'boolean', description: 'Force CAD rebuild before running the adapter'},
+        },
+        required: ['projectPath', 'adapter'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: (input, context) => directEngineering('eng_run', {
         project_path: text(input.projectPath, 'projectPath', 4096),
-        ...(typeof input.nodeId === 'string' && input.nodeId.trim() ? {node_id: input.nodeId.trim()} : {}),
-        ...(typeof input.force === 'boolean' ? {force: input.force} : {}),
+        adapter: text(input.adapter, 'adapter', 80),
+        ...(input.parameters && typeof input.parameters === 'object' ? {parameters: input.parameters} : {}),
+        ...(typeof input.forceBuild === 'boolean' ? {force_build: input.forceBuild} : {}),
       }, context),
+    });
+    ctx.tools.register({
+      name: 'engbench_parts_search',
+      description: 'Search real vendor CAD catalogs (FreeCAD-library, electronic-parts-3d) for off-the-shelf STEP parts (motors, encoders, PCBs, bearings, connectors). Read-only.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: {type: 'string', description: 'Search query (e.g. "ESP32", "608ZZ", "motor", "rotatory-encoder")'},
+          provider: {type: 'string', enum: ['auto', 'freecad_library', 'electronic_parts_3d', '3dfindit', 'misumi_incad']},
+          stepOnly: {type: 'boolean', description: 'Filter to .step/.stp CAD files (default: true)'},
+          limit: {type: 'number', description: 'Max results (1-30, default: 10)'},
+        },
+        required: ['query'],
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: (input, context) => runBackendPythonModule('eng_core.standard_parts_cli', {
+        operation: 'search',
+        query: text(input.query, 'query', 200),
+        ...(typeof input.provider === 'string' ? {provider: input.provider} : {}),
+        ...(typeof input.stepOnly === 'boolean' ? {step_only: input.stepOnly} : {}),
+        ...(typeof input.limit === 'number' ? {limit: input.limit} : {}),
+      }, context, 60),
+    });
+    ctx.tools.register({
+      name: 'engbench_parts_import',
+      description: 'Download and SHA-256 verify a vendor STEP part into project parts/, generate its SolidCraft loader script, and auto-measure its exact B-rep bounding box, size_mm, center_mm, and principal_axis.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
+          provider: {type: 'string', enum: ['freecad_library', 'electronic_parts_3d', '3dfindit', 'misumi_incad']},
+          partId: {type: 'string', description: 'Exact part_id returned by engbench_parts_search'},
+          query: {type: 'string', description: 'Optional search query used to locate the part'},
+          generateLoader: {type: 'boolean', description: 'Generate scripts/import_*.py loader (default: true)'},
+          measure: {type: 'boolean', description: 'Auto-measure exact B-rep bbox and principal axis in SolidCraft (default: true)'},
+        },
+        required: ['projectPath', 'provider', 'partId'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const scope: WorkspaceScopeInput | undefined = context
+          ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
+          : undefined;
+        const projectPath = await confinedPath(input.projectPath, 'projectPath', {
+          type: 'directory',
+          scope,
+        });
+        return runBackendPythonModule('eng_core.standard_parts_cli', {
+          operation: 'import',
+          project_dir: projectPath,
+          provider: text(input.provider, 'provider', 60),
+          part_id: text(input.partId, 'partId', 400),
+          ...(typeof input.query === 'string' && input.query.trim() ? {query: input.query.trim()} : {}),
+          ...(typeof input.generateLoader === 'boolean' ? {generate_loader: input.generateLoader} : {}),
+          ...(typeof input.measure === 'boolean' ? {measure: input.measure} : {}),
+        }, context, 120);
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_project_history',
+      description: 'Inspect or manage SQLite .engbench/project.db revisions: view log/branches, diff two revisions, checkout an earlier revision, or export spine.yaml.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
+          action: {type: 'string', enum: ['log', 'diff', 'checkout', 'export_yaml']},
+          ref: {type: 'string', description: 'Revision ID, branch, or tag (default: HEAD)'},
+          fromRef: {type: 'string', description: 'Base revision for action=diff'},
+          toRef: {type: 'string', description: 'Target revision for action=diff (default: HEAD)'},
+          limit: {type: 'number', description: 'Max revisions for action=log (default: 20)'},
+          outputPath: {type: 'string', description: 'Project-relative output path for action=export_yaml (default: spine.yaml)'},
+        },
+        required: ['projectPath', 'action'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const scope: WorkspaceScopeInput | undefined = context
+          ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
+          : undefined;
+        const projectPath = await confinedPath(input.projectPath, 'projectPath', {
+          type: 'directory',
+          scope,
+        });
+        return runBackendPythonModule('eng_core.project_history_cli', {
+          project_dir: projectPath,
+          action: text(input.action, 'action', 40),
+          ...(typeof input.ref === 'string' && input.ref.trim() ? {ref: input.ref.trim()} : {}),
+          ...(typeof input.fromRef === 'string' && input.fromRef.trim() ? {from_ref: input.fromRef.trim()} : {}),
+          ...(typeof input.toRef === 'string' && input.toRef.trim() ? {to_ref: input.toRef.trim()} : {}),
+          ...(typeof input.limit === 'number' ? {limit: input.limit} : {}),
+          ...(typeof input.outputPath === 'string' && input.outputPath.trim() ? {output_path: input.outputPath.trim()} : {}),
+        }, context, 60);
+      },
     });
     ctx.tools.register({
       name: 'engbench_cad_list_tools',
@@ -1356,6 +1492,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           previewQuality: {type: 'string', enum: ['standard', 'fine', 'finest']},
           exportStepPath: {type: 'string', description: 'Optional project-relative AP242 Ed2 STEP output path'},
           saveDesignPath: {type: 'string', description: 'Optional project-relative native .sc design output path'},
+          captureViews: {type: 'boolean', description: 'Capture isometric, front, and top preview PNGs into .engbench_preview/'},
           strictNames: {type: 'boolean', description: 'Reject duplicate body/sketch/component names (default: true)'},
           failOnBooleanRetry: {type: 'boolean', description: 'Fail immediately on SolidCraft Boolean retry warnings (default: false)'},
           timeoutSeconds: {type: 'number', description: 'Execution timeout in seconds (default: 120)'},
@@ -1425,6 +1562,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
             tool_name: 'measure',
             arguments: {summary: true},
           }, context);
+          ctx.emit('viewer.reload', {path: target, projectPath});
           return {glbPath: target, quality, exported, measure: measured};
         }
         throw new Error('Unsupported engbench_cad_session action: ' + action);

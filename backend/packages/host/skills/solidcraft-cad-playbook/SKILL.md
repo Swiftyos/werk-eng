@@ -11,6 +11,21 @@ Follow this playbook whenever building or modifying SolidCraft CAD parts and ass
 2. **MCP `run_script` (TypeScript Code Mode):** When calling MCP directly without Python, batch multi-feature geometry + loops + inline `expect({volume_mm3, bodies, bbox})` checks in one `run_script` call with `steps: false, rollback_on_read_error: true`.
 3. **MCP `batch` + Core 11 tools:** Keep sessions on the default 11 Core tools (never `--all-tools`); all 42 tools remain callable by name. Use `conjure_mode` when you want automatic isometric PNGs + rollback per step.
 
+## Pre-bound `helpers` & exact parameter gotchas
+
+Inside `engbench_cad_run_python`, `helpers` (`eng_core.cad_helpers`) is pre-bound alongside `design` and `parameters`:
+- `helpers.screw_boss(design, target, [x, y, z], size="M3", height=12.0, fit="print")`
+- `helpers.pcb_standoffs(design, target, [cx, cy], [dx, dy], base_z=..., height=..., size="M2.5")`
+- `helpers.bolt_circle_points([cx, cy], diameter, count, start_angle_deg=0)`
+- `helpers.loft_airfoil_blade(design, hub_origin=[x, y, z], stations=[...], body_name="blade_0")`
+- `helpers.array_blades(design, "blade_0", origin=[x, y, z], axis=[1, 0, 0], count=7)`
+- `helpers.insert_iso_fasteners(design, "socket_head_cap_screw", "M3", placements=[...], length=10, name="...")`
+- Exact SolidCraft v0.78 parameter traps:
+  - `sketch.create`: pass `plane={"origin": [x, y, z], "x_dir": [...], "y_dir": [...]}` (never top-level `origin=`).
+  - `appearance.assign`: pass `bodies=["name1", ...]` (never `body="..."`, which only disambiguates `faces`).
+  - `parts.insert`: omit `material` for default ISO steel (do not pass `material="A2"`).
+  - For real vendor STEP models, call `engbench_parts_search` and `engbench_parts_import` (which auto-measures exact `bbox`, `size_mm`, and `principal_axis`).
+
 ## Compact command vocabulary cheat-sheet
 
 Use these exact command IDs and typed `design.cmd.*` paths to avoid discovery calls:
