@@ -343,8 +343,19 @@ export function createViewBar({
   dragOverlayEl.addEventListener('pointerup', endPointerDrag);
   dragOverlayEl.addEventListener('pointercancel', endPointerDrag);
 
-  // Track camera changes for Reset pill
+  // Track camera changes for Reset pill (ignore programmatic resets & damping settle)
+  let suppressCameraTrackUntil = 0;
+  const resetCameraToHome = () => {
+    suppressCameraTrackUntil = performance.now() + 350;
+    if (typeof viewport.fitToView === 'function') {
+      viewport.fitToView();
+    } else if (typeof (viewport as any).resetView === 'function') {
+      (viewport as any).resetView();
+    }
+    s.cameraMoved = false;
+  };
   viewport.controls?.addEventListener('change', () => {
+    if (performance.now() < suppressCameraTrackUntil) return;
     if (!s.cameraMoved) {
       s.cameraMoved = true;
       const resetBtn = container.querySelector('.v-reset');
@@ -365,6 +376,7 @@ export function createViewBar({
 
   const resetAll = () => {
     stopSectionDrag();
+    s.openTool = null;
     s.explode = 0;
     viewport.setExplode(0);
     s.section.active = false;
@@ -378,8 +390,7 @@ export function createViewBar({
       s.upAxis = 'Z';
       viewport.setUpAxis?.('Z');
     }
-    viewport.resetView();
-    s.cameraMoved = false;
+    resetCameraToHome();
     persistPrefs();
     render();
   };
@@ -538,8 +549,7 @@ export function createViewBar({
     homeRow.className = 'v-views-row';
     homeRow.innerHTML = `<span>Home</span><span class="v-key">4</span>`;
     homeRow.addEventListener('click', () => {
-      viewport.resetView();
-      s.cameraMoved = false;
+      resetCameraToHome();
       render();
     });
 
@@ -1842,8 +1852,7 @@ export function createViewBar({
     else if (key === '2') viewport.turnTo([0, -0.001, 1]);
     else if (key === '3') viewport.turnTo([0, -1, 0]);
     else if (key === '4') {
-      viewport.resetView();
-      s.cameraMoved = false;
+      resetCameraToHome();
       render();
     } else if (key === '0') resetAll();
     else if (key === 'f') viewport.fitCurrentView();
