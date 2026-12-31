@@ -15,6 +15,7 @@ import {
   collectAllSidecarRoots,
   existingDirectories,
   getWorkspaceProjectRoots,
+  hasProjectStoreSync,
   isPathWithin,
   parseRootLines,
   readSpineSummary,
@@ -1051,11 +1052,9 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       const workspaceId = workspace.id || undefined;
       const selected = await confinedPath(body.path, 'path', {type: 'directory', scope});
       const canonical = await realpath(selected);
-      await stat(path.join(canonical, 'spine.yaml')).then(info => {
-        if (!info.isFile()) throw new Error('spine.yaml is not a file');
-      }).catch(() => {
-        throw new Error('Selected project does not contain spine.yaml');
-      });
+      if (!hasProjectStoreSync(canonical)) {
+        throw new Error('Selected project does not contain .engbench/project.db or spine.yaml');
+      }
       selectedStorage(workspaceId).set('selectedProject', canonical);
       const summary = await readSpineSummary(canonical);
       const project = {path: canonical, name: summary.name, ...(summary.description ? {description: summary.description} : {})};
@@ -1181,7 +1180,13 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       const body = record(payload);
       const scope = scopeFromPayload(body);
       const projectPath = await confinedPath(body.path, 'path', {type: 'directory', scope});
-      await ctx.ui.openFile(path.join(projectPath, 'spine.yaml'));
+      const yamlPath = path.join(projectPath, 'spine.yaml');
+      const hasYaml = await stat(yamlPath).then(i => i.isFile()).catch(() => false);
+      if (hasYaml) {
+        await ctx.ui.openFile(yamlPath);
+      } else {
+        await ctx.ui.openRailPage('engineering');
+      }
       return {ok: true};
     });
   }

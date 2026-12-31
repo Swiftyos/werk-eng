@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
 import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
@@ -74,6 +75,10 @@ function findNearestSpine(startDir: string, stopRoot?: string): string | null {
   let cur = path.resolve(startDir);
   const rootLimit = stopRoot ? path.resolve(stopRoot) : path.parse(cur).root;
   for (let i = 0; i < 5; i++) {
+    const dbCandidate = path.join(cur, '.engbench', 'project.db');
+    if (fs.existsSync(dbCandidate) && fs.statSync(dbCandidate).isFile()) {
+      return dbCandidate;
+    }
     const candidate = path.join(cur, 'spine.yaml');
     if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
       return candidate;
@@ -150,6 +155,9 @@ function discoverModels(inputPath: string): {rootPath: string; models: Discovere
     if (path.basename(resolved) === 'spine.yaml') {
       return discoverModels(path.dirname(resolved));
     }
+    if (path.basename(resolved) === 'project.db' && path.basename(path.dirname(resolved)) === '.engbench') {
+      return discoverModels(path.dirname(path.dirname(resolved)));
+    }
     throw new Error(`Unsupported file type: ${path.basename(resolved)}. Select a folder, spine.yaml, .gltf, .glb, or .step/.stp file.`);
   }
 
@@ -201,7 +209,82 @@ function discoverModels(inputPath: string): {rootPath: string; models: Discovere
  * Lightweight parser for SolidCraft spine.yaml extracting project info and per-part
  * material, color, part_number, and description without external YAML dependencies.
  */
+function parseSpineSqlite(dbPath: string): ParsedSpine {
+  const result: ParsedSpine = {parts: {}};
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(dbPath, {readOnly: true});
+    const rev = (db
+      .prepare(
+        `SELECT r.revision_id, r.project_json
+         FROM refs f
+         JOIN revisions r ON r.revision_id = f.revision_id
+         WHERE f.name = 'refs/heads/main'
+         LIMIT 1`,
+      )
+      .get() as {revision_id?: string; project_json?: string} | undefined)
+      ?? (db
+        .prepare(
+          `SELECT revision_id, project_json
+           FROM revisions
+           ORDER BY created_at DESC
+           LIMIT 1`,
+        )
+        .get() as {revision_id?: string; project_json?: string} | undefined);
+    if (!rev?.revision_id) return result;
+    if (rev.project_json) {
+      const proj = JSON.parse(rev.project_json) as {name?: unknown; description?: unknown};
+      if (typeof proj.name === 'string' && proj.name.trim()) result.projectName = proj.name.trim();
+      if (typeof proj.description === 'string' && proj.description.trim()) result.projectDescription = proj.description.trim();
+    }
+    const rows = db
+      .prepare(
+        `SELECT rn.node_id, no.payload_json
+         FROM revision_nodes rn
+         JOIN node_objects no ON no.subtree_hash = rn.subtree_hash
+         WHERE rn.revision_id = ?`,
+      )
+      .all(rev.revision_id) as Array<{node_id: string; payload_json: string}>;
+    for (const row of rows) {
+      try {
+        const payload = JSON.parse(row.payload_json) as {
+          description?: unknown;
+          metadata?: Record<string, unknown>;
+          parameters?: Record<string, unknown>;
+        };
+        const meta = payload.metadata && typeof payload.metadata === 'object' ? payload.metadata : {};
+        const params = payload.parameters && typeof payload.parameters === 'object' ? payload.parameters : {};
+        const entry: ParsedSpine['parts'][string] = {id: row.node_id};
+        if (typeof payload.description === 'string' && payload.description.trim()) entry.description = payload.description.trim();
+        const mat = meta.material ?? params.material;
+        if (typeof mat === 'string' && mat.trim()) entry.material = mat.trim();
+        const col = meta.color ?? params.color;
+        if (typeof col === 'string' && col.trim()) entry.color = col.trim();
+        const pn = meta.part_number ?? meta.partNumber ?? params.part_number;
+        if (typeof pn === 'string' && pn.trim()) entry.partNumber = pn.trim();
+        if (Object.keys(entry).length > 1) {
+          result.parts[row.node_id] = entry;
+        }
+      } catch {
+        // skip malformed node payload
+      }
+    }
+    return result;
+  } catch {
+    return result;
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      // ignore
+    }
+  }
+}
+
 function parseSpineYaml(spinePath: string): ParsedSpine {
+  if (spinePath.endsWith('.db')) {
+    return parseSpineSqlite(spinePath);
+  }
   const result: ParsedSpine = {parts: {}};
   let raw: string;
   try {

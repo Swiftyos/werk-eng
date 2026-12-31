@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {readdir, readFile, realpath, stat} from 'node:fs/promises';
 import path from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
 import type {HostModContext, ModWorkspaceDir, ModWorkspaceInfo} from './types/werk.d.ts';
 
 export interface ResolvedWorkspace {
@@ -245,9 +246,75 @@ function stripYamlQuotes(value: string): string {
   return trimmed;
 }
 
+export function projectDbPath(projectPath: string): string {
+  return path.join(projectPath, '.engbench', 'project.db');
+}
+
+export function hasProjectStoreSync(projectPath: string): boolean {
+  const dbPath = projectDbPath(projectPath);
+  try {
+    if (fs.existsSync(dbPath) && fs.statSync(dbPath).isFile()) return true;
+  } catch {
+    // ignore
+  }
+  const yamlPath = path.join(projectPath, 'spine.yaml');
+  try {
+    return fs.existsSync(yamlPath) && fs.statSync(yamlPath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+export function readProjectDbSummary(
+  projectPath: string,
+): {name: string; description?: string} | null {
+  const dbPath = projectDbPath(projectPath);
+  if (!fs.existsSync(dbPath)) return null;
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(dbPath, {readOnly: true});
+    const row = db
+      .prepare(
+        `SELECT r.project_json
+         FROM refs f
+         JOIN revisions r ON r.revision_id = f.revision_id
+         WHERE f.name = 'refs/heads/main'
+         LIMIT 1`,
+      )
+      .get() as {project_json?: string} | undefined
+      ?? (db
+        .prepare(
+          `SELECT project_json
+           FROM revisions
+           ORDER BY created_at DESC
+           LIMIT 1`,
+        )
+        .get() as {project_json?: string} | undefined);
+    if (!row?.project_json) return null;
+    const project = JSON.parse(row.project_json) as {name?: unknown; description?: unknown};
+    const name = typeof project.name === 'string' && project.name.trim()
+      ? project.name.trim()
+      : path.basename(projectPath);
+    const description = typeof project.description === 'string' && project.description.trim()
+      ? project.description.trim()
+      : undefined;
+    return {name, description};
+  } catch {
+    return null;
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export async function readSpineSummary(
   projectPath: string,
 ): Promise<{name: string; description?: string}> {
+  const dbSummary = readProjectDbSummary(projectPath);
+  if (dbSummary) return dbSummary;
   try {
     const source = await readFile(path.join(projectPath, 'spine.yaml'), 'utf8');
     const projectBlock = source.split(/\nroot:/, 1)[0];
@@ -316,8 +383,10 @@ export async function scanWorkspaceProjects(
     } catch {
       return;
     }
-    const spine = entries.find(entry => entry.isFile() && entry.name === 'spine.yaml');
-    if (spine && !seenProjects.has(directory)) {
+    const hasYaml = entries.some(entry => entry.isFile() && entry.name === 'spine.yaml');
+    const hasDb = entries.some(entry => entry.isDirectory() && entry.name === '.engbench')
+      && fs.existsSync(projectDbPath(directory));
+    if ((hasDb || hasYaml) && !seenProjects.has(directory)) {
       seenProjects.add(directory);
       const summary = await readSpineSummary(directory);
       const rel = path.relative(rootDir, directory) || '.';
