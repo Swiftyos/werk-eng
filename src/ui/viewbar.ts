@@ -1592,11 +1592,13 @@ export function createViewBar({
       }
 
       listEl.replaceChildren(frag);
+      listEl.appendChild(footerWrap);
     };
 
-    populateList();
+    const footerWrap = document.createElement('div');
+    footerWrap.className = 'v-parts-footer-wrap';
 
-    // ── Bottom Summary Footer (Total weight, Overall size, Units) ──
+    // ── Scrollable Summary Footer (Total weight, Overall size, Units) ──
     const summaryEl = document.createElement('div');
     summaryEl.className = 'v-parts-summary';
 
@@ -1665,7 +1667,7 @@ export function createViewBar({
       render();
     });
     addSummaryRow('Units', unitsSel);
-    pop.appendChild(summaryEl);
+    footerWrap.appendChild(summaryEl);
 
     // ── Collapsible Joints Section ──
     const joints: Array<{id: string; name: string; value: number; unit: string}> =
@@ -1716,9 +1718,10 @@ export function createViewBar({
         }
         jointsEl.appendChild(jList);
       }
-      pop.appendChild(jointsEl);
+      footerWrap.appendChild(jointsEl);
     }
 
+    populateList();
     return pop;
   };
 
