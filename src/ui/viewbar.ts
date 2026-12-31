@@ -1109,16 +1109,26 @@ export function createViewBar({
 
     const subRows = [];
 
-    // 1. Envelope / Dimensions
-    if (part.sizeMm) {
+    // 1. Envelope / Dimensions (from sizeMm or bounds)
+    const sc = viewport.worldToMm || 1000;
+    const sizeMm: [number, number, number] | null = part.sizeMm
+      ? part.sizeMm
+      : part.bounds
+        ? [
+            (part.bounds.max[0] - part.bounds.min[0]) * sc,
+            (part.bounds.max[1] - part.bounds.min[1]) * sc,
+            (part.bounds.max[2] - part.bounds.min[2]) * sc,
+          ]
+        : null;
+    if (sizeMm) {
       subRows.push({
         id: 'envelope',
         title: 'Envelope',
         kind: 'Bounds',
         fields: [
-          {label: 'Length (X)', value: fmt(part.sizeMm[0]), unit},
-          {label: 'Width (Y)', value: fmt(part.sizeMm[1]), unit},
-          {label: 'Height (Z)', value: fmt(part.sizeMm[2]), unit},
+          {label: 'Length (X)', value: fmt(sizeMm[0]), unit},
+          {label: 'Width (Y)', value: fmt(sizeMm[1]), unit},
+          {label: 'Height (Z)', value: fmt(sizeMm[2]), unit},
         ],
       });
     }
@@ -1227,8 +1237,24 @@ export function createViewBar({
       hiddenParts: new Set(),
     };
 
+    const lookupMeta = (id: string) =>
+      data.spine?.parts?.[id] ||
+      data.spine?.parts?.[id.replace(/:d+$/, '')] ||
+      data.spine?.parts?.[id.replace(/1$/, '')] ||
+      {};
+
     const inferMaterial = (part: ViewBarPart, meta: any): {label: string; densityGCm3: number} => {
-      const explicit = meta.material || (part.material && !part.material.startsWith('step_mat_') && part.material !== 'default' ? part.material : '');
+      const rawMat = part.material || '';
+      const isGenericMeshMat =
+        !rawMat ||
+        rawMat === 'default' ||
+        rawMat === part.id ||
+        rawMat === part.id.replace(/1$/, '') ||
+        rawMat.startsWith('step_mat_') ||
+        rawMat.startsWith('Custom(') ||
+        rawMat === 'ASSEMBLY' ||
+        rawMat.includes('_');
+      const explicit = meta.material || (!isGenericMeshMat ? rawMat : '');
       const id = (part.id || '').toLowerCase();
       if (explicit) {
         const lower = explicit.toLowerCase();
@@ -1253,13 +1279,23 @@ export function createViewBar({
       return {label: 'PETG', densityGCm3: 1.24};
     };
 
+    const cleanPartId = (id: string): string => {
+      if (data.spine?.parts?.[id]) return id;
+      const noColon = id.replace(/:d+$/, '');
+      if (data.spine?.parts?.[noColon]) return noColon;
+      const noOne = id.replace(/1$/, '');
+      if (noOne !== id && data.spine?.parts?.[noOne]) return noOne;
+      return noColon;
+    };
+
     const groupBaseKey = (part: ViewBarPart): {key: string; label: string} => {
-      const stripped = part.id.replace(/(?:[_:\s-]\d+)$/, '');
-      if (stripped !== part.id && stripped.length >= 2) {
+      const norm = cleanPartId(part.id);
+      const stripped = norm.replace(/(?:[_:\s-]\d+)$/, '');
+      if (stripped !== norm && stripped.length >= 2 && !data.spine?.parts?.[norm]) {
         return {key: stripped, label: formatPartLabel({...part, id: stripped, label: undefined})};
       }
-      const lbl = formatPartLabel(part);
-      return {key: part.id, label: lbl};
+      const lbl = formatPartLabel({...part, id: norm, label: part.label});
+      return {key: norm, label: lbl};
     };
 
     const listEl = document.createElement('div');
@@ -1289,8 +1325,8 @@ export function createViewBar({
       for (const bucket of buckets) {
         const part = bucket.parts[0];
         const count = bucket.parts.length;
-        const meta = data.spine?.parts?.[part.id] || {};
-        const label = count > 1 ? bucket.label : formatPartLabel(part);
+        const meta = lookupMeta(part.id);
+        const label = bucket.label;
         const matInfo = inferMaterial(part, meta);
         const matName = matInfo.label;
 
@@ -1565,11 +1601,21 @@ export function createViewBar({
     summaryEl.className = 'v-parts-summary';
 
     let estMassG = 0;
+    const scMm = viewport.worldToMm || 1000;
     for (const p of data.parts) {
-      if (p.sizeMm) {
-        const meta = data.spine?.parts?.[p.id] || {};
+      const dims: [number, number, number] | null = p.sizeMm
+        ? p.sizeMm
+        : p.bounds
+          ? [
+              (p.bounds.max[0] - p.bounds.min[0]) * scMm,
+              (p.bounds.max[1] - p.bounds.min[1]) * scMm,
+              (p.bounds.max[2] - p.bounds.min[2]) * scMm,
+            ]
+          : null;
+      if (dims) {
+        const meta = lookupMeta(p.id);
         const {densityGCm3} = inferMaterial(p, meta);
-        const bboxCm3 = (p.sizeMm[0] * p.sizeMm[1] * p.sizeMm[2]) / 1000;
+        const bboxCm3 = (dims[0] * dims[1] * dims[2]) / 1000;
         // Hollow / non-brick fill factor estimate (~0.18 of bounding box)
         estMassG += bboxCm3 * 0.18 * densityGCm3;
       }
