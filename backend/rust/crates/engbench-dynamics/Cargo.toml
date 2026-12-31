@@ -1,0 +1,17 @@
+[package]
+name = "engbench-dynamics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+engbench-numerics = { path = "../engbench-numerics" }
+engbench-opt = { path = "../engbench-opt" }
+
+[lints]
+workspace = true

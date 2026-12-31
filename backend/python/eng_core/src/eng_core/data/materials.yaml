@@ -1,0 +1,829 @@
+schema_version: 1
+storage: repo
+id: common-engineering-materials
+version: "2026-12-28"
+description: >-
+  Starter catalog for FDM filaments, fasteners, and commonly purchased stock.
+  Generic entries are typical values, not allowables. Bambu entries are branded
+  manufacturer data transcribed from the linked TDS and, where explicitly noted,
+  product page. Verify the exact supplier, grade, temper, print orientation, and
+  batch certificate before release.
+materials:
+  - id: pla
+    name: Generic PLA filament
+    aliases: [polylactic acid, polylactide]
+    categories: [3d_printing]
+    forms: [filament]
+    composition: Polylactic acid (PLA) thermoplastic polyester; additives vary by brand.
+    properties:
+      density: { value: 1.24, unit: g/cm^3 }
+      youngs_modulus: { value: 3500, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 185, unit: degC }, max: { value: 235, unit: degC } }
+      bed_temperature:
+        { min: { value: 50, unit: degC }, max: { value: 60, unit: degC } }
+    property_notes:
+      youngs_modulus: Generic typical value; printed modulus depends on orientation and process.
+      nozzle_temperature: Prusa guide range; follow the exact filament manufacturer's datasheet.
+    sources:
+      - title: Prusa filament material guide
+        url: https://help.prusa3d.com/materials/
+    notes: Generic entry. For Bambu PLA Basic, use bambu-pla-basic and its manufacturer TDS values.
+
+  - id: petg
+    name: Generic PETG filament
+    aliases: [pet-g, glycol-modified-pet]
+    categories: [3d_printing]
+    forms: [filament]
+    composition: Glycol-modified polyethylene terephthalate (PETG) copolyester.
+    properties:
+      density: { value: 1.27, unit: g/cm^3 }
+      youngs_modulus: { value: 2100, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 215, unit: degC }, max: { value: 270, unit: degC } }
+      bed_temperature:
+        { min: { value: 70, unit: degC }, max: { value: 90, unit: degC } }
+    property_notes:
+      youngs_modulus: Generic typical value, not a printed-part allowable.
+      nozzle_temperature: Prusa guide range; follow the exact filament manufacturer's datasheet.
+    sources:
+      - title: Prusa filament material guide
+        url: https://help.prusa3d.com/materials/
+
+  - id: abs
+    name: Generic ABS filament
+    aliases: [acrylonitrile-butadiene-styrene]
+    categories: [3d_printing]
+    forms: [filament]
+    composition: Acrylonitrile butadiene styrene (ABS) thermoplastic terpolymer.
+    properties:
+      density: { value: 1.05, unit: g/cm^3 }
+      youngs_modulus: { value: 2200, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 230, unit: degC }, max: { value: 255, unit: degC } }
+      bed_temperature:
+        { min: { value: 95, unit: degC }, max: { value: 110, unit: degC } }
+    property_notes:
+      youngs_modulus: Generic typical value; confirm the exact supplier and printed orientation.
+      nozzle_temperature: Prusa guide range for ABS; follow the exact filament TDS.
+      bed_temperature: Prusa guide range for ABS; follow the exact filament TDS.
+    sources:
+      - title: Prusa filament material guide
+        url: https://help.prusa3d.com/materials/
+    notes: Generic typical values. For Bambu ABS, use bambu-abs and its manufacturer TDS values.
+
+  - id: asa
+    name: Generic ASA filament
+    aliases: [acrylonitrile-styrene-acrylate]
+    categories: [3d_printing]
+    forms: [filament]
+    composition: Acrylonitrile styrene acrylate (ASA) thermoplastic terpolymer.
+    properties:
+      density: { value: 1.05, unit: g/cm^3 }
+      youngs_modulus: { value: 2450, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 220, unit: degC }, max: { value: 275, unit: degC } }
+      bed_temperature:
+        { min: { value: 90, unit: degC }, max: { value: 110, unit: degC } }
+    property_notes:
+      youngs_modulus: Generic typical value; confirm the exact supplier and printed orientation.
+      nozzle_temperature: Prusa guide range for ASA; follow the exact filament TDS.
+      bed_temperature: Prusa guide range for ASA; follow the exact filament TDS.
+    sources:
+      - title: Prusa filament material guide
+        url: https://help.prusa3d.com/materials/
+    notes: Generic typical values. For Bambu ASA, use bambu-asa and its manufacturer TDS values.
+
+  - id: tpu-95a
+    name: Generic TPU 95A filament
+    aliases: [tpu, thermoplastic-polyurethane, flexible-filament]
+    categories: [3d_printing]
+    forms: [filament]
+    composition: Thermoplastic polyurethane (TPU) elastomer; shore hardness and additives vary.
+    properties:
+      density: { value: 1.21, unit: g/cm^3 }
+      youngs_modulus: { value: 55, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 220, unit: degC }, max: { value: 260, unit: degC } }
+      bed_temperature:
+        { min: { value: 40, unit: degC }, max: { value: 85, unit: degC } }
+    property_notes:
+      youngs_modulus: Highly formulation- and test-dependent; confirm the exact 95A product TDS.
+    sources:
+      - title: Prusa filament material guide
+        url: https://help.prusa3d.com/materials/
+
+  - id: pa6
+    name: Generic PA6 nylon filament
+    aliases: [nylon, nylon-6, polyamide-6]
+    categories: [3d_printing]
+    forms: [filament]
+    composition: Polyamide 6 (PA6, nylon 6); moisture and fiber reinforcement change properties.
+    properties:
+      density: { value: 1.14, unit: g/cm^3 }
+      youngs_modulus: { value: 2500, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 240, unit: degC }, max: { value: 285, unit: degC } }
+      bed_temperature:
+        { min: { value: 70, unit: degC }, max: { value: 115, unit: degC } }
+    property_notes:
+      youngs_modulus: Unfilled generic value; do not apply it to carbon-fiber reinforced PA6.
+    sources:
+      - title: Prusa filament material guide
+        url: https://help.prusa3d.com/materials/
+    notes: For Bambu carbon-fiber PA6, use bambu-pa6-cf.
+
+  - id: pc
+    name: Generic polycarbonate
+    aliases: [polycarbonate, pc-filament]
+    categories: [3d_printing, purchased_stock]
+    forms: [filament, sheet, rod]
+    composition: Polycarbonate (PC) thermoplastic; grades and additives vary.
+    properties:
+      density: { value: 1.20, unit: g/cm^3 }
+      youngs_modulus: { value: 2400, unit: MPa }
+      tensile_yield_strength: { value: 60, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 270, unit: degC }, max: { value: 275, unit: degC } }
+      bed_temperature:
+        { min: { value: 100, unit: degC }, max: { value: 115, unit: degC } }
+    property_notes:
+      youngs_modulus: Generic typical value; filament and bulk stock require different supplier data.
+      tensile_yield_strength: Generic bulk typical value, not a printed-part allowable.
+      nozzle_temperature: Prusa guide range for PC filament; follow the exact filament TDS.
+      bed_temperature: Prusa guide range for PC filament; follow the exact filament TDS.
+    sources:
+      - title: Prusa filament material guide
+        url: https://help.prusa3d.com/materials/
+      - title: MatWeb polycarbonate material search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=polycarbonate
+    notes: For Bambu PC filament, use bambu-pc and its orientation-specific TDS values.
+
+  - id: pva
+    name: Generic PVA support filament
+    aliases: [polyvinyl-alcohol, water-soluble-support]
+    categories: [3d_printing]
+    forms: [filament]
+    composition: Polyvinyl alcohol (PVA), commonly used as water-soluble support material.
+    properties:
+      density: { value: 1.23, unit: g/cm^3 }
+      nozzle_temperature:
+        { min: { value: 195, unit: degC }, max: { value: 215, unit: degC } }
+      bed_temperature: { value: 60, unit: degC }
+    property_notes:
+      nozzle_temperature: Prusa guide range for PVA/BVOH; grades differ in solubility and thermal stability.
+    sources:
+      - title: Prusa filament material guide
+        url: https://help.prusa3d.com/materials/
+
+  - id: bambu-pla-basic
+    name: Bambu Lab PLA Basic
+    aliases: [bambu-pla]
+    categories: [3d_printing, manufacturer_data]
+    forms: [filament]
+    composition: Bambu Lab proprietary PLA filament formulation; see the manufacturer TDS/SDS.
+    properties:
+      density: { value: 1.24, unit: g/cm^3 }
+      youngs_modulus:
+        x_y: { value: 2580, unit: MPa }
+        z: { value: 2060, unit: MPa }
+      tensile_strength:
+        x_y: { value: 35, unit: MPa }
+        z: { value: 31, unit: MPa }
+      bending_modulus:
+        x_y: { value: 2750, unit: MPa }
+        z: { value: 2370, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 190, unit: degC }, max: { value: 230, unit: degC } }
+      bed_temperature:
+        { min: { value: 35, unit: degC }, max: { value: 45, unit: degC } }
+      heat_deflection_temperature:
+        at_1_8_mpa: { value: 54, unit: degC }
+        at_0_45_mpa: { value: 57, unit: degC }
+    property_notes:
+      density: Bambu TDS, ISO 1183.
+      youngs_modulus: Bambu TDS nominal values; X-Y 2580 ± 220 MPa and Z 2060 ± 170 MPa, ISO 527. Specimens annealed and dried at 55 °C for 8 h.
+      tensile_strength: Bambu TDS nominal values; X-Y 35 ± 4 MPa and Z 31 ± 3 MPa, ISO 527.
+      bending_modulus: Bambu TDS nominal values; X-Y 2750 ± 160 MPa and Z 2370 ± 150 MPa, ISO 178.
+      nozzle_temperature: Bambu TDS printing range, not a mechanical test condition by itself.
+      heat_deflection_temperature: Bambu TDS, ISO 75 at the stated load.
+    sources:
+      - title: Bambu Lab filament collections
+        url: https://bambulab.com/en-eu/filament/collections
+      - title: Bambu Lab PLA Basic Technical Data Sheet
+        url: https://cdn.shopify.com/s/files/1/0584/7236/6216/files/Bambu_PLA_Basic_Technical_Data_Sheet_bf3411ce-be39-4db7-9669-1b4671d2196b.pdf?v=1734060943
+        note: V3.0. All numerical properties on this entry are transcribed from this Bambu Lab TDS.
+    notes: Branded Bambu Lab data, not generic PLA. Nominal values retain their published tolerances in property_notes; they are not design allowables.
+
+  - id: bambu-petg-basic
+    name: Bambu Lab PETG Basic
+    aliases: [bambu-petg]
+    categories: [3d_printing, manufacturer_data]
+    forms: [filament]
+    composition: Bambu Lab proprietary PETG filament formulation; see the manufacturer TDS/SDS.
+    properties:
+      density: { value: 1.25, unit: g/cm^3 }
+      youngs_modulus:
+        x_y: { value: 2780, unit: MPa }
+        z: { value: 2550, unit: MPa }
+      tensile_strength:
+        x_y: { value: 51, unit: MPa }
+        z: { value: 35, unit: MPa }
+      bending_modulus:
+        x_y: { value: 1950, unit: MPa }
+        z: { value: 1740, unit: MPa }
+      bending_strength:
+        x_y: { value: 75, unit: MPa }
+        z: { value: 56, unit: MPa }
+      impact_strength:
+        x_y: { value: 34.2, unit: kJ/m^2 }
+        z: { value: 10.5, unit: kJ/m^2 }
+      nozzle_temperature:
+        { min: { value: 230, unit: degC }, max: { value: 260, unit: degC } }
+      bed_temperature:
+        { min: { value: 65, unit: degC }, max: { value: 75, unit: degC } }
+      heat_deflection_temperature:
+        at_1_8_mpa: { value: 68, unit: degC }
+        at_0_45_mpa: { value: 71, unit: degC }
+      glass_transition_temperature: { value: 69, unit: degC }
+    property_notes:
+      density: Bambu TDS V3.0, ISO 1183.
+      youngs_modulus: Bambu TDS nominal values; X-Y 2780 ± 65 MPa and Z 2550 ± 100 MPa, ISO 527. Specimens printed at 255 °C nozzle, 70 °C bed, 150 mm/s, and 100% infill.
+      tensile_strength: Bambu TDS nominal values; X-Y 51 ± 1 MPa and Z 35 ± 6 MPa, ISO 527.
+      bending_modulus: Bambu TDS nominal values; X-Y 1950 ± 50 MPa and Z 1740 ± 40 MPa, ISO 178.
+      bending_strength: Bambu TDS nominal values; X-Y 75 ± 3 MPa and Z 56 ± 4 MPa, ISO 178.
+      impact_strength: Bambu TDS nominal values; X-Y 34.2 ± 4.1 kJ/m² and Z 10.5 ± 1.8 kJ/m², ISO 179.
+      nozzle_temperature: Bambu TDS V3.0 printing range.
+      heat_deflection_temperature: Bambu TDS, ISO 75 at the stated load.
+      glass_transition_temperature: Bambu TDS, DSC at 10 °C/min.
+    sources:
+      - title: Bambu Lab PETG Basic product page
+        url: https://eu.store.bambulab.com/products/petg-basic
+        note: Product features, drying guidance, compatibility, and safety information.
+      - title: Bambu Lab PETG Basic Technical Data Sheet V3.0
+        url: https://store.bblcdn.com/s7/default/696ec1d873084d049c735f3defc4610c/Bambu_PETG_Basic_Technical_Data_Sheet.pdf
+        note: All numerical properties on this entry are transcribed from this Bambu Lab TDS.
+    notes: Branded Bambu Lab data, not generic PETG. The TDS does not recommend annealing; the product page recommends drying moisture-exposed filament and says it is not food-grade.
+
+  - id: bambu-abs
+    name: Bambu Lab ABS
+    aliases: [bambu-abs-filament]
+    categories: [3d_printing, manufacturer_data]
+    forms: [filament]
+    composition: Bambu Lab proprietary ABS filament formulation; see the manufacturer TDS/SDS.
+    properties:
+      density: { value: 1.05, unit: g/cm^3 }
+      youngs_modulus:
+        x_y: { value: 2200, unit: MPa }
+        z: { value: 1960, unit: MPa }
+      tensile_strength:
+        x_y: { value: 33, unit: MPa }
+        z: { value: 28, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 240, unit: degC }, max: { value: 270, unit: degC } }
+      bed_temperature:
+        { min: { value: 80, unit: degC }, max: { value: 100, unit: degC } }
+      heat_deflection_temperature:
+        at_1_8_mpa: { value: 84, unit: degC }
+        at_0_45_mpa: { value: 87, unit: degC }
+    property_notes:
+      youngs_modulus: Bambu TDS nominal values; X-Y 2200 ± 190 MPa and Z 1960 ± 110 MPa, ISO 527. Specimens annealed and dried at 80 °C for 12 h.
+      tensile_strength: Bambu TDS nominal values; X-Y 33 ± 3 MPa and Z 28 ± 2 MPa, ISO 527.
+      heat_deflection_temperature: Bambu TDS, ISO 75 at the stated load.
+    sources:
+      - title: Bambu Lab filament collections
+        url: https://bambulab.com/en-eu/filament/collections
+      - title: Bambu Lab ABS Technical Data Sheet V3
+        url: https://store.bblcdn.com/s7/default/23b4cf2b83d5470bb96d19970b5f3ae8/Bambu_ABS_Technical_Data_Sheet_V3.pdf
+        note: All numerical properties on this entry are transcribed from this Bambu Lab TDS.
+    notes: Branded Bambu Lab data, not generic ABS. See property_notes for tolerances and conditioning.
+
+  - id: bambu-asa
+    name: Bambu Lab ASA
+    aliases: [bambu-asa-filament]
+    categories: [3d_printing, manufacturer_data]
+    forms: [filament]
+    composition: Bambu Lab proprietary ASA filament formulation; see the manufacturer TDS/SDS.
+    properties:
+      density: { value: 1.05, unit: g/cm^3 }
+      youngs_modulus:
+        x_y: { value: 2450, unit: MPa }
+        z: { value: 2120, unit: MPa }
+      tensile_strength:
+        x_y: { value: 37, unit: MPa }
+        z: { value: 31, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 240, unit: degC }, max: { value: 270, unit: degC } }
+      bed_temperature:
+        { min: { value: 80, unit: degC }, max: { value: 100, unit: degC } }
+      heat_deflection_temperature:
+        at_1_8_mpa: { value: 92, unit: degC }
+        at_0_45_mpa: { value: 100, unit: degC }
+    property_notes:
+      youngs_modulus: Bambu TDS nominal values; X-Y 2450 ± 270 MPa and Z 2120 ± 260 MPa, ISO 527. Specimens annealed and dried at 80 °C for 12 h.
+      tensile_strength: Bambu TDS nominal values; X-Y 37 ± 3 MPa and Z 31 ± 4 MPa, ISO 527.
+      heat_deflection_temperature: Bambu TDS, ISO 75 at the stated load.
+    sources:
+      - title: Bambu Lab ASA Technical Data Sheet V3.0
+        url: https://cdn.shopify.com/s/files/1/0645/5876/0155/files/Bambu_ASA_Technical_Data_Sheet.pdf
+        note: All numerical properties on this entry are transcribed from this Bambu Lab TDS.
+      - title: Bambu Lab ASA filament guide
+        url: https://bambulab.com/en-eu/filament/asa
+        note: General printing guidance. The guide states 240-280 °C nozzle temperature, while its linked V3.0 TDS states 240-270 °C; this entry uses the TDS range.
+      - title: Bambu Lab filament collections
+        url: https://bambulab.com/en-eu/filament/collections
+    notes: Branded Bambu Lab data, not generic ASA. See property_notes for tolerances and conditioning. Verify the current product revision because the general guide and V3.0 TDS nozzle ranges differ.
+
+  - id: bambu-pla-aero
+    name: Bambu Lab PLA Aero
+    aliases: [bambu-pla-aero-filament]
+    categories: [3d_printing, manufacturer_data, foaming_filament]
+    forms: [filament]
+    composition: Bambu Lab foaming polylactic acid (PLA) filament formulation; see the manufacturer TDS/SDS.
+    properties:
+      density: { value: 1.21, unit: g/cm^3 }
+      printed_density:
+        {
+          min: { value: 0.55, unit: g/cm^3 },
+          max: { value: 1.05, unit: g/cm^3 },
+        }
+      youngs_modulus:
+        x_y: { value: 1350, unit: MPa }
+        z: { value: 1240, unit: MPa }
+      tensile_strength:
+        x_y: { value: 24, unit: MPa }
+        z: { value: 18, unit: MPa }
+      bending_modulus:
+        x_y: { value: 1690, unit: MPa }
+        z: { value: 1410, unit: MPa }
+      bending_strength:
+        x_y: { value: 45, unit: MPa }
+        z: { value: 17, unit: MPa }
+      impact_strength:
+        x_y: { value: 28.8, unit: kJ/m^2 }
+        x_y_notched: { value: 8.2, unit: kJ/m^2 }
+        z: { value: 3.1, unit: kJ/m^2 }
+      nozzle_temperature:
+        { min: { value: 210, unit: degC }, max: { value: 260, unit: degC } }
+      bed_temperature:
+        { min: { value: 35, unit: degC }, max: { value: 45, unit: degC } }
+      flow_rate_ratio:
+        {
+          min: { value: 0.5, unit: dimensionless },
+          max: { value: 0.8, unit: dimensionless },
+        }
+      heat_deflection_temperature:
+        at_1_8_mpa: { value: 48, unit: degC }
+        at_0_45_mpa: { value: 53, unit: degC }
+    property_notes:
+      density: Bambu TDS V4.0 filament density, ISO 1183; this is not the density of a foamed print.
+      printed_density: Bambu product-page comparison-table range for prints, not filament or specification limits. The page's separate foaming table reports approximately 0.42-1.17 g/cm³ across 190-270 °C under its stated specimen conditions. Foaming and final density depend on temperature, flow rate, speed, model size, wall thickness, and infill.
+      youngs_modulus: Bambu TDS nominal values; X-Y 1350 ± 250 MPa and Z 1240 ± 180 MPa, ISO 527. Specimens printed at 210 °C nozzle, 35 °C bed, 150 mm/s, and 100% infill, then annealed and dried at 55 °C for 8 h; do not apply these values to lower-density foamed prints.
+      tensile_strength: Bambu TDS nominal values; X-Y 24 ± 2 MPa and Z 18 ± 3 MPa, ISO 527, under the stated specimen conditions.
+      bending_modulus: Bambu TDS nominal values; X-Y 1690 ± 120 MPa and Z 1410 ± 80 MPa, ISO 178.
+      bending_strength: Bambu TDS nominal values; X-Y 45 ± 4 MPa and Z 17 ± 3 MPa, ISO 178.
+      impact_strength: Bambu TDS, ISO 179; X-Y 28.8 ± 1.3 kJ/m², X-Y notched 8.2 ± 0.7 kJ/m², and Z 3.1 ± 0.7 kJ/m².
+      nozzle_temperature: Bambu TDS V4.0 range is 210-260 °C. The linked product page's comparison table states 220-260 °C; this entry uses the TDS range and flags the revision difference.
+      flow_rate_ratio: Bambu product-page comparison-table range; its temperature-specific table gives different minima, and the required ratio and final density vary by model and print settings.
+      heat_deflection_temperature: Bambu TDS, ISO 75 at the stated load.
+    sources:
+      - title: Bambu Lab PLA Aero Technical Data Sheet V4.0
+        url: https://store.bblcdn.com/cbc8b808aaf84ead9bb3b0b9b43e66af.pdf
+        note: Filament density, mechanical and thermal properties, and primary printing settings.
+      - title: Bambu Lab PLA Aero product page
+        url: https://eu.store.bambulab.com/products/pla-aero?from=home_web_filament_overview
+        note: Printed-density range, flow-rate ratio, foaming guidance, compatibility, and safety information.
+    notes: Branded Bambu Lab foaming PLA, not generic PLA or Bambu PLA Basic. Dry thoroughly before use; the product page warns that the soft filament can cause AMS loading and unloading failures.
+
+  - id: bambu-asa-aero
+    name: Bambu Lab ASA Aero
+    aliases: [bambu-asa-aero-filament]
+    categories: [3d_printing, manufacturer_data, foaming_filament]
+    forms: [filament]
+    composition: Bambu Lab foaming acrylonitrile styrene acrylate (ASA) filament formulation; see the manufacturer TDS/SDS.
+    properties:
+      density: { value: 0.99, unit: g/cm^3 }
+      printed_density:
+        {
+          min: { value: 0.46, unit: g/cm^3 },
+          max: { value: 0.97, unit: g/cm^3 },
+        }
+      youngs_modulus:
+        x_y: { value: 2010, unit: MPa }
+        z: { value: 1180, unit: MPa }
+      tensile_strength:
+        x_y: { value: 32, unit: MPa }
+        z: { value: 21, unit: MPa }
+      bending_modulus:
+        x_y: { value: 1510, unit: MPa }
+        z: { value: 1220, unit: MPa }
+      bending_strength:
+        x_y: { value: 58, unit: MPa }
+        z: { value: 24, unit: MPa }
+      impact_strength:
+        x_y: { value: 32.0, unit: kJ/m^2 }
+        x_y_notched: { value: 8.2, unit: kJ/m^2 }
+        z: { value: 3.4, unit: kJ/m^2 }
+      nozzle_temperature:
+        { min: { value: 240, unit: degC }, max: { value: 280, unit: degC } }
+      bed_temperature:
+        { min: { value: 80, unit: degC }, max: { value: 90, unit: degC } }
+      flow_rate_ratio:
+        {
+          min: { value: 0.45, unit: dimensionless },
+          max: { value: 0.8, unit: dimensionless },
+        }
+      heat_deflection_temperature:
+        at_1_8_mpa: { value: 78, unit: degC }
+        at_0_45_mpa: { value: 85, unit: degC }
+    property_notes:
+      density: Bambu TDS V1.0 filament density, ISO 1183; this is not the density of a foamed print.
+      printed_density: Bambu product-page comparison-table range for prints, not filament or specification limits. The page's separate foaming table reports approximately 0.45 g/cm³ at 280 °C and 0.97 g/cm³ at 220 °C under its stated specimen conditions. Foaming and final density depend on temperature, flow rate, speed, model size, wall thickness, and infill.
+      youngs_modulus: Bambu TDS nominal values; X-Y 2010 ± 260 MPa and Z 1180 ± 210 MPa, ISO 527. Specimens printed at 225 °C nozzle, 85 °C bed, 100 mm/s, and 100% infill, then annealed and dried at 80 °C for 12 h; do not apply these values to lower-density foamed prints.
+      tensile_strength: Bambu TDS nominal values; X-Y 32 ± 4 MPa and Z 21 ± 4 MPa, ISO 527, under the stated specimen conditions.
+      bending_modulus: Bambu TDS nominal values; X-Y 1510 ± 120 MPa and Z 1220 ± 110 MPa, ISO 178.
+      bending_strength: Bambu TDS nominal values; X-Y 58 ± 6 MPa and Z 24 ± 3 MPa, ISO 178.
+      impact_strength: Bambu TDS, ISO 179; X-Y 32.0 ± 2.5 kJ/m², X-Y notched 8.2 ± 1.6 kJ/m², and Z 3.4 ± 0.5 kJ/m².
+      nozzle_temperature: Bambu TDS V1.0 and product-page range.
+      flow_rate_ratio: Bambu product-page comparison-table range; its temperature-specific table gives different minima, and the required ratio and final density vary by model and print settings.
+      heat_deflection_temperature: Bambu TDS, ISO 75 at the stated load.
+    sources:
+      - title: Bambu Lab ASA Aero Technical Data Sheet V1.0
+        url: https://store.bblcdn.com/s1/default/02b005fdf02d450084e3128f7cf0c36f/Bambu_ASA_Aero_Technical_Data_Sheet.pdf
+        note: Filament density, mechanical and thermal properties, and primary printing settings.
+      - title: Bambu Lab ASA Aero product page
+        url: https://eu.store.bambulab.com/products/asa-aero?from=home_web_filament_overview
+        note: Printed-density range, flow-rate ratio, foaming guidance, compatibility, and safety information.
+    notes: Branded Bambu Lab foaming ASA, not generic ASA or Bambu ASA. The product page requires an enclosed printer, says AMS Lite is not compatible, and warns about styrene exposure; use suitable ventilation and respiratory protection as directed by Bambu.
+
+  - id: bambu-pa6-cf
+    name: Bambu Lab PA6-CF
+    aliases: [bambu-nylon-cf, bambu-pa6-carbon-fiber]
+    categories: [3d_printing, manufacturer_data]
+    forms: [filament]
+    composition: Carbon-fiber reinforced polyamide 6 (PA6) filament; see Bambu TDS/SDS.
+    properties:
+      density: { value: 1.09, unit: g/cm^3 }
+      youngs_modulus:
+        x_y: { value: 4430, unit: MPa }
+        z: { value: 2170, unit: MPa }
+      tensile_strength:
+        x_y: { value: 102, unit: MPa }
+        z: { value: 48, unit: MPa }
+      bending_modulus:
+        x_y: { value: 5460, unit: MPa }
+        z: { value: 2240, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 260, unit: degC }, max: { value: 290, unit: degC } }
+      bed_temperature:
+        { min: { value: 80, unit: degC }, max: { value: 100, unit: degC } }
+      heat_deflection_temperature:
+        at_1_8_mpa: { value: 164, unit: degC }
+        at_0_45_mpa: { value: 186, unit: degC }
+    property_notes:
+      youngs_modulus: Bambu TDS nominal values; X-Y 4430 ± 310 MPa and Z 2170 ± 230 MPa, ISO 527. Dry, annealed specimens; moisture strongly affects PA6.
+      tensile_strength: Bambu TDS nominal values; X-Y 102 ± 7 MPa and Z 48 ± 6 MPa, ISO 527.
+      bending_modulus: Bambu TDS nominal values; X-Y 5460 ± 280 MPa and Z 2240 ± 220 MPa, ISO 178.
+      nozzle_temperature: Bambu TDS range; abrasive carbon fiber requires a hardened nozzle.
+    sources:
+      - title: Bambu Lab filament collections
+        url: https://bambulab.com/en-eu/filament/collections
+      - title: Bambu Lab PA6-CF Technical Data Sheet
+        url: https://store.bblcdn.com/b2abc59ac250492b979a52f1ce3e61b3.pdf
+        note: All numerical properties on this entry are transcribed from this Bambu Lab TDS.
+    notes: Branded Bambu Lab data for dry, reinforced PA6. Do not substitute generic PA6 values.
+
+  - id: bambu-pc
+    name: Bambu Lab PC
+    aliases: [bambu-polycarbonate, bambu-pc-filament]
+    categories: [3d_printing, manufacturer_data]
+    forms: [filament]
+    composition: Bambu Lab proprietary polycarbonate filament formulation; see the manufacturer TDS/SDS.
+    properties:
+      density: { value: 1.20, unit: g/cm^3 }
+      youngs_modulus:
+        x_y: { value: 2110, unit: MPa }
+        z: { value: 1450, unit: MPa }
+      tensile_strength:
+        x_y: { value: 62, unit: MPa }
+        z: { value: 56, unit: MPa }
+      nozzle_temperature:
+        { min: { value: 260, unit: degC }, max: { value: 280, unit: degC } }
+      bed_temperature:
+        { min: { value: 90, unit: degC }, max: { value: 110, unit: degC } }
+      heat_deflection_temperature:
+        at_1_8_mpa: { value: 117, unit: degC }
+        at_0_45_mpa: { value: 112, unit: degC }
+    property_notes:
+      youngs_modulus: Bambu TDS nominal values; X-Y 2110 ± 40 MPa and Z 1450 ± 60 MPa, ISO 527. Specimens annealed and dried at 80 °C for 12 h.
+      tensile_strength: Bambu TDS nominal values; X-Y 62 ± 2 MPa and Z 56 ± 2 MPa, ISO 527.
+      heat_deflection_temperature: Bambu TDS, ISO 75 at the stated load.
+    sources:
+      - title: Bambu Lab filament collections
+        url: https://bambulab.com/en-eu/filament/collections
+      - title: Bambu Lab PC Technical Data Sheet
+        url: https://store.bblcdn.com/a52afdccddfd448583d119587122c8c5.pdf
+        note: All numerical properties on this entry are transcribed from this Bambu Lab TDS.
+    notes: Branded Bambu Lab data, not generic polycarbonate stock.
+
+  - id: a2-70
+    name: A2-70 stainless steel fasteners
+    aliases: [a2, a2-stainless, iso-3506-a2-70]
+    categories: [fasteners]
+    forms: [bolt, screw, nut, washer]
+    composition: A2 austenitic stainless steel, commonly 18/8 Cr-Ni type; exact alloy depends on the supplier.
+    properties:
+      density: { value: 7.90, unit: g/cm^3 }
+      youngs_modulus: { value: 193000, unit: MPa }
+      tensile_yield_strength: { value: 450, unit: MPa }
+      tensile_strength: { value: 700, unit: MPa }
+    property_notes:
+      tensile_yield_strength: ISO 3506-1 property-class value; confirm diameter range and product standard.
+      tensile_strength: The 70 designation corresponds to 700 MPa minimum tensile strength under the applicable standard.
+    sources:
+      - title: ISO 3506-1 fastener standard search
+        url: https://www.iso.org/search.html?q=ISO%203506-1
+    notes: A2 is not a batch certificate and is not exactly interchangeable with every 304 designation.
+
+  - id: a4-80
+    name: A4-80 stainless steel fasteners
+    aliases: [a4, a4-stainless, iso-3506-a4-80]
+    categories: [fasteners]
+    forms: [bolt, screw, nut, washer]
+    composition: A4 austenitic stainless steel, commonly 316-type Cr-Ni-Mo; exact alloy depends on the supplier.
+    properties:
+      density: { value: 8.00, unit: g/cm^3 }
+      youngs_modulus: { value: 193000, unit: MPa }
+      tensile_yield_strength: { value: 600, unit: MPa }
+      tensile_strength: { value: 800, unit: MPa }
+    property_notes:
+      tensile_yield_strength: ISO 3506-1 property-class value; confirm diameter range and product standard.
+    sources:
+      - title: ISO 3506-1 fastener standard search
+        url: https://www.iso.org/search.html?q=ISO%203506-1
+
+  - id: class-8-8
+    name: Property class 8.8 steel fasteners
+    aliases: ["8.8", property-class-8.8, class-8.8]
+    categories: [fasteners]
+    forms: [bolt, screw]
+    composition: Carbon or alloy steel, quenched and tempered to ISO 898-1 property class 8.8.
+    properties:
+      density: { value: 7.85, unit: g/cm^3 }
+      youngs_modulus: { value: 210000, unit: MPa }
+      tensile_yield_strength: { value: 640, unit: MPa }
+      tensile_strength: { value: 800, unit: MPa }
+    property_notes:
+      tensile_yield_strength: Common ISO 898-1 value for applicable diameters; verify the exact diameter/table and standard edition.
+    sources:
+      - title: ISO 898-1 fastener standard search
+        url: https://www.iso.org/search.html?q=ISO%20898-1
+
+  - id: class-10-9
+    name: Property class 10.9 alloy steel fasteners
+    aliases: ["10.9", property-class-10.9, class-10.9]
+    categories: [fasteners]
+    forms: [bolt, screw]
+    composition: Quenched and tempered alloy steel to ISO 898-1 property class 10.9.
+    properties:
+      density: { value: 7.85, unit: g/cm^3 }
+      youngs_modulus: { value: 210000, unit: MPa }
+      tensile_yield_strength: { value: 940, unit: MPa }
+      tensile_strength: { value: 1000, unit: MPa }
+    sources:
+      - title: ISO 898-1 fastener standard search
+        url: https://www.iso.org/search.html?q=ISO%20898-1
+    notes: Verify diameter-dependent values, hydrogen-embrittlement controls, and the supplier certificate.
+
+  - id: class-12-9
+    name: Property class 12.9 alloy steel fasteners
+    aliases: ["12.9", 12.9-alloy-steel, class-12.9, alloy-steel-12.9]
+    categories: [fasteners]
+    forms: [bolt, screw]
+    composition: Quenched and tempered alloy steel to ISO 898-1 property class 12.9.
+    properties:
+      density: { value: 7.85, unit: g/cm^3 }
+      youngs_modulus: { value: 210000, unit: MPa }
+      tensile_yield_strength: { value: 1100, unit: MPa }
+      tensile_strength: { value: 1200, unit: MPa }
+    sources:
+      - title: ISO 898-1 fastener standard search
+        url: https://www.iso.org/search.html?q=ISO%20898-1
+    notes: Matches the existing workshop alias 12.9-alloy-steel. Verify diameter-dependent values and supplier certification.
+
+  - id: brass-c360
+    name: C360 free-cutting brass
+    aliases: [brass, c360, cz121]
+    categories: [fasteners, purchased_stock, heat_set_inserts]
+    forms: [fastener, insert, bar, sheet]
+    composition: Copper-zinc-lead free-cutting brass (about 61% Cu, 35% Zn, 3% Pb for C360).
+    properties:
+      density: { value: 8.50, unit: g/cm^3 }
+      youngs_modulus: { value: 117000, unit: MPa }
+      thermal_conductivity: { value: 115, unit: W/m/K }
+    property_notes:
+      youngs_modulus: Typical value; temper and product form affect strength.
+    sources:
+      - title: MatWeb C360 brass search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=C360%20brass
+    notes: Matches existing workshop alias brass. Contains lead; do not assume food, potable-water, or RoHS compliance.
+
+  - id: pa66
+    name: PA66 nylon
+    aliases: [nylon-66, polyamide-66]
+    categories: [fasteners, purchased_stock]
+    forms: [fastener, sheet, rod]
+    composition: Polyamide 66 (nylon 66), unfilled unless the supplier states otherwise.
+    properties:
+      density: { value: 1.14, unit: g/cm^3 }
+      youngs_modulus: { value: 3200, unit: MPa }
+      tensile_yield_strength: { value: 80, unit: MPa }
+    property_notes:
+      youngs_modulus: Dry, unfilled typical value; moisture conditioning significantly changes properties.
+    sources:
+      - title: MatWeb PA66 material search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=PA66
+
+  - id: aluminum-6061-t6
+    name: Aluminum 6061-T6
+    aliases: [6061-t6, al-6061-t6, aluminium-6061-t6]
+    categories: [purchased_stock]
+    forms: [sheet, plate, bar, extrusion]
+    composition: Al-Mg-Si precipitation-hardened aluminum alloy in T6 temper.
+    properties:
+      density: { value: 2.70, unit: g/cm^3 }
+      youngs_modulus: { value: 68900, unit: MPa }
+      tensile_yield_strength: { value: 276, unit: MPa }
+      tensile_strength: { value: 310, unit: MPa }
+      thermal_conductivity: { value: 167, unit: W/m/K }
+    sources:
+      - title: MatWeb 6061-T6 aluminum search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=6061-T6
+    notes: Typical wrought-product values; thickness, product form, and supplier certificate govern allowables.
+
+  - id: aluminum-7075-t6
+    name: Aluminum 7075-T6
+    aliases: [7075-t6, al-7075-t6, aluminium-7075-t6]
+    categories: [purchased_stock]
+    forms: [sheet, plate, bar]
+    composition: Al-Zn-Mg-Cu precipitation-hardened aluminum alloy in T6 temper.
+    properties:
+      density: { value: 2.81, unit: g/cm^3 }
+      youngs_modulus: { value: 71700, unit: MPa }
+      tensile_yield_strength: { value: 503, unit: MPa }
+      tensile_strength: { value: 572, unit: MPa }
+      thermal_conductivity: { value: 130, unit: W/m/K }
+    sources:
+      - title: MatWeb 7075-T6 aluminum search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=7075-T6
+    notes: Typical values; confirm temper, orientation, thickness, and corrosion-protection requirements.
+
+  - id: stainless-304
+    name: Stainless steel 304
+    aliases: ["304", aisi-304]
+    categories: [purchased_stock]
+    forms: [sheet, plate, bar, tube]
+    composition: Austenitic Cr-Ni stainless steel, approximately 18% Cr and 8% Ni.
+    properties:
+      density: { value: 8.00, unit: g/cm^3 }
+      youngs_modulus: { value: 193000, unit: MPa }
+      tensile_yield_strength: { value: 205, unit: MPa }
+      tensile_strength: { value: 515, unit: MPa }
+      thermal_conductivity: { value: 16.2, unit: W/m/K }
+    property_notes:
+      tensile_yield_strength: Annealed typical minimum; cold-worked material can be substantially stronger.
+    sources:
+      - title: MatWeb 304 stainless steel search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=304%20stainless%20steel
+    notes: Do not conflate bulk 304 stock with the A2 fastener property class.
+
+  - id: stainless-316l
+    name: Stainless steel 316L
+    aliases: ["316L", aisi-316l]
+    categories: [purchased_stock]
+    forms: [sheet, plate, bar, tube]
+    composition: Low-carbon austenitic Cr-Ni-Mo stainless steel.
+    properties:
+      density: { value: 8.00, unit: g/cm^3 }
+      youngs_modulus: { value: 193000, unit: MPa }
+      tensile_yield_strength: { value: 170, unit: MPa }
+      tensile_strength: { value: 485, unit: MPa }
+      thermal_conductivity: { value: 16.3, unit: W/m/K }
+    property_notes:
+      tensile_yield_strength: Annealed typical value; confirm product standard and condition.
+    sources:
+      - title: MatWeb 316L stainless steel search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=316L%20stainless%20steel
+
+  - id: carbon-steel-s235jr
+    name: S235JR structural carbon steel
+    aliases: [s235jr, mild-steel, structural-steel]
+    categories: [purchased_stock]
+    forms: [sheet, plate, bar, section]
+    composition: Non-alloy structural carbon steel to EN 10025 S235JR.
+    properties:
+      density: { value: 7.85, unit: g/cm^3 }
+      youngs_modulus: { value: 210000, unit: MPa }
+      tensile_yield_strength: { value: 235, unit: MPa }
+      tensile_strength: { value: 360, unit: MPa }
+      thermal_conductivity: { value: 50, unit: W/m/K }
+    property_notes:
+      tensile_yield_strength: Nominal value for applicable thickness; thicker products can have lower specified yield.
+    sources:
+      - title: MatWeb S235JR steel search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=S235JR
+
+  - id: alloy-steel-4140
+    name: AISI 4140 alloy steel
+    aliases: ["4140", aisi-4140, chrome-moly-steel]
+    categories: [purchased_stock]
+    forms: [bar, plate, shaft]
+    composition: Cr-Mo low-alloy steel; strength depends strongly on heat treatment.
+    properties:
+      density: { value: 7.85, unit: g/cm^3 }
+      youngs_modulus: { value: 205000, unit: MPa }
+      thermal_conductivity: { value: 42, unit: W/m/K }
+    sources:
+      - title: MatWeb AISI 4140 steel search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=AISI%204140
+    notes: No universal yield or tensile strength is assigned because annealed, normalized, and quenched/tempered conditions differ greatly.
+
+  - id: copper-c110
+    name: C110 electrolytic tough pitch copper
+    aliases: [c110, etp-copper, electrolytic-copper]
+    categories: [purchased_stock, electrical]
+    forms: [sheet, bar, busbar, wire]
+    composition: Electrolytic tough pitch copper, nominally 99.9% Cu with oxygen.
+    properties:
+      density: { value: 8.94, unit: g/cm^3 }
+      youngs_modulus: { value: 117000, unit: MPa }
+      thermal_conductivity: { value: 388, unit: W/m/K }
+    sources:
+      - title: MatWeb C110 copper search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=C110%20copper
+    notes: Confirm conductivity, temper, and oxygen-free requirements for the application.
+
+  - id: bearing-steel-52100
+    name: 52100 bearing steel
+    aliases: ["52100", chrome-steel, bearing-steel]
+    categories: [purchased_stock, bearings]
+    forms: [bearing, ball, roller, shaft]
+    composition: High-carbon chromium through-hardening bearing steel.
+    properties:
+      density: { value: 7.81, unit: g/cm^3 }
+      youngs_modulus: { value: 210000, unit: MPa }
+      thermal_conductivity: { value: 46.6, unit: W/m/K }
+    sources:
+      - title: MatWeb 52100 bearing steel search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=52100%20bearing%20steel
+    notes: Bearing life cannot be inferred from bulk material properties alone.
+
+  - id: acetal-pom
+    name: Acetal (POM)
+    aliases: [pom, acetal, delrin, polyoxymethylene]
+    categories: [purchased_stock]
+    forms: [sheet, rod, machined_part]
+    composition: Polyoxymethylene (POM) thermoplastic, homopolymer or copolymer depending on grade.
+    properties:
+      density: { value: 1.42, unit: g/cm^3 }
+      youngs_modulus: { value: 3100, unit: MPa }
+      tensile_yield_strength: { value: 70, unit: MPa }
+      max_service_temperature: { value: 100, unit: degC }
+    sources:
+      - title: MatWeb acetal POM search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=acetal%20POM
+    notes: Generic typical values; homopolymer, copolymer, filled, and food-grade grades differ.
+
+  - id: hdpe
+    name: HDPE sheet and rod
+    aliases: [high-density-polyethylene, polyethylene]
+    categories: [purchased_stock]
+    forms: [sheet, rod]
+    composition: High-density polyethylene (HDPE) thermoplastic.
+    properties:
+      density: { value: 0.95, unit: g/cm^3 }
+      youngs_modulus: { value: 1000, unit: MPa }
+      tensile_yield_strength: { value: 26, unit: MPa }
+      max_service_temperature: { value: 80, unit: degC }
+    sources:
+      - title: MatWeb HDPE search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=HDPE
+    notes: Creep and temperature dependence are important; these typical values are not long-term allowables.
+
+  - id: silicone-rubber
+    name: Silicone rubber
+    aliases: [silicone, silicone-insulation]
+    categories: [purchased_stock, electrical]
+    forms: [sheet, cord, wire_insulation]
+    composition: Silicone elastomer; fillers, cure system, hardness, and reinforcement vary widely.
+    properties:
+      density: { value: 1.20, unit: g/cm^3 }
+      youngs_modulus: { value: 5, unit: MPa }
+      max_service_temperature: { value: 200, unit: degC }
+    property_notes:
+      youngs_modulus: Order-of-magnitude typical value only; hardness and formulation dominate stiffness.
+      max_service_temperature: Confirm the exact compound and whether the rating is continuous or intermittent.
+    sources:
+      - title: MatWeb silicone rubber search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=silicone%20rubber
+    notes: Matches the existing workshop silicone insulation label, but wire ampacity also depends on conductor and installation.

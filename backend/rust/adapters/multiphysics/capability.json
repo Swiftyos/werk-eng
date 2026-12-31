@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "multiphysics",
+  "crate": "engbench-rust-multiphysics",
+  "binary": "engbench-rust-multiphysics",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Coupled multiphysics modules need refactoring and known-answer comparisons before enablement.",
+  "capabilities": [
+    {
+      "name": "coupled_multiphysics",
+      "status": "not_ready",
+      "baseline_adapter": "multiphysics",
+      "auto": true,
+      "description": "coupled multiphysics Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

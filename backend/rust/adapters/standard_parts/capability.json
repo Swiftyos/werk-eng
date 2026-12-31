@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "standard_parts",
+  "crate": "engbench-rust-standard-parts",
+  "binary": "engbench-rust-standard-parts",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Native standard CAD parts search, authenticated download, and archive extraction are not ported.",
+  "capabilities": [
+    {
+      "name": "standard_part_import",
+      "status": "not_ready",
+      "baseline_adapter": "standard_parts",
+      "auto": true,
+      "description": "Boundary facade only; the Python standard parts provider adapter remains authoritative."
+    }
+  ]
+}

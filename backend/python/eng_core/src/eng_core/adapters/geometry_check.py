@@ -1,0 +1,193 @@
+"""Pluggable subprocess geometry check adapter."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from ..geometry import BuiltNode, Geometry, json_value
+from ..models import Artifact, Quantity, RequirementResult, Transform
+from ..spine import requirement_rows, sha256_file
+from .base import AdapterContext, AdapterError, AdapterResult
+from .runtime import (
+    AdapterAvailability,
+    ExecutionOutcome,
+    adapter_config,
+    format_execution_error,
+    native_only_availability,
+    read_json_report,
+)
+
+
+class GeometryCheckAdapter:
+    name = "geometry_check"
+    version = "0.1.0"
+    domain = "geometry"
+    requires_build = True
+
+    def probe_availability(self, backend: str = "auto") -> AdapterAvailability:
+        return native_only_availability(
+            adapter=self.name,
+            domain=self.domain,
+            binary_or_package="eng_core",
+            version=self.version,
+            install_hint="Built into eng-core.",
+            backend=backend,
+        )
+
+    def _artifact(self, path: Path, project_dir: Path, role: str) -> Artifact:
+        return Artifact(
+            path=path.resolve().relative_to(project_dir).as_posix(),
+            sha256=sha256_file(path),
+            media_type="application/json",
+            role=role,
+        )
+
+    def _node_paths(
+        self, built: BuiltNode, directory: Path
+    ) -> tuple[dict[str, str], dict[str, str]]:
+        paths: dict[str, str] = {}
+        leaf_paths: dict[str, str] = {}
+
+        def apply_ancestors(
+            geometry: Geometry, transforms: list[Transform]
+        ) -> Geometry:
+            transformed = geometry
+            for transform in reversed(transforms):
+                transformed = transformed.transformed(
+                    transform, unit=transformed.length_unit
+                )
+            return transformed
+
+        def visit(node: BuiltNode, ancestors: list[Transform]) -> None:
+            geometry = node.world_geometry()
+            if geometry is not None:
+                path = directory / (node.node.id + ".mesh.json")
+                geometry.write(path)
+                paths[node.node.id] = str(path)
+            if node.geometry is not None:
+                leaf_world = apply_ancestors(node.geometry, ancestors)
+                leaf_path = directory / (node.node.id + ".world-leaf.mesh.json")
+                leaf_world.write(leaf_path)
+                leaf_paths[node.node.id] = str(leaf_path)
+            for child in node.children:
+                visit(child, [*ancestors, child.node.transform])
+
+        visit(built, [])
+        return paths, leaf_paths
+
+    def run(self, context: AdapterContext) -> AdapterResult:
+        if context.build is None:
+            raise AdapterError("geometry_check requires a completed build")
+        config = adapter_config(context.spine, self.name, context.parameters)
+        geometry_dir = context.run_dir / "geometry"
+        node_paths, leaf_paths = self._node_paths(context.build, geometry_dir)
+        if not node_paths:
+            raise AdapterError("geometry_check requires tessellated geometry")
+        report_path = context.run_dir / "geometry-check.json"
+        request_path = context.run_dir / "geometry-check-request.json"
+        request: dict[str, object] = {
+            "mesh_path": node_paths[context.spine.root.id],
+            "root_node": context.spine.root.id,
+            "node_geometries": node_paths,
+            "leaf_geometries": leaf_paths,
+            "report_path": str(report_path),
+            "requirements": [
+                row
+                for row in requirement_rows(context.spine)
+                if row.get("adapter") in (None, "geometry_check")
+            ],
+            "run_id": context.run_dir.name,
+        }
+        for optional_key in (
+            "check_interference",
+            "kinematic_sweeps",
+            "rf_keepout_zones",
+            "max_effective_wall_thickness",
+            "hollowness_nodes",
+        ):
+            if optional_key in config:
+                request[optional_key] = config[optional_key]
+        request_path.write_text(
+            json.dumps(json_value(request), indent=2) + "\n", encoding="utf-8"
+        )
+        worker = Path(__file__).with_name("geometry_check_worker.py").resolve()
+        command = [sys.executable, str(worker), "--request", str(request_path)]
+        environment = os.environ.copy()
+        source_root = str(Path(__file__).resolve().parents[2])
+        environment["PYTHONPATH"] = source_root + (
+            os.pathsep + environment["PYTHONPATH"]
+            if environment.get("PYTHONPATH")
+            else ""
+        )
+        try:
+            completed = subprocess.run(
+                command,
+                cwd=context.project_dir,
+                env=environment,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise AdapterError("geometry_check exceeded 120s") from exc
+        except OSError as exc:
+            raise AdapterError(f"geometry_check failed to launch: {exc}") from exc
+        outcome = ExecutionOutcome(
+            available=True,
+            succeeded=completed.returncode == 0,
+            backend="native",
+            command=command,
+            returncode=completed.returncode,
+            stdout=completed.stdout or "",
+            stderr=completed.stderr or "",
+        )
+        if not outcome.succeeded:
+            raise AdapterError(format_execution_error(self.name, outcome))
+        report = read_json_report(report_path, self.name, outcome)
+        metrics = {
+            key: Quantity.model_validate(value)
+            for key, value in report["metrics"].items()
+        }
+        results = [
+            RequirementResult.model_validate(value)
+            for value in report["requirement_results"]
+        ]
+        artifact = self._artifact(report_path, context.project_dir, "solver-report")
+        for result in results:
+            result.evidence = [artifact.path]
+        inputs = [
+            self._artifact(Path(path), context.project_dir, "solver-input")
+            for path in node_paths.values()
+        ]
+        inputs.append(
+            self._artifact(request_path, context.project_dir, "solver-request")
+        )
+        return AdapterResult(
+            metrics=metrics,
+            requirement_results=results,
+            artifacts=[artifact],
+            inputs=inputs,
+            metadata={
+                "verification_status": report["verification_status"],
+                "mesh_path": str(
+                    Path(node_paths[context.spine.root.id]).relative_to(
+                        context.project_dir
+                    )
+                ),
+                "node_metrics": report.get("node_metrics", {}),
+                "interference_pairs": report.get("interference_pairs", []),
+                "kinematic_sweep_interferences": report.get(
+                    "kinematic_sweep_interferences", []
+                ),
+                "rf_keepout_violations": report.get("rf_keepout_violations", []),
+                "hollowness_audit": report.get("hollowness_audit", []),
+            },
+            command=command,
+        )

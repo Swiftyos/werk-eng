@@ -1,0 +1,16 @@
+[package]
+name = "engbench-rust-meshing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "engbench-rust-meshing"
+path = "src/main.rs"
+
+[dependencies]
+engbench-field = { path = "../../crates/engbench-field" }
+engbench-geometry = { path = "../../crates/engbench-geometry" }
+engbench-adapter = { path = "../../crates/engbench-adapter" }

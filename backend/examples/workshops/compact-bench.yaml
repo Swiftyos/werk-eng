@@ -1,0 +1,67 @@
+# Minimal companion profile used to demonstrate dynamic re-evaluation on profile swap.
+schema_version: 1
+id: compact-bench
+name: Compact Open-Frame Mini Bench
+description: >-
+  Small open-frame 120x120x120 mm PLA-only printer, basic soldering iron (no hotplate),
+  M3-only fasteners, and a 100 mm caliper — no scope, PSU, or Tier C vendors configured.
+
+fabrication:
+  - id: fdm_mini_120
+    label: Mini 120 mm Open-Frame Printer
+    process: fdm
+    ownership: in_house
+    tier: tier_b
+    envelope:
+      x: { value: 120, unit: mm }
+      y: { value: 120, unit: mm }
+      z: { value: 120, unit: mm }
+    enclosed: false
+    abrasive_capable: false
+    max_nozzle_temp: { value: 240, unit: degC }
+    max_bed_temp: { value: 60, unit: degC }
+    supported_materials: [PLA]
+    tool_diameter: { value: 0.4, unit: mm }
+    min_wall_thickness: { value: 1.2, unit: mm }
+    min_feature_size: { value: 0.8, unit: mm }
+    min_hole_diameter: { value: 2.0, unit: mm }
+    tolerance: { value: 0.35, unit: mm }
+    max_overhang_angle: { value: 45, unit: deg }
+    economics:
+      currency: USD
+      lead_time: { value: 8, unit: hour }
+      setup_cost: 1.00
+      cost_per_cm3: 0.05
+
+electronics:
+  min_smd_package: "0805"
+  min_pin_pitch: { value: 1.27, unit: mm }
+  bga_capable: false
+  qfn_capable: false
+  hot_air_rework: false
+  soldering_iron: true
+  fume_extraction: false
+
+stock:
+  fasteners:
+    - thread: M3
+      nominal_diameter: { value: 3.0, unit: mm }
+      clearance_hole: { value: 3.4, unit: mm }
+      lengths: [{ value: 8, unit: mm }, { value: 12, unit: mm }]
+  wires:
+    - gauge_awg: 22
+      cross_section: { value: 0.326, unit: mm**2 }
+      insulation: pvc
+      max_current: { value: 4.0, unit: A }
+      max_voltage: { value: 300, unit: V }
+
+instruments:
+  - id: calipers_100mm
+    label: 100 mm Pocket Calipers
+    kind: caliper
+    tier: tier_b
+    measurement_range:
+      min: { value: 0, unit: mm }
+      max: { value: 100, unit: mm }
+    resolution: { value: 0.1, unit: mm }
+    accuracy: { value: 0.1, unit: mm }

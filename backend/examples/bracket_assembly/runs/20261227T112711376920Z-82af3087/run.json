@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "run_id": "20261227T112711376920Z-82af3087",
+  "run_type": "build",
+  "adapter": "cadquery",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2026-12-27T11:27:11.377288Z",
+  "started_at": "2026-12-27T11:27:11.377133Z",
+  "finished_at": "2026-12-27T11:27:17.990952Z",
+  "project": "bracket_assembly",
+  "spine_sha256": "94224beac1ffe2b8560fa09802769ada58f85e75513832bb6cc952fbabc6bff4",
+  "source_hashes": {
+    "scripts/parametric_plate.py": "2b0877e03a8056159408e92524490ce6f38cfeb25d69ed72b2b1f0257d72161f"
+  },
+  "command": [],
+  "inputs": [],
+  "outputs": [
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/plate_assembly.step",
+      "sha256": "e775d5aeefa4cb4febf39fa77aa64a0415866df6b4c7b868aa73aaedbd02f331",
+      "media_type": "application/step",
+      "role": "step-ap242"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/bracket.step",
+      "sha256": "e010b36ed395114ec39f36071419fa44fe6d9a3a72c42df88c794bd1ca03055e",
+      "media_type": "application/step",
+      "role": "step-ap242"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/cover.step",
+      "sha256": "19b947198c65b43da49125fc4156853f3db6ff1871ec76f5222562df837c2915",
+      "media_type": "application/step",
+      "role": "step-ap242"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/plate_assembly.mesh.json",
+      "sha256": "a6880de55041744072ad95ce59c61a63e945236fd566837d2872dd3a3e402cc2",
+      "media_type": "application/json",
+      "role": "geometry-exchange"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/plate_assembly.usda",
+      "sha256": "eeda52fd42ca7471b1d074988ec70aee925ecb16f32f4366d592bf0ba49be24f",
+      "media_type": "text/usda",
+      "role": "openusd-usphysics"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/plate_assembly.gltf",
+      "sha256": "548bfa5bcfbb4a8a87bea3095ee68c709f413fb02bbb0f7e3e03f5fe63ff4e0c",
+      "media_type": "model/gltf+json",
+      "role": "gltf-viewport"
+    }
+  ],
+  "metrics": {},
+  "requirement_results": [],
+  "metadata": {
+    "root_node": "plate_assembly",
+    "artifact_dir": "artifacts/20261227T112711376920Z-82af3087"
+  }
+}

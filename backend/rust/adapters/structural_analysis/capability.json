@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "adapter": "structural_analysis",
+  "crate": "engbench-rust-structural-analysis",
+  "binary": "engbench-rust-structural-analysis",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Structural modules have dependency cycles and need native case/result boundaries plus comparative structural analysis evidence.",
+  "capabilities": [
+    {
+      "name": "beam_static",
+      "status": "not_ready",
+      "baseline_adapter": "structural_analysis",
+      "auto": true,
+      "description": "beam static Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "modal_vibration",
+      "status": "not_ready",
+      "baseline_adapter": "structural_analysis",
+      "auto": false,
+      "description": "modal vibration Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "continuum_static",
+      "status": "not_ready",
+      "baseline_adapter": "structural_analysis",
+      "auto": false,
+      "description": "continuum static Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

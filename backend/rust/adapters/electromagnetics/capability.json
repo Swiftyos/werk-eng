@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "electromagnetics",
+  "crate": "engbench-rust-electromagnetics",
+  "binary": "engbench-rust-electromagnetics",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Wave routines need a compatible FDTD boundary and comparative electromagnetics evidence.",
+  "capabilities": [
+    {
+      "name": "wave_propagation",
+      "status": "not_ready",
+      "baseline_adapter": "electromagnetics",
+      "auto": true,
+      "description": "wave propagation Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

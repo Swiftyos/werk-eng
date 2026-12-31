@@ -1,0 +1,49 @@
+{
+  "name": "@engbench/host",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./create-host": "./src/create-host.ts",
+    "./desktop": "./src/desktop.ts",
+    "./engineering": "./src/engineering.ts",
+    "./node": "./src/node/index.ts",
+    "./raw-loader": "./raw-loader.mjs",
+    "./settings": "./src/settings.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node --import tsx --import ./raw-loader.mjs --test --test-concurrency=2 \"test/**/*.test.ts\"",
+    "memory:replay": "node --import tsx --import ./raw-loader.mjs scripts/memory-replay.ts",
+    "bench:storage": "node --import tsx --import ./raw-loader.mjs scripts/bench-storage.ts",
+    "seed:heavy": "node --import tsx --import ./raw-loader.mjs scripts/seed-heavy.ts",
+    "eval:skills": "node --import tsx --import ./raw-loader.mjs evals/skills/run.ts",
+    "eval:skills:desktop": "node evals/skills/desktop.mjs",
+    "eval:memory:retrieval": "node --import tsx --import ./raw-loader.mjs evals/memory/run-retrieval.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@engbench/core": "workspace:*",
+    "@engbench/mcp": "workspace:*",
+    "@engbench/protocol": "workspace:*",
+    "@engbench/sandbox": "workspace:*",
+    "@engbench/telemetry": "workspace:*",
+    "@vscode/ripgrep": "^1.18.0",
+    "ai": "^7.0.181",
+    "elkjs": "^0.12.1",
+    "embedded-postgres": "17.12.0-beta.19",
+    "fflate": "^0.8.3",
+    "fs-ext": "^2.1.1",
+    "mermaid": "^11.17.2",
+    "pg": "^8.23.1",
+    "playwright-core": "^1.66.0",
+    "sharp": "^0.35.6",
+    "smol-toml": "^1.9.1",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@engbench/config": "workspace:*",
+    "@types/pg": "^8.23.1"
+  }
+}

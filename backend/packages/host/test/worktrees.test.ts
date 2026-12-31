@@ -1,0 +1,1064 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+import { localGit } from "../src/git/git-host.ts";
+import {
+  cachesUntracked,
+  currentBranch,
+  Git,
+  git,
+  listWorktrees,
+  localRepos,
+} from "../src/git/git.ts";
+import { sandboxMounts, worktreeProblem } from "../src/sources.ts";
+import {
+  branchStatus,
+  checkoutLocal,
+  createWorktrees,
+  currentStatus,
+  existingBranchWorktrees,
+  fetchDefaultBranches,
+  mergeWorktrees,
+  removeWorktrees,
+  swapWorktrees,
+  syncWorktrees,
+} from "../src/worktrees/worktrees.ts";
+
+const sh = (cwd: string, ...args: string[]) =>
+  execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+
+function repo() {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "loop-wt-")));
+  const root = path.join(base, "app");
+  execFileSync("git", ["init", "-q", "-b", "main", root]);
+  sh(root, "config", "user.email", "t@t");
+  sh(root, "config", "user.name", "t");
+  writeFileSync(path.join(root, "a.txt"), "one\n");
+  sh(root, "add", ".");
+  sh(root, "commit", "-qm", "init");
+
+  return { base, root, dir: (n: string) => path.join(base, "wt", n) };
+}
+
+const commit = (cwd: string, file: string, text: string, msg = file) => {
+  writeFileSync(path.join(cwd, file), text);
+  sh(cwd, "add", ".");
+  sh(cwd, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", msg);
+};
+
+test("a created worktree is a new branch checked out elsewhere, leaving the main checkout alone", async () => {
+  const { root, dir } = repo();
+  writeFileSync(path.join(root, "wip.txt"), "unsaved");
+  const repos = await createWorktrees([root], dir("one"), "feat", undefined);
+  assert.equal(repos[0]!.baseBranch, "main");
+  assert.equal(await currentBranch(repos[0]!.path), "feat");
+  assert.equal(await currentBranch(root), "main");
+  assert.ok(
+    existsSync(path.join(root, "wip.txt")),
+    "the main checkout keeps its uncommitted file",
+  );
+
+  assert.ok(!existsSync(path.join(repos[0]!.path, "wip.txt")));
+  await assert.rejects(
+    createWorktrees([root], dir("two"), "feat"),
+    /already has a branch/,
+  );
+
+  assert.ok(!existsSync(dir("two")), "a failed create leaves nothing behind");
+});
+
+test("a new worktree gets copies of the ignored files its patterns name, and nothing else", async () => {
+  const { root, dir } = repo();
+  writeFileSync(path.join(root, ".gitignore"), ".env*\nnode_modules/\n*.log\n");
+  commit(root, ".env.example", "KEY=\n");
+  writeFileSync(path.join(root, ".env"), "KEY=secret\n");
+  writeFileSync(path.join(root, ".env.local"), "LOCAL=1\n");
+  writeFileSync(path.join(root, "debug.log"), "noise\n");
+  mkdirSync(path.join(root, "apps", "web"), { recursive: true });
+  commit(root, "apps/web/index.ts", "\n");
+  writeFileSync(path.join(root, "apps", "web", ".env"), "WEB=1\n");
+  mkdirSync(path.join(root, "node_modules", "pkg"), { recursive: true });
+  writeFileSync(path.join(root, "node_modules", "pkg", ".env"), "NO\n");
+
+  const [r] = await createWorktrees(
+    [root],
+    dir("copy"),
+    "feat",
+    undefined,
+    localRepos,
+    [".env*", "!.env.local"],
+  );
+
+  const read = (f: string) => readFileSync(path.join(r!.path, f), "utf8");
+  assert.equal(read(".env"), "KEY=secret\n");
+  assert.equal(read("apps/web/.env"), "WEB=1\n", "names match at any depth");
+  assert.ok(!existsSync(path.join(r!.path, ".env.local")), "! takes it out");
+  assert.ok(!existsSync(path.join(r!.path, "debug.log")), "not named");
+  assert.ok(
+    !existsSync(path.join(r!.path, "node_modules")),
+    "ignored folders are not looked inside",
+  );
+
+  const [none] = await createWorktrees(
+    [root],
+    dir("none"),
+    "bare",
+    undefined,
+    localRepos,
+    [],
+  );
+
+  assert.ok(!existsSync(path.join(none!.path, ".env")), "empty copies nothing");
+});
+
+test("syncing brings the base in, around uncommitted work", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("s"), "feat");
+  commit(r!.path, "mine.txt", "mine\n");
+  commit(root, "theirs.txt", "theirs\n");
+  writeFileSync(path.join(r!.path, "wip.txt"), "wip");
+  assert.deepEqual(await branchStatus([r!]), {
+    dirty: 1,
+    ahead: 1,
+    behind: 1,
+    missing: false,
+    conflicts: 0,
+    unfinished: false,
+    unpushed: 1,
+    movedFromBase: true,
+  });
+
+  const report = await syncWorktrees([r!], "merge");
+  assert.equal(report.updated, 1);
+  assert.ok(existsSync(path.join(r!.path, "theirs.txt")));
+  assert.ok(
+    existsSync(path.join(r!.path, "wip.txt")),
+    "uncommitted work is put back",
+  );
+
+  assert.equal(sh(root, "stash", "list"), "");
+  assert.equal((await branchStatus([r!])).behind, 0);
+  assert.equal((await syncWorktrees([r!], "merge")).updated, 0);
+});
+
+test("a conflict aborts when work is stashed, and is left to resolve when the worktree is clean", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("c"), "feat");
+  commit(r!.path, "a.txt", "mine\n");
+  commit(root, "a.txt", "theirs\n");
+
+  writeFileSync(path.join(r!.path, "wip.txt"), "wip");
+  const dirty = await syncWorktrees([r!], "merge");
+  assert.equal(dirty.conflicts.length, 0);
+  assert.equal(dirty.warnings.length, 1);
+  assert.equal(dirty.blocked, true);
+  assert.equal(
+    sh(r!.path, "status", "--porcelain"),
+    "?? wip.txt",
+    "back as it was, merge aborted",
+  );
+
+  assert.equal(sh(root, "stash", "list"), "");
+
+  execFileSync("rm", [path.join(r!.path, "wip.txt")]);
+  const clean = await syncWorktrees([r!], "merge");
+  assert.deepEqual(clean.conflicts, ["app/a.txt"]);
+  assert.match(sh(r!.path, "status", "--porcelain"), /^UU a\.txt/m);
+});
+
+test("uncommitted work that clashes with the update leaves everything as it was, until the user commits first", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("u"), "feat");
+  commit(root, "a.txt", "theirs\n");
+  const before = sh(r!.path, "rev-parse", "HEAD");
+  // The branch itself merges cleanly; only the uncommitted edit, and an untracked file, are in the way.
+  writeFileSync(path.join(r!.path, "a.txt"), "mine\n");
+  writeFileSync(path.join(r!.path, "new.txt"), "new\n");
+
+  const report = await syncWorktrees([r!], "merge");
+  assert.equal(report.blocked, true);
+  assert.equal(report.updated, 0);
+  assert.match(report.warnings.join(" "), /a\.txt/);
+  assert.equal(
+    sh(r!.path, "rev-parse", "HEAD"),
+    before,
+    "the update is undone",
+  );
+
+  assert.equal(
+    sh(r!.path, "status", "--porcelain"),
+    "M a.txt\n?? new.txt",
+    "the work is back, untouched",
+  );
+
+  assert.equal(sh(r!.path, "show", ":a.txt"), "one", "and not staged");
+  assert.equal(
+    sh(root, "stash", "list"),
+    "",
+    "the stash is dropped once the work is back",
+  );
+
+  const committed = await syncWorktrees([r!], "merge", { commit: true });
+  assert.deepEqual(committed.conflicts, ["app/a.txt"]);
+  assert.match(sh(r!.path, "status", "--porcelain"), /^UU a\.txt/m);
+});
+
+test("removing keeps unmerged branches and refuses dirty worktrees without force", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("r"), "feat");
+  commit(r!.path, "x.txt", "x\n");
+  writeFileSync(path.join(r!.path, "wip.txt"), "wip");
+  await assert.rejects(
+    removeWorktrees([r!], { deleteBranch: true, force: false }),
+    /uncommitted/,
+  );
+
+  assert.ok(existsSync(r!.path));
+
+  const report = await removeWorktrees([r!], {
+    deleteBranch: true,
+    force: true,
+  });
+  assert.ok(!existsSync(r!.path));
+  assert.equal(
+    report.warnings.length,
+    1,
+    "the unmerged branch is kept and reported",
+  );
+
+  assert.match(sh(root, "branch", "--list", "feat"), /feat/);
+
+  const [m] = await createWorktrees([root], dir("m"), "merged");
+  assert.deepEqual(
+    (await removeWorktrees([m!], { deleteBranch: true, force: false }))
+      .warnings,
+    [],
+  );
+
+  assert.equal(sh(root, "branch", "--list", "merged"), "");
+});
+
+test("a worktree whose folder was deleted can still be removed, and is reported as a problem", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("g"), "feat");
+  execFileSync("rm", ["-rf", r!.path]);
+  assert.equal((await branchStatus([r!])).missing, true);
+  const stored = { id: "w", createdAt: 0, repos: [r!] };
+  assert.match(worktreeProblem(stored, []) ?? "", /not found/);
+  await removeWorktrees([r!], { deleteBranch: true, force: true });
+  assert.ok(!(await listWorktrees(root)).some((w) => w.path === r!.path));
+});
+
+test("a worktree with unbound paths or a deleted repo folder can still be removed", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("gone-repo"), "feat");
+  execFileSync("rm", ["-rf", root, r!.path]);
+
+  const unbound = {
+    repoRoot: "",
+    path: "",
+    branch: "feat/from-other-host",
+    baseBranch: "origin/main",
+    baseCommit: "deadbeef",
+  };
+
+  assert.equal((await branchStatus([unbound])).missing, true);
+  assert.deepEqual(
+    await removeWorktrees([unbound], { deleteBranch: true, force: false }),
+    { warnings: [], conflicts: [] },
+  );
+
+  assert.deepEqual(
+    await removeWorktrees([r!], { deleteBranch: true, force: false }),
+    { warnings: [], conflicts: [] },
+  );
+});
+
+test("operational git or WSL failures still reject removeWorktrees instead of skipping cleanup", async () => {
+  const { Git } = await import("../src/git/git.ts");
+  const { localGit } = await import("../src/git/git-host.ts");
+  const failingGit = new Git({
+    ...localGit,
+    async exists() {
+      return false;
+    },
+    async git() {
+      throw new Error(
+        "wsl(Ubuntu) git rev-parse failed (exit 1): WSL timed out",
+      );
+    },
+    async gitRaw() {
+      throw new Error(
+        "wsl(Ubuntu) git rev-parse failed (exit 1): WSL timed out",
+      );
+    },
+  });
+
+  await assert.rejects(
+    removeWorktrees(
+      [
+        {
+          repoRoot: "/mnt/c/repo",
+          path: "/mnt/c/worktrees/feat",
+          branch: "feat/wsl",
+          baseBranch: "main",
+        },
+      ],
+      { deleteBranch: true, force: false },
+      failingGit,
+    ),
+    /WSL timed out/,
+  );
+});
+
+test("a thread in a worktree mounts the worktree's copy of each git folder, and shares the others", async () => {
+  const { base, root, dir } = repo();
+  execFileSync("mkdir", ["-p", path.join(root, "pkg")]);
+  commit(root, "pkg/p.txt", "p\n");
+  const [r] = await createWorktrees([root], dir("m"), "feat");
+  const plain = path.join(base, "plain");
+  execFileSync("mkdir", ["-p", plain]);
+  const folder = (name: string, p: string) => ({
+    id: name,
+    kind: "folder" as const,
+    name,
+    path: p,
+  });
+
+  const stored = { id: "w", createdAt: 0, repos: [r!] };
+  const mounts = sandboxMounts(
+    [
+      folder("app", root),
+      folder("pkg", path.join(root, "pkg")),
+      folder("plain", plain),
+    ],
+    stored,
+  );
+
+  assert.deepEqual(mounts, [
+    { name: "app", path: r!.path },
+    { name: "pkg", path: path.join(r!.path, "pkg") },
+    { name: "plain", path: plain },
+  ]);
+
+  assert.equal(
+    await git(r!.path, ["rev-parse", "--abbrev-ref", "HEAD"]).then((s) =>
+      s.trim(),
+    ),
+    "feat",
+  );
+});
+
+test("swapping trades the branches between the main checkout and the worktree, each keeping its own uncommitted work", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("sw"), "test-worktree");
+  commit(r!.path, "t.txt", "from the worktree branch\n");
+  writeFileSync(path.join(root, "main-wip.txt"), "main work");
+  writeFileSync(path.join(r!.path, "wt-wip.txt"), "worktree work");
+
+  const swapped = await swapWorktrees([r!]);
+  assert.equal(
+    await currentBranch(root),
+    "test-worktree",
+    "the main checkout can now run the app on this branch",
+  );
+
+  assert.equal(await currentBranch(r!.path), "main");
+  assert.ok(existsSync(path.join(root, "t.txt")));
+  assert.ok(
+    existsSync(path.join(root, "wt-wip.txt")) &&
+      !existsSync(path.join(root, "main-wip.txt")),
+  );
+
+  assert.ok(
+    existsSync(path.join(r!.path, "main-wip.txt")) &&
+      !existsSync(path.join(r!.path, "wt-wip.txt")),
+  );
+
+  assert.equal(sh(root, "stash", "list"), "");
+  assert.equal(swapped.repos[0]!.branch, "main");
+  assert.equal(
+    swapped.repos[0]!.baseBranch,
+    null,
+    "a branch isn't its own base",
+  );
+
+  const back = await swapWorktrees(swapped.repos);
+  assert.equal(await currentBranch(root), "main");
+  assert.equal(await currentBranch(r!.path), "test-worktree");
+  assert.ok(
+    existsSync(path.join(root, "main-wip.txt")) &&
+      existsSync(path.join(r!.path, "wt-wip.txt")),
+  );
+
+  assert.equal(back.repos[0]!.branch, "test-worktree");
+  assert.equal(
+    back.repos[0]!.baseBranch,
+    "main",
+    "the branch coming back is based on the default branch again",
+  );
+});
+
+test("checking out in Local works like git checkout: uncommitted work comes along, and nothing is stashed", async () => {
+  const { root, dir } = repo();
+  sh(root, "branch", "other");
+  const [r] = await createWorktrees([root], dir("co"), "feat");
+  writeFileSync(path.join(root, "wip.txt"), "main work");
+
+  await checkoutLocal([root], "other");
+  assert.equal(await currentBranch(root), "other");
+  assert.ok(
+    existsSync(path.join(root, "wip.txt")),
+    "the uncommitted file comes along",
+  );
+
+  assert.equal(sh(root, "stash", "list"), "");
+
+  await assert.rejects(
+    checkoutLocal([root], "feat"),
+    /already (checked out|used by worktree)/,
+  );
+
+  assert.equal(
+    await currentBranch(root),
+    "other",
+    "a branch a worktree has stays there",
+  );
+
+  assert.equal(await currentBranch(r!.path), "feat");
+});
+
+test("a Local checkout that clashes with uncommitted work changes nothing", async () => {
+  const { root } = repo();
+  sh(root, "checkout", "-q", "-b", "other");
+  commit(root, "a.txt", "other\n");
+  sh(root, "checkout", "-q", "main");
+  writeFileSync(path.join(root, "a.txt"), "mine\n");
+  await assert.rejects(checkoutLocal([root], "other"));
+  assert.equal(await currentBranch(root), "main");
+  assert.equal(sh(root, "status", "--porcelain"), "M a.txt");
+});
+
+test("a worktree opens on an existing local branch, or on a remote one through a new tracking branch", async () => {
+  const { base, root, dir } = repo();
+  sh(root, "branch", "feat");
+  const [local] = await existingBranchWorktrees([root], dir("local"), "feat");
+  assert.equal(await currentBranch(local!.path), "feat");
+  assert.equal(local!.baseBranch, "main");
+
+  // A clone whose origin has a branch it hasn't checked out locally.
+  commit(root, "r.txt", "remote work\n");
+  sh(root, "branch", "release");
+  const clone = path.join(base, "clone");
+  execFileSync("git", ["clone", "-q", root, clone]);
+  const [remote] = await existingBranchWorktrees(
+    [clone],
+    dir("remote"),
+    "origin/release",
+  );
+
+  assert.equal(await currentBranch(remote!.path), "release");
+  assert.equal(
+    sh(remote!.path, "rev-parse", "--abbrev-ref", "@{u}"),
+    "origin/release",
+  );
+
+  assert.ok(existsSync(path.join(remote!.path, "r.txt")));
+
+  await assert.rejects(
+    existingBranchWorktrees([clone], dir("again"), "origin/release"),
+    /local release already/,
+  );
+
+  await assert.rejects(
+    existingBranchWorktrees([clone], dir("none"), "nope"),
+    /no branch called nope/,
+  );
+});
+
+test("a new worktree can be cut from a remote branch", async () => {
+  const { base, root, dir } = repo();
+  commit(root, "r.txt", "remote work\n");
+  sh(root, "branch", "release");
+  const clone = path.join(base, "clone");
+  execFileSync("git", ["clone", "-q", root, clone]);
+  const [r] = await createWorktrees(
+    [clone],
+    dir("cut"),
+    "fix",
+    "origin/release",
+  );
+
+  assert.equal(await currentBranch(r!.path), "fix");
+  assert.equal(r!.baseBranch, "origin/release");
+  assert.ok(existsSync(path.join(r!.path, "r.txt")));
+});
+
+test("creating a worktree from its own remote ref tracks it and uses the default branch as baseBranch", async () => {
+  const { base, root, dir } = repo();
+  sh(root, "checkout", "-q", "-b", "feat/appimage");
+  commit(root, "a.txt", "v1\n");
+  sh(root, "checkout", "-q", "main");
+
+  const clone = path.join(base, "clone");
+  execFileSync("git", ["clone", "-q", root, clone]);
+  const [r] = await createWorktrees(
+    [clone],
+    dir("same-remote"),
+    "feat/appimage",
+    "origin/feat/appimage",
+  );
+
+  assert.equal(await currentBranch(r!.path), "feat/appimage");
+  assert.equal(r!.baseBranch, "main");
+  assert.equal(
+    sh(r!.path, "rev-parse", "--abbrev-ref", "@{u}"),
+    "origin/feat/appimage",
+  );
+
+  // Committing and pushing keeps the branch ahead of main instead of looking merged into origin/feat/appimage.
+  commit(r!.path, "b.txt", "v2\n");
+  const st = await branchStatus([r!]);
+  assert.equal(st.ahead, 2);
+  assert.equal(st.movedFromBase, true);
+
+  // Legacy worktrees already stored with baseBranch = origin/<branch> also compare against main.
+  const legacyStatus = await branchStatus([
+    { ...r!, baseBranch: "origin/feat/appimage" },
+  ]);
+
+  assert.equal(legacyStatus.ahead, 2);
+});
+
+test("removing a worktree that holds the default branch keeps the branch", async () => {
+  const { root, dir } = repo();
+  sh(root, "checkout", "-q", "-b", "feat");
+  const target = dir("def");
+  sh(root, "worktree", "add", "-q", target, "main");
+  await removeWorktrees(
+    [{ repoRoot: root, path: target, branch: "main", baseBranch: null }],
+    {
+      deleteBranch: true,
+      force: false,
+    },
+  );
+
+  assert.equal(sh(root, "branch", "--list", "main"), "main");
+});
+
+test("a swap that can't happen changes nothing", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("sf"), "feat");
+  sh(root, "checkout", "-q", "--detach");
+  await assert.rejects(swapWorktrees([r!]), /detached HEAD/);
+  assert.equal(await currentBranch(r!.path), "feat");
+
+  sh(root, "checkout", "-q", "main");
+  execFileSync("rm", ["-rf", r!.path]);
+  await assert.rejects(swapWorktrees([r!]), /folder is missing/);
+  assert.equal(await currentBranch(root), "main");
+});
+
+test("status counts the same conflicts git diff does, of every kind, from its one git status", async () => {
+  const { root } = repo();
+  commit(root, "d.txt", "keep\n");
+  sh(root, "checkout", "-q", "-b", "feat");
+  commit(root, "a.txt", "mine\n");
+  sh(root, "rm", "-q", "d.txt");
+  sh(root, "commit", "-qm", "drop d");
+  commit(root, "n.txt", "mine\n");
+  sh(root, "checkout", "-q", "main");
+  commit(root, "a.txt", "theirs\n");
+  commit(root, "d.txt", "changed\n");
+  commit(root, "n.txt", "theirs\n");
+  assert.deepEqual(await localRepos.integrate(root, "feat", "merge"), [
+    "a.txt",
+    "d.txt",
+    "n.txt",
+  ]);
+
+  writeFileSync(path.join(root, "new.txt"), "untracked");
+  const { current } = await currentStatus([root]);
+  assert.equal(
+    current.conflicts,
+    3,
+    "both changed, deleted by one, both added",
+  );
+
+  assert.equal(
+    current.conflicts,
+    (await localRepos.unmergedFiles(root)).length,
+  );
+
+  assert.equal(current.unfinished, true);
+  assert.equal(
+    current.dirty,
+    (await localRepos.changedFiles(root)).length,
+    "every listed file counts as uncommitted, the conflicted ones too",
+  );
+});
+
+test("the untracked cache is used only from git 2.37, the first that uses it when every untracked file is listed", () => {
+  assert.equal(cachesUntracked("git version 2.54.0 (Apple Git-157)"), true);
+  assert.equal(cachesUntracked("git version 2.37.0"), true);
+  assert.equal(cachesUntracked("git version 3.0.1"), true);
+  assert.equal(cachesUntracked("git version 2.36.6"), false);
+  assert.equal(cachesUntracked("git version 2.30.1 (Apple Git-130)"), false);
+  assert.equal(cachesUntracked("git version 2.9.0"), false);
+  assert.equal(cachesUntracked("not git"), false);
+});
+
+test("status counts every untracked file once git's untracked cache is saved and trusted, and follows ignore rules", async () => {
+  const { root } = repo();
+  mkdirSync(path.join(root, "src/a"), { recursive: true });
+  writeFileSync(path.join(root, "src/a/x.ts"), "x");
+  commit(root, ".gitignore", "*.log\n");
+  const counts = () => localRepos.changeCounts(root);
+
+  assert.deepEqual(await counts(), { changed: 0, unmerged: 0 });
+  // git trusts a folder's cached listing once its timestamp is older than the saved index.
+  await new Promise((r) => setTimeout(r, 1100));
+  await counts();
+  assert.ok(
+    readFileSync(path.join(root, ".git/index")).includes("UNTR"),
+    "the index carries the untracked cache",
+  );
+
+  // New files deep in new folders are each counted, not their folder; ignored ones aren't.
+  mkdirSync(path.join(root, "src/a/new/deeper"), { recursive: true });
+  writeFileSync(path.join(root, "src/a/new/deeper/one.ts"), "1");
+  writeFileSync(path.join(root, "src/a/new/two.ts"), "2");
+  writeFileSync(path.join(root, "src/a/skip.log"), "ignored");
+  assert.deepEqual(await counts(), { changed: 2, unmerged: 0 });
+  assert.deepEqual((await localRepos.changedFiles(root)).sort(), [
+    "?? src/a/new/deeper/one.ts",
+    "?? src/a/new/two.ts",
+  ]);
+
+  // An ignore rule added later, and one taken away, both count.
+  writeFileSync(path.join(root, "src/a/.gitignore"), "new/\n");
+  assert.deepEqual(await localRepos.changedFiles(root), [
+    "?? src/a/.gitignore",
+  ]);
+
+  writeFileSync(path.join(root, ".gitignore"), "");
+  assert.deepEqual((await localRepos.changedFiles(root)).sort(), [
+    " M .gitignore",
+    "?? src/a/.gitignore",
+    "?? src/a/skip.log",
+  ]);
+});
+
+test("the main checkouts are read together: a detached one gets its line, conflicts and, when none is on a branch, its changes", async () => {
+  const one = repo();
+  const two = repo();
+  sh(one.root, "checkout", "-q", "-b", "feat");
+  commit(one.root, "b.txt", "b\n");
+  writeFileSync(path.join(one.root, "wip.txt"), "wip");
+  sh(two.root, "checkout", "-q", "--detach");
+  writeFileSync(path.join(two.root, "x.txt"), "x");
+  writeFileSync(path.join(two.root, "y.txt"), "y");
+
+  assert.deepEqual(await currentStatus([one.root, two.root]), {
+    branch: "feat",
+    defaultBranch: "main",
+    current: {
+      // The detached checkout's changes don't count while another is on a branch.
+      dirty: 1,
+      ahead: 1,
+      behind: 0,
+      missing: false,
+      conflicts: 0,
+      unfinished: false,
+      unpushed: 1,
+      repos: [
+        { name: "app", branch: "feat", baseBranch: "main", dirty: 1, ahead: 1 },
+        { name: "app", branch: null, baseBranch: null, dirty: 2, ahead: 0 },
+      ],
+    },
+  });
+
+  sh(one.root, "checkout", "-q", "--detach");
+  const detached = await currentStatus([one.root, two.root]);
+  assert.equal(detached.branch, null);
+  assert.equal(detached.current.dirty, 3);
+  assert.equal(detached.current.ahead, 0);
+
+  assert.deepEqual((await currentStatus([two.root])).current, {
+    dirty: 2,
+    ahead: 0,
+    behind: 0,
+    missing: false,
+    conflicts: 0,
+    unfinished: false,
+    repos: undefined,
+  });
+});
+
+test("movedFromBase stays unset on a brand-new or fast-forwarded empty worktree, and turns on once commits land", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("m"), "feat");
+  assert.equal((await branchStatus([r!])).movedFromBase, undefined);
+
+  // Main advances and the empty worktree syncs from it: still no work of its own.
+  commit(root, "base.txt", "base\n");
+  assert.equal((await syncWorktrees([r!], "merge")).updated, 1);
+  assert.equal((await branchStatus([r!])).movedFromBase, undefined);
+
+  // Committing moves HEAD past baseCommit, and stays true after merging back into main.
+  commit(r!.path, "mine.txt", "mine\n");
+  assert.equal((await branchStatus([r!])).movedFromBase, true);
+
+  sh(root, "merge", "--no-edit", "feat");
+  const merged = await branchStatus([r!]);
+  assert.equal(merged.ahead, 0);
+  assert.equal(merged.movedFromBase, true);
+});
+
+test("fetchDefaultBranches + preferRemoteDefault cuts from origin/main without touching stale local main, and sets no upstream", async () => {
+  const { base, root, dir } = repo();
+  const origin = path.join(base, "origin.git");
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin]);
+  sh(root, "remote", "add", "origin", origin);
+  sh(root, "push", "-q", "-u", "origin", "main");
+
+  // Another clone pushes a newer commit to origin/main while our local main stays behind.
+  const other = path.join(base, "other");
+  execFileSync("git", ["clone", "-q", origin, other]);
+  sh(other, "config", "user.email", "t@t");
+  sh(other, "config", "user.name", "t");
+  commit(other, "remote.txt", "fresh\n", "remote commit");
+  sh(other, "push", "-q", "origin", "main");
+  const remoteHead = sh(other, "rev-parse", "HEAD");
+  const localHeadBefore = sh(root, "rev-parse", "main");
+
+  await fetchDefaultBranches([root]);
+  const [r] = await createWorktrees(
+    [root],
+    dir("fresh"),
+    "feat-fresh",
+    undefined,
+    localRepos,
+    [],
+    { preferRemoteDefault: true },
+  );
+
+  assert.equal(r!.baseBranch, "origin/main");
+  assert.equal(sh(r!.path, "rev-parse", "HEAD"), remoteHead);
+  assert.ok(existsSync(path.join(r!.path, "remote.txt")));
+  assert.equal(
+    sh(root, "rev-parse", "main"),
+    localHeadBefore,
+    "local main stays untouched",
+  );
+
+  assert.equal(
+    await localRepos.hasUpstream(r!.path),
+    false,
+    "new branch does not track origin/main",
+  );
+
+  const status = await branchStatus([r!]);
+  assert.equal(status.ahead, 0);
+  assert.equal(status.behind, 0);
+
+  // When origin/main advances again, syncWorktrees can merge from origin/main.
+  commit(other, "remote2.txt", "fresh2\n", "remote commit 2");
+  sh(other, "push", "-q", "origin", "main");
+  await fetchDefaultBranches([root]);
+  assert.equal((await branchStatus([r!])).behind, 1);
+  const report = await syncWorktrees([r!], "merge");
+  assert.equal(report.updated, 1);
+  assert.ok(existsSync(path.join(r!.path, "remote2.txt")));
+});
+
+test("preferRemoteDefault falls back to local default branch when there is no remote", async () => {
+  const { root, dir } = repo();
+  await fetchDefaultBranches([root]);
+  const [r] = await createWorktrees(
+    [root],
+    dir("local-only"),
+    "feat-local",
+    undefined,
+    localRepos,
+    [],
+    { preferRemoteDefault: true },
+  );
+
+  assert.equal(r!.baseBranch, "main");
+  assert.equal(await currentBranch(r!.path), "feat-local");
+});
+
+test("syncWorktrees and mergeWorktrees fail with a clear message when a rebase is already paused on conflicts", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("conflict-rebase"), "feat");
+  commit(r!.path, "a.txt", "branch version\n");
+  commit(root, "a.txt", "main version\n");
+
+  // First rebase stops on conflicts and leaves the rebase in progress.
+  const first = await syncWorktrees([r!], "rebase");
+  assert.deepEqual(first.conflicts, ["app/a.txt"]);
+
+  // Rebasing again should explain the conflict rather than failing inside git stash with "could not write index".
+  await assert.rejects(
+    syncWorktrees([r!], "rebase"),
+    /has 1 conflicted file. Resolve them or abort the rebase first./,
+  );
+
+  // Merging into main should also refuse while conflicts remain.
+  await assert.rejects(
+    mergeWorktrees([r!], { commit: false, switchMain: false }),
+    /has 1 conflicted file. Resolve them or abort the rebase first./,
+  );
+});
+
+/** A worktree whose merge into main makes a merge commit, with Local on `other` holding a changed and a new file. */
+async function mergeIntoMainFromOtherBranch(task: string) {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir(task), "feat");
+  commit(r!.path, "feat.txt", "feat\n");
+  // main moves on too, so the merge can't fast-forward and git runs the pre-merge-commit hook.
+  commit(root, "main.txt", "main\n");
+  const mainBefore = sh(root, "rev-parse", "main");
+  sh(root, "checkout", "-q", "-b", "other");
+  writeFileSync(path.join(root, "a.txt"), "mine\n");
+  writeFileSync(path.join(root, "new.txt"), "new\n");
+
+  return { root, r: r!, mainBefore };
+}
+
+function rejectMergeCommits(root: string) {
+  const hook = path.join(root, ".git", "hooks", "pre-merge-commit");
+  writeFileSync(hook, '#!/bin/sh\necho "the hook says no" >&2\nexit 1\n');
+  chmodSync(hook, 0o755);
+}
+
+const stashList = (root: string) => sh(root, "stash", "list", "--format=%H");
+
+test("a merge that fails without conflicts puts Local back on its branch with its uncommitted work", async () => {
+  const { root, r, mainBefore } = await mergeIntoMainFromOtherBranch("hook");
+  rejectMergeCommits(root);
+
+  await assert.rejects(
+    mergeWorktrees([r], { commit: false, switchMain: true }),
+    (err: Error) => {
+      assert.match(err.message, /the hook says no/);
+      assert.doesNotMatch(err.message, /stash list/, "nothing was left behind");
+
+      return true;
+    },
+  );
+
+  assert.equal(await currentBranch(root), "other");
+  assert.equal(readFileSync(path.join(root, "a.txt"), "utf8"), "mine\n");
+  assert.equal(readFileSync(path.join(root, "new.txt"), "utf8"), "new\n");
+  assert.equal(
+    sh(root, "status", "--porcelain"),
+    "M a.txt\n?? new.txt",
+    "the work is back as it was",
+  );
+
+  assert.equal(await localRepos.integrationInProgress(root), null);
+  assert.equal(sh(root, "rev-parse", "main"), mainBefore, "main is untouched");
+  assert.equal(
+    stashList(root),
+    "",
+    "the stash is dropped once the work is back",
+  );
+});
+
+test("a failed merge from a detached HEAD detaches Local again at the commit it was on", async () => {
+  const { root, r, mainBefore } =
+    await mergeIntoMainFromOtherBranch("detached");
+  // Detached behind main's tip, so going back to the saved commit differs from detaching wherever HEAD ends up.
+  sh(root, "checkout", "-q", "--detach", "HEAD~1");
+  const head = sh(root, "rev-parse", "HEAD");
+  assert.notEqual(head, mainBefore);
+  rejectMergeCommits(root);
+
+  await assert.rejects(
+    mergeWorktrees([r], { commit: false, switchMain: true }),
+    /the hook says no/,
+  );
+
+  assert.equal(await currentBranch(root), null);
+  assert.equal(sh(root, "rev-parse", "HEAD"), head);
+  assert.equal(sh(root, "status", "--porcelain"), "M a.txt\n?? new.txt");
+  assert.equal(stashList(root), "");
+});
+
+test("a merge refuses to start while Local is in the middle of a rebase, and leaves the rebase as it was", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("local-rebase"), "feat");
+  commit(r!.path, "feat.txt", "feat\n");
+  commit(root, "main.txt", "main\n");
+  sh(root, "checkout", "-q", "-b", "other");
+  commit(root, "b.txt", "b\n");
+  commit(root, "c.txt", "c\n");
+  // An interactive rebase stopped at an `edit` step: Local is detached with the rest of the todo list waiting.
+  execFileSync("git", ["rebase", "-q", "-i", "HEAD~2"], {
+    cwd: root,
+    env: { ...process.env, GIT_SEQUENCE_EDITOR: "sed -i -e 's/^pick/edit/'" },
+  });
+
+  rejectMergeCommits(root);
+  assert.equal(await localRepos.integrationInProgress(root), "rebase");
+
+  await assert.rejects(
+    mergeWorktrees([r!], { commit: false, switchMain: true }),
+    /is in the middle of a rebase. Finish or abort it first./,
+  );
+
+  assert.equal(await localRepos.integrationInProgress(root), "rebase");
+  assert.match(sh(root, "status"), /interactive rebase in progress/);
+});
+
+test("when the work can't be put back after a failed merge, the error names the stash, and the stash is kept", async () => {
+  const { root, r } = await mergeIntoMainFromOtherBranch("apply");
+  rejectMergeCommits(root);
+
+  class ApplyFails extends Git {
+    override stashApply() {
+      return Promise.resolve(false);
+    }
+  }
+
+  let message = "";
+  await assert.rejects(
+    mergeWorktrees(
+      [r],
+      { commit: false, switchMain: true },
+      new ApplyFails(localGit),
+    ),
+    (err: Error) => ((message = err.message), true),
+  );
+
+  const [sha] = stashList(root).split("\n");
+  assert.ok(sha, "the stash entry still exists");
+  assert.match(message, /the hook says no/);
+  assert.match(message, /engbench: merging feat into main/);
+  assert.ok(message.includes(sha.slice(0, 7)), message);
+  assert.match(message, /git stash list/);
+  assert.equal(await currentBranch(root), "other");
+});
+
+test("when Local can't be switched back after a failed merge, the work stays in the stash and the error says where", async () => {
+  const { root, r } = await mergeIntoMainFromOtherBranch("switch");
+  rejectMergeCommits(root);
+
+  class SwitchBackFails extends Git {
+    override async checkout(cwd: string, branch: string | null) {
+      if (branch === "other") throw new Error("checkout refused");
+      await super.checkout(cwd, branch);
+    }
+  }
+
+  let message = "";
+  await assert.rejects(
+    mergeWorktrees(
+      [r],
+      { commit: false, switchMain: true },
+      new SwitchBackFails(localGit),
+    ),
+    (err: Error) => ((message = err.message), true),
+  );
+
+  const [sha] = stashList(root).split("\n");
+  assert.ok(sha, "the stash entry still exists");
+  assert.match(message, /the hook says no/);
+  assert.match(message, /other/);
+  assert.match(message, /engbench: merging feat into main/);
+  assert.match(message, /git stash list/);
+  assert.ok(!existsSync(path.join(root, "new.txt")), "not put back on main");
+});
+
+test("a post-checkout hook that fails on the way back still counts as switched back, and the work is put back", async () => {
+  const { root, r } = await mergeIntoMainFromOtherBranch("post-checkout");
+  rejectMergeCommits(root);
+  // git reports the checkout as failed when this hook fails, though the switch has happened.
+  const hook = path.join(root, ".git", "hooks", "post-checkout");
+  writeFileSync(
+    hook,
+    '#!/bin/sh\n[ "$(git branch --show-current)" = other ] && exit 1\nexit 0\n',
+  );
+
+  chmodSync(hook, 0o755);
+
+  await assert.rejects(
+    mergeWorktrees([r], { commit: false, switchMain: true }),
+    (err: Error) => {
+      assert.match(err.message, /the hook says no/);
+      assert.doesNotMatch(err.message, /switched back|stash list/);
+
+      return true;
+    },
+  );
+
+  assert.equal(await currentBranch(root), "other");
+  assert.equal(sh(root, "status", "--porcelain"), "M a.txt\n?? new.txt");
+  assert.equal(stashList(root), "");
+});
+
+test("when a failed merge can't be undone, Local stays put with the work in the stash, and the error says so", async () => {
+  const { root, r } = await mergeIntoMainFromOtherBranch("abort");
+  rejectMergeCommits(root);
+
+  class AbortFails extends Git {
+    override abortIntegration() {
+      return Promise.resolve();
+    }
+  }
+
+  let message = "";
+  await assert.rejects(
+    mergeWorktrees(
+      [r],
+      { commit: false, switchMain: true },
+      new AbortFails(localGit),
+    ),
+    (err: Error) => ((message = err.message), true),
+  );
+
+  assert.match(message, /the hook says no/);
+  assert.match(message, /git merge --abort/);
+  assert.match(message, /engbench: merging feat into main/);
+  assert.equal(await localRepos.integrationInProgress(root), "merge");
+  assert.equal(
+    await currentBranch(root),
+    "main",
+    "not switched with a merge half done",
+  );
+
+  assert.notEqual(stashList(root), "", "the stash entry still exists");
+});
+
+test("a merge that conflicts is left to resolve on the target, with the uncommitted work in the stash list", async () => {
+  const { root, dir } = repo();
+  const [r] = await createWorktrees([root], dir("conflict"), "feat");
+  commit(r!.path, "a.txt", "branch\n");
+  commit(root, "a.txt", "main\n");
+  sh(root, "checkout", "-q", "-b", "other");
+  writeFileSync(path.join(root, "new.txt"), "new\n");
+
+  const report = await mergeWorktrees([r!], {
+    commit: false,
+    switchMain: true,
+  });
+  assert.deepEqual(report.conflicts, ["app/a.txt"]);
+  assert.match(report.warnings.join(" "), /stash list/);
+  assert.equal(await currentBranch(root), "main");
+  assert.equal(await localRepos.integrationInProgress(root), "merge");
+  assert.notEqual(stashList(root), "");
+});

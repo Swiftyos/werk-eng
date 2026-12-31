@@ -1,0 +1,65 @@
+[project]
+name = "engineering-toolkit"
+version = "0.1.0"
+description = "Local, layered AI engineering workbench"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["python/eng_core", "python/eng_mcp"]
+
+[tool.uv.sources]
+eng-core = { workspace = true }
+eng-mcp = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3,<9",
+  "jsonschema>=4.23,<5",
+  "ruff>=0.17.8",
+  "mypy>=2.5.0",
+  "types-pyyaml>=6.0.12.20261226",
+  "types-jsonschema>=4.26.0.20261224",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+extend-exclude = [
+  "**/artifacts/**",
+  "**/quarantine/**",
+  "**/runs/**",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = [
+  "python",
+  "scripts",
+  "examples/bracket_assembly/scripts",
+  "examples/mujoco_pendulum/scripts",
+]
+exclude = "(?x)(/quarantine/|/runs/|/artifacts/)"
+show_error_codes = true
+pretty = true
+
+[[tool.mypy.overrides]]
+module = [
+  "OCP",
+  "OCP.*",
+  "mujoco",
+  "mujoco.*",
+  "fcl",
+  "gmsh",
+  "meshio",
+  "solidcraft",
+  "solidcraft.*",
+]
+ignore_missing_imports = true

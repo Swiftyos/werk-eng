@@ -1,0 +1,271 @@
+{
+  "adapter": "geometry_check",
+  "metrics": {
+    "bounding_box.x": {
+      "value": 80.0,
+      "unit": "mm"
+    },
+    "bounds_min.x": {
+      "value": -40.0,
+      "unit": "mm"
+    },
+    "bounds_max.x": {
+      "value": 40.0,
+      "unit": "mm"
+    },
+    "bounding_box.y": {
+      "value": 44.5069174948233,
+      "unit": "mm"
+    },
+    "bounds_min.y": {
+      "value": -22.25345874741165,
+      "unit": "mm"
+    },
+    "bounds_max.y": {
+      "value": 22.25345874741165,
+      "unit": "mm"
+    },
+    "bounding_box.z": {
+      "value": 23.0,
+      "unit": "mm"
+    },
+    "bounds_min.z": {
+      "value": 0.0,
+      "unit": "mm"
+    },
+    "bounds_max.z": {
+      "value": 23.0,
+      "unit": "mm"
+    },
+    "triangle_count": {
+      "value": 1040,
+      "unit": "count"
+    },
+    "vertex_count": {
+      "value": 1060,
+      "unit": "count"
+    },
+    "volume": {
+      "value": 20856.504470928965,
+      "unit": "mm**3"
+    }
+  },
+  "node_metrics": {
+    "plate_assembly": {
+      "bounding_box.x": {
+        "value": 80.0,
+        "unit": "mm"
+      },
+      "bounds_min.x": {
+        "value": -40.0,
+        "unit": "mm"
+      },
+      "bounds_max.x": {
+        "value": 40.0,
+        "unit": "mm"
+      },
+      "bounding_box.y": {
+        "value": 44.5069174948233,
+        "unit": "mm"
+      },
+      "bounds_min.y": {
+        "value": -22.25345874741165,
+        "unit": "mm"
+      },
+      "bounds_max.y": {
+        "value": 22.25345874741165,
+        "unit": "mm"
+      },
+      "bounding_box.z": {
+        "value": 23.0,
+        "unit": "mm"
+      },
+      "bounds_min.z": {
+        "value": 0.0,
+        "unit": "mm"
+      },
+      "bounds_max.z": {
+        "value": 23.0,
+        "unit": "mm"
+      },
+      "triangle_count": {
+        "value": 1040,
+        "unit": "count"
+      },
+      "vertex_count": {
+        "value": 1060,
+        "unit": "count"
+      },
+      "volume": {
+        "value": 20856.504470928965,
+        "unit": "mm**3"
+      }
+    },
+    "bracket": {
+      "bounding_box.x": {
+        "value": 80.0,
+        "unit": "mm"
+      },
+      "bounds_min.x": {
+        "value": -40.0,
+        "unit": "mm"
+      },
+      "bounds_max.x": {
+        "value": 40.0,
+        "unit": "mm"
+      },
+      "bounding_box.y": {
+        "value": 40.0,
+        "unit": "mm"
+      },
+      "bounds_min.y": {
+        "value": -20.0,
+        "unit": "mm"
+      },
+      "bounds_max.y": {
+        "value": 20.0,
+        "unit": "mm"
+      },
+      "bounding_box.z": {
+        "value": 5.0,
+        "unit": "mm"
+      },
+      "bounds_min.z": {
+        "value": 0.0,
+        "unit": "mm"
+      },
+      "bounds_max.z": {
+        "value": 5.0,
+        "unit": "mm"
+      },
+      "triangle_count": {
+        "value": 520,
+        "unit": "count"
+      },
+      "vertex_count": {
+        "value": 530,
+        "unit": "count"
+      },
+      "volume": {
+        "value": 15607.300918301273,
+        "unit": "mm**3"
+      }
+    },
+    "cover": {
+      "bounding_box.x": {
+        "value": 60.0,
+        "unit": "mm"
+      },
+      "bounds_min.x": {
+        "value": -30.0,
+        "unit": "mm"
+      },
+      "bounds_max.x": {
+        "value": 30.0,
+        "unit": "mm"
+      },
+      "bounding_box.y": {
+        "value": 30.0,
+        "unit": "mm"
+      },
+      "bounds_min.y": {
+        "value": -15.0,
+        "unit": "mm"
+      },
+      "bounds_max.y": {
+        "value": 15.0,
+        "unit": "mm"
+      },
+      "bounding_box.z": {
+        "value": 3.0,
+        "unit": "mm"
+      },
+      "bounds_min.z": {
+        "value": 0.0,
+        "unit": "mm"
+      },
+      "bounds_max.z": {
+        "value": 3.0,
+        "unit": "mm"
+      },
+      "triangle_count": {
+        "value": 520,
+        "unit": "count"
+      },
+      "vertex_count": {
+        "value": 530,
+        "unit": "count"
+      },
+      "volume": {
+        "value": 5249.20355262769,
+        "unit": "mm**3"
+      }
+    }
+  },
+  "requirement_results": [
+    {
+      "requirement_id": "assembly_mesh_budget",
+      "node_id": "plate_assembly",
+      "target": {
+        "value": 100000.0,
+        "unit": "count"
+      },
+      "evidence": [
+        "geometry-check.json"
+      ],
+      "status": "pass",
+      "actual": {
+        "value": 1040.0,
+        "unit": "count"
+      },
+      "message": "triangle_count: actual 1040 count, target <= 100000 count"
+    },
+    {
+      "requirement_id": "manual_fit_review",
+      "node_id": "plate_assembly",
+      "target": null,
+      "evidence": [
+        "geometry-check.json"
+      ],
+      "status": "unverified",
+      "actual": null,
+      "message": "No metric mapping; manual verification is required"
+    },
+    {
+      "requirement_id": "bracket_envelope_x",
+      "node_id": "bracket",
+      "target": {
+        "value": 100.0,
+        "unit": "millimeter"
+      },
+      "evidence": [
+        "geometry-check.json"
+      ],
+      "status": "pass",
+      "actual": {
+        "value": 80.0,
+        "unit": "millimeter"
+      },
+      "message": "bounding_box.x: actual 80 millimeter, target <= 100 millimeter"
+    },
+    {
+      "requirement_id": "bracket_minimum_volume",
+      "node_id": "bracket",
+      "target": {
+        "value": 1000.0,
+        "unit": "millimeter ** 3"
+      },
+      "evidence": [
+        "geometry-check.json"
+      ],
+      "status": "pass",
+      "actual": {
+        "value": 15607.300918301273,
+        "unit": "millimeter ** 3"
+      },
+      "message": "volume: actual 15607.3 millimeter ** 3, target >= 1000 millimeter ** 3"
+    }
+  ],
+  "verification_status": "unverified",
+  "root_node": "plate_assembly"
+}

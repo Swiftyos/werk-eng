@@ -1,0 +1,94 @@
+schema_version: 1
+project:
+  name: bracket_assembly
+  description: Two parametric plates in a small assembly; project-owned example only.
+  default_length_unit: mm
+root:
+  id: plate_assembly
+  kind: assembly
+  description: A small assembly used to exercise the generic vertical slice.
+  ports: []
+  connections:
+    - id: plate_mating_interface
+      kind: mechanical
+      source: { node: bracket, port: mating_face }
+      target: { node: cover, port: mating_face }
+  requirements:
+    - id: assembly_mesh_budget
+      description: Keep the lightweight viewport mesh below the declared budget.
+      category: performance
+      metric: triangle_count
+      operator: "<="
+      target: { value: 100000, unit: count }
+    - id: manual_fit_review
+      description: A human must inspect fit and clearance before release.
+      category: interface
+  children:
+    - id: bracket
+      kind: part
+      description: Project-owned parametric mounting plate.
+      source:
+        script: scripts/parametric_plate.py
+        entrypoint: build
+        length_unit: mm
+      parameters:
+        length: { value: 80, unit: mm }
+        width: { value: 40, unit: mm }
+        thickness: { value: 5, unit: mm }
+        hole_diameter: { value: 10, unit: mm }
+      variants:
+        - id: lightweight
+          description: Thinner plate for a trade study.
+          parameter_overrides:
+            thickness: { value: 3, unit: mm }
+      ports:
+        - id: mating_face
+          kind: mechanical
+          direction: bidirectional
+          interface:
+            standard: example.face.v1
+            definition: Planar mating face; project example interface.
+          normal: { x: 0, y: 0, z: 1 }
+      requirements:
+        - id: bracket_envelope_x
+          description: The bracket must fit the declared X envelope.
+          category: dimensional
+          metric: bounding_box.x
+          operator: "<="
+          target: { value: 100, unit: mm }
+        - id: bracket_minimum_volume
+          description: Catch an accidentally empty or incorrectly scaled solid.
+          category: performance
+          metric: volume
+          operator: ">="
+          target: { value: 1000, unit: mm^3 }
+      children: []
+    - id: cover
+      kind: part
+      description: The same generative source reused with different parameters.
+      source:
+        script: scripts/parametric_plate.py
+        entrypoint: build
+        length_unit: mm
+      parameters:
+        length: { value: 60, unit: mm }
+        width: { value: 30, unit: mm }
+        thickness: { value: 3, unit: mm }
+        hole_diameter: { value: 8, unit: mm }
+      transform:
+        translation:
+          x: { value: 0, unit: mm }
+          y: { value: 0, unit: mm }
+          z: { value: 20, unit: mm }
+        rotation:
+          axis: { x: 0, y: 0, z: 1 }
+          angle: { value: 15, unit: deg }
+      ports:
+        - id: mating_face
+          kind: mechanical
+          direction: bidirectional
+          interface:
+            standard: example.face.v1
+            definition: Planar mating face; project example interface.
+          normal: { x: 0, y: 0, z: 1 }
+      children: []

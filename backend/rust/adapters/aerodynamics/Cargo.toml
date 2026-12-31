@@ -1,0 +1,15 @@
+[package]
+name = "engbench-rust-aerodynamics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "engbench-rust-aerodynamics"
+path = "src/main.rs"
+
+[dependencies]
+engbench-aero = { path = "../../crates/engbench-aero" }
+engbench-adapter = { path = "../../crates/engbench-adapter" }

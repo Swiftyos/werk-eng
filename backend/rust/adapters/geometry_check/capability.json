@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "adapter": "geometry_check",
+  "crate": "engbench-rust-geometry-check",
+  "binary": "engbench-rust-geometry-check",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Signed-distance and clearance boundaries need native adapters and comparison with exact CAD checks.",
+  "capabilities": [
+    {
+      "name": "signed_distance_field",
+      "status": "not_ready",
+      "baseline_adapter": "geometry_check",
+      "auto": true,
+      "description": "signed distance field Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "clearance_check",
+      "status": "not_ready",
+      "baseline_adapter": "geometry_check",
+      "auto": false,
+      "description": "clearance check Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

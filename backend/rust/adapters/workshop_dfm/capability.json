@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "adapter": "workshop_dfm",
+  "crate": "engbench-rust-workshop-dfm",
+  "binary": "engbench-rust-workshop-dfm",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Design and part-splitting routines need project-independent inputs and workshop DFM comparisons.",
+  "capabilities": [
+    {
+      "name": "design_for_manufacture",
+      "status": "not_ready",
+      "baseline_adapter": "workshop_dfm",
+      "auto": true,
+      "description": "design for manufacture Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "part_splitting",
+      "status": "not_ready",
+      "baseline_adapter": "workshop_dfm",
+      "auto": false,
+      "description": "part splitting Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

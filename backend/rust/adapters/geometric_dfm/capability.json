@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "geometric_dfm",
+  "crate": "engbench-rust-geometric-dfm",
+  "binary": "engbench-rust-geometric-dfm",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Exact B-Rep interference/clearance, tolerance stack-up and tool-access algorithms are not ported.",
+  "capabilities": [
+    {
+      "name": "brep_dfm",
+      "status": "not_ready",
+      "baseline_adapter": "geometric_dfm",
+      "auto": true,
+      "description": "Boundary facade only; no native B-Rep DFM evaluation is implemented."
+    }
+  ]
+}

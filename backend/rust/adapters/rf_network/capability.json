@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "adapter": "rf_network",
+  "crate": "engbench-rust-rf-network",
+  "binary": "engbench-rust-rf-network",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Wire, wave, and link routines need Touchstone/link-budget boundaries and RF-network comparisons.",
+  "capabilities": [
+    {
+      "name": "link_budget",
+      "status": "not_ready",
+      "baseline_adapter": "rf_network",
+      "auto": true,
+      "description": "link budget Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "wire_response",
+      "status": "not_ready",
+      "baseline_adapter": "rf_network",
+      "auto": false,
+      "description": "wire response Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "wave_propagation",
+      "status": "not_ready",
+      "baseline_adapter": "rf_network",
+      "auto": false,
+      "description": "wave propagation Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "adapter": "mujoco",
+  "metrics": {
+    "simulation.time": {
+      "value": 0.10000000000000007,
+      "unit": "s"
+    },
+    "simulation.steps": {
+      "value": 50.0,
+      "unit": "count"
+    },
+    "simulation.finite": {
+      "value": 1.0,
+      "unit": "count"
+    },
+    "energy.kinetic": {
+      "value": 0.0,
+      "unit": "J"
+    },
+    "energy.potential": {
+      "value": 0.0,
+      "unit": "J"
+    },
+    "body.world.position.x": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.world.position.y": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.world.position.z": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.pendulum.position.x": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.pendulum.position.y": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.pendulum.position.z": {
+      "value": 1.0,
+      "unit": "m"
+    }
+  },
+  "requirement_results": [
+    {
+      "requirement_id": "simulated_duration",
+      "node_id": "pendulum_system",
+      "target": {
+        "value": 0.099,
+        "unit": "second"
+      },
+      "evidence": [
+        "mujoco-report.json"
+      ],
+      "status": "pass",
+      "actual": {
+        "value": 0.10000000000000007,
+        "unit": "second"
+      },
+      "message": "simulation.time: actual 0.1 second, target >= 0.099 second"
+    },
+    {
+      "requirement_id": "finite_dynamics",
+      "node_id": "pendulum_system",
+      "target": {
+        "value": 1.0,
+        "unit": "count"
+      },
+      "evidence": [
+        "mujoco-report.json"
+      ],
+      "status": "pass",
+      "actual": {
+        "value": 1.0,
+        "unit": "count"
+      },
+      "message": "simulation.finite: actual 1 count, target == 1 count"
+    }
+  ],
+  "verification_status": "pass",
+  "steps": 50,
+  "finite": true,
+  "model_path": "model.mjcf",
+  "trajectory_path": "trajectory.json"
+}

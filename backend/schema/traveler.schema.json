@@ -1,0 +1,288 @@
+{
+  "$defs": {
+    "ComparisonOperator": {
+      "enum": [
+        "<",
+        "<=",
+        ">",
+        ">=",
+        "==",
+        "!="
+      ],
+      "title": "ComparisonOperator",
+      "type": "string"
+    },
+    "HardwareTier": {
+      "enum": [
+        "tier_a",
+        "tier_b",
+        "tier_c"
+      ],
+      "title": "HardwareTier",
+      "type": "string"
+    },
+    "Quantity": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "title": "Quantity",
+      "type": "object"
+    },
+    "QuantityRange": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "min": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "QuantityRange",
+      "type": "object"
+    },
+    "TravelerStep": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "expected_unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Unit"
+        },
+        "instructions": {
+          "minLength": 1,
+          "title": "Instructions",
+          "type": "string"
+        },
+        "instrument_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Instrument Id"
+        },
+        "instrument_kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Instrument Kind"
+        },
+        "instrument_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Instrument Label"
+        },
+        "instrument_range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuantityRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "instrument_resolution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "instrument_tier": {
+          "$ref": "#/$defs/HardwareTier",
+          "default": "tier_b"
+        },
+        "metric": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metric"
+        },
+        "node_id": {
+          "minLength": 1,
+          "title": "Node Id",
+          "type": "string"
+        },
+        "operator": {
+          "$ref": "#/$defs/ComparisonOperator",
+          "default": "=="
+        },
+        "requirement_id": {
+          "minLength": 1,
+          "title": "Requirement Id",
+          "type": "string"
+        },
+        "safety_notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Safety Notes"
+        },
+        "step_id": {
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "step_id",
+        "requirement_id",
+        "node_id",
+        "description",
+        "instructions"
+      ],
+      "title": "TravelerStep",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "project": {
+      "minLength": 1,
+      "title": "Project",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "spine_sha256": {
+      "minLength": 1,
+      "title": "Spine Sha256",
+      "type": "string"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/TravelerStep"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "traveler_id": {
+      "minLength": 1,
+      "title": "Traveler Id",
+      "type": "string"
+    },
+    "unassigned_requirements": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Unassigned Requirements",
+      "type": "array"
+    },
+    "workshop_id": {
+      "minLength": 1,
+      "title": "Workshop Id",
+      "type": "string"
+    },
+    "workshop_sha256": {
+      "minLength": 1,
+      "title": "Workshop Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "traveler_id",
+    "project",
+    "spine_sha256",
+    "workshop_id",
+    "workshop_sha256"
+  ],
+  "title": "MeasurementTraveler",
+  "type": "object"
+}

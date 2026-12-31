@@ -1,0 +1,42 @@
+{
+  "run_id": "20261227T112843661637Z-1bb4b530",
+  "root": "plate_assembly",
+  "artifacts": [
+    {
+      "path": "artifacts/20261227T112843661637Z-1bb4b530/plate_assembly.step",
+      "sha256": "0d40364e6e3f684754a555474b9faed4b91b83155703fca40c8b4df4890edf1a",
+      "media_type": "application/step",
+      "role": "step-ap242"
+    },
+    {
+      "path": "artifacts/20261227T112843661637Z-1bb4b530/bracket.step",
+      "sha256": "3b954c829be5f8730e8171c78414a739de66a6aefff2815452c6055d968fccce",
+      "media_type": "application/step",
+      "role": "step-ap242"
+    },
+    {
+      "path": "artifacts/20261227T112843661637Z-1bb4b530/cover.step",
+      "sha256": "31ca9910b421a5b7ded5ac4ac42bb09e9f29ab70ddabfe85f7340f620de0cb15",
+      "media_type": "application/step",
+      "role": "step-ap242"
+    },
+    {
+      "path": "artifacts/20261227T112843661637Z-1bb4b530/plate_assembly.mesh.json",
+      "sha256": "a6880de55041744072ad95ce59c61a63e945236fd566837d2872dd3a3e402cc2",
+      "media_type": "application/json",
+      "role": "geometry-exchange"
+    },
+    {
+      "path": "artifacts/20261227T112843661637Z-1bb4b530/plate_assembly.usda",
+      "sha256": "32f04066ab3fdfdbba5bddc508a6b2d778b71a85ac77c29d1c89d8a0d875b6bf",
+      "media_type": "text/usda",
+      "role": "openusd-usphysics"
+    },
+    {
+      "path": "artifacts/20261227T112843661637Z-1bb4b530/plate_assembly.gltf",
+      "sha256": "9c7f852ac84a05e4546c25f0d91bff06f797b582ef2d28d006a38dfc40c8d679",
+      "media_type": "model/gltf+json",
+      "role": "gltf-viewport"
+    }
+  ]
+}

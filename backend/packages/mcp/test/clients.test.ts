@@ -1,0 +1,546 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+
+import { auth as authorize } from "@modelcontextprotocol/client";
+
+import { CURATED } from "../src/catalog.ts";
+import {
+  BUILTIN_CLIENTS,
+  clientAuthKey,
+  oauthBrokerUrl,
+  presetClient,
+  signInClientFor,
+} from "../src/clients.ts";
+import { McpService } from "../src/index.ts";
+import { describeRefusal } from "../src/manager.ts";
+import { FileAuthStore, OAuthProvider, tokenProxyFetch } from "../src/oauth.ts";
+import { startOAuthServer } from "./oauth-server.ts";
+
+const services: McpService[] = [];
+after(() => Promise.all(services.map((s) => s.close())));
+
+function setup(opts: { oauthBrokerUrl?: string | null } = {}) {
+  const base = mkdtempSync(path.join(tmpdir(), "loop-clients-"));
+  const globalFile = path.join(base, "home", "mcp.json");
+  mkdirSync(path.dirname(globalFile), { recursive: true });
+  writeFileSync(
+    globalFile,
+    JSON.stringify({
+      mcpServers: {
+        gmail: { url: "https://gmailmcp.googleapis.com/mcp/v1" },
+        drive: { url: "https://drivemcp.googleapis.com/mcp/v1" },
+        calendar: { url: "https://calendarmcp.googleapis.com/mcp/v1" },
+        slack: { url: "https://mcp.slack.com/mcp" },
+        github: { url: "https://api.githubcopilot.com/mcp/" },
+      },
+    }),
+  );
+
+  const auth = new FileAuthStore(path.join(base, "home", "auth.json"));
+  const service = new McpService({
+    globalFile,
+    auth,
+    oauthBrokerUrl: opts.oauthBrokerUrl,
+  });
+
+  services.push(service);
+
+  return { auth, service };
+}
+
+const signedIn = (service: McpService) =>
+  Object.fromEntries(service.view().servers.map((s) => [s.name, s.signedIn]));
+
+test("only servers n8n made a built-in client for map to one", () => {
+  assert.equal(
+    signInClientFor("https://gmailmcp.googleapis.com/mcp/v1"),
+    "google",
+  );
+
+  assert.equal(
+    signInClientFor("https://docsmcp.googleapis.com/mcp/v1"),
+    "google",
+  );
+
+  assert.equal(
+    signInClientFor("https://sheetsmcp.googleapis.com/mcp/v1"),
+    "google",
+  );
+
+  assert.equal(signInClientFor("https://mcp.slack.com/mcp"), "slack");
+  assert.equal(signInClientFor("https://api.githubcopilot.com/mcp/"), "github");
+  assert.equal(signInClientFor("https://mcp.hubspot.com"), "hubspot");
+  assert.equal(signInClientFor("https://mcp.asana.com/v2/mcp"), "asana");
+
+  assert.equal(signInClientFor("https://mcp.linear.app/mcp"), undefined);
+  assert.equal(signInClientFor("${N8N_INSTANCE_URL}/mcp"), undefined);
+});
+
+test("Google, Slack and GitHub servers fail clearly when the OAuth broker is disabled", async () => {
+  const { service } = setup({ oauthBrokerUrl: null });
+  const gmail = service.server("gmail");
+  assert.equal(gmail?.client, "google");
+  assert.equal(gmail?.state, "needs-auth");
+  assert.equal(service.server("slack")?.client, "slack");
+  assert.equal(service.server("github")?.client, "github");
+  assert.equal(service.server("github")?.state, "needs-auth");
+  assert.deepEqual(service.view().clients, []);
+
+  await assert.rejects(service.signIn("gmail"), /OAuth broker is disabled/);
+  await assert.rejects(service.signIn("github"), /OAuth broker is disabled/);
+});
+
+test("Google, Slack and GitHub servers don't connect before the sign-in, since Google lists its tools to anyone", async () => {
+  const { service } = setup();
+  await service.start();
+
+  assert.deepEqual(await service.connections(["gmail", "slack", "github"]), []);
+  assert.equal(service.server("gmail")?.state, "needs-auth");
+  assert.equal(service.server("slack")?.state, "needs-auth");
+  assert.equal(service.server("github")?.state, "needs-auth");
+});
+
+test("a GitHub server with an explicit Authorization header keeps using its token instead of a built-in OAuth client", () => {
+  const base = mkdtempSync(path.join(tmpdir(), "loop-clients-pat-"));
+  const globalFile = path.join(base, "home", "mcp.json");
+  mkdirSync(path.dirname(globalFile), { recursive: true });
+  writeFileSync(
+    globalFile,
+    JSON.stringify({
+      mcpServers: {
+        github: {
+          url: "https://api.githubcopilot.com/mcp/",
+          headers: { Authorization: "Bearer ghp_existing" },
+        },
+      },
+    }),
+  );
+
+  const auth = new FileAuthStore(path.join(base, "home", "auth.json"));
+  const service = new McpService({ globalFile, auth });
+  services.push(service);
+
+  const gh = service.server("github");
+  assert.equal(gh?.client, undefined);
+  assert.equal(gh?.state, "idle");
+});
+
+test("one Google sign-in covers Gmail, Drive and Calendar, and signing out of one signs out of all", async () => {
+  const { auth, service } = setup();
+  auth.set(
+    clientAuthKey("google"),
+    JSON.stringify({
+      tokens: { access_token: "t", token_type: "Bearer" },
+      redirectUrl: "http://127.0.0.1:33418/oauth/callback",
+    }),
+  );
+
+  assert.deepEqual(signedIn(service), {
+    gmail: true,
+    drive: true,
+    calendar: true,
+    slack: false,
+    github: false,
+  });
+
+  await service.handle({ type: "mcp.signOut", name: "drive" });
+  assert.deepEqual(signedIn(service), {
+    gmail: false,
+    drive: false,
+    calendar: false,
+    slack: false,
+    github: false,
+  });
+});
+
+test("CIMD covers the cloud callback and changes of loopback port, not arbitrary redirects", () => {
+  const { auth } = setup();
+  const origin = "https://n8n-loop-804240560056.europe-west1.run.app";
+  const id = `${origin}/oauth/mcp/client-metadata.json`;
+  const clientId = (redirect: string) =>
+    new OAuthProvider(auth, "server", redirect).clientMetadataUrl;
+
+  assert.equal(clientId(`${origin}/oauth/mcp/callback`), id);
+  assert.equal(clientId("http://127.0.0.1:48123/oauth/callback"), id);
+  assert.equal(clientId("http://127.0.0.1:33418/other"), undefined);
+  assert.equal(clientId("https://other.example/oauth/mcp/callback"), undefined);
+});
+
+test("the SDK keeps saved and preset clients when the server advertises CIMD", async (t) => {
+  const { auth } = setup();
+  const server = await startOAuthServer({ cimdOnly: true });
+  t.after(() => server.close());
+  const redirect = "http://127.0.0.1:33418/oauth/callback";
+  const ids: (string | null)[] = [];
+  const open = (url: URL) => ids.push(url.searchParams.get("client_id"));
+  const saved = new OAuthProvider(auth, server.url, redirect, open);
+  saved.saveClientInformation({ client_id: "registered" });
+  const preset = new OAuthProvider(auth, server.url, redirect, open, {
+    client: { client_id: "preset" },
+  });
+
+  await authorize(saved, { serverUrl: server.url });
+  await authorize(preset, { serverUrl: server.url });
+  assert.deepEqual(ids, ["registered", "preset"]);
+  assert.equal(saved.clientInformation()?.client_id, "registered");
+});
+
+test("a preset client isn't registered, and the Google sign-in asks for every service and a refresh token", () => {
+  const { auth } = setup();
+  const broker = "https://broker.example/oauth/mcp";
+  const preset = presetClient("google", broker);
+  assert.ok(preset);
+  let opened: URL | undefined;
+  const provider = new OAuthProvider(
+    auth,
+    clientAuthKey("google"),
+    "http://127.0.0.1:33418/oauth/callback",
+    (url) => {
+      opened = url;
+    },
+    preset,
+  );
+
+  assert.equal(
+    provider.clientInformation()?.client_id,
+    BUILTIN_CLIENTS.google.client_id,
+  );
+
+  provider.saveClientInformation({ client_id: "registered" });
+  assert.equal(
+    provider.clientInformation()?.client_id,
+    BUILTIN_CLIENTS.google.client_id,
+  );
+
+  provider.redirectToAuthorization(
+    new URL(
+      "https://accounts.google.com/o/oauth2/v2/auth?scope=https://mail.google.com/",
+    ),
+  );
+
+  const scopes = opened?.searchParams.get("scope")?.split(" ") ?? [];
+  // Exact, so a broader scope can't slip in: Google reviews every one of these.
+  assert.deepEqual(scopes, [
+    "https://www.googleapis.com/auth/gmail.modify",
+    "https://www.googleapis.com/auth/gmail.settings.basic",
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/calendar.events",
+    "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+  ]);
+
+  assert.equal(opened?.searchParams.get("access_type"), "offline");
+
+  // A rejected client keeps its tokens: a new registration can't fix it.
+  provider.saveTokens({ access_token: "t", token_type: "Bearer" });
+  provider.invalidateCredentials("client");
+  assert.equal(provider.tokens()?.access_token, "t");
+
+  // Slack's servers ask for their own scopes.
+  assert.deepEqual(presetClient("slack", broker), {
+    client: { client_id: BUILTIN_CLIENTS.slack.client_id },
+    tokenProxy: {
+      targetUrl: BUILTIN_CLIENTS.slack.tokenUrl,
+      proxyUrl: `${broker}/slack/token`,
+    },
+  });
+});
+
+test("Google tokens are asked for without a resource, so they work for every Google server", async () => {
+  const { auth } = setup();
+  const google = new OAuthProvider(
+    auth,
+    "k",
+    "r",
+    undefined,
+    presetClient("google", "https://broker.example/oauth/mcp"),
+  );
+
+  const plain = new OAuthProvider(auth, "k2", "r");
+  assert.equal(
+    await google.validateResourceURL?.(
+      new URL("https://gmailmcp.googleapis.com/mcp/v1"),
+    ),
+    undefined,
+  );
+
+  assert.equal(plain.validateResourceURL, undefined);
+});
+
+test("a refusal is told by its status and reason, not by the tool list Google sends with it", () => {
+  const res = (status: number, statusText: string, auth?: string) => ({
+    status,
+    statusText,
+    headers: new Headers(auth ? { "www-authenticate": auth } : {}),
+  });
+
+  const toolList = JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    result: { tools: [{ name: "create_draft" }] },
+  });
+
+  assert.equal(
+    describeRefusal(res(403, "Forbidden"), toolList),
+    "HTTP 403 Forbidden: the server refused the request without saying why",
+  );
+
+  assert.equal(
+    describeRefusal(
+      res(
+        403,
+        "Forbidden",
+        'Bearer error="insufficient_scope", error_description="Gmail MCP API is disabled"',
+      ),
+      toolList,
+    ),
+    "HTTP 403 Forbidden: Gmail MCP API is disabled",
+  );
+
+  assert.equal(
+    describeRefusal(
+      res(400, ""),
+      JSON.stringify({
+        error: { code: -32600, message: "Unsupported protocol version" },
+      }),
+    ),
+    "HTTP 400: Unsupported protocol version",
+  );
+});
+
+test("built-in clients work via the OAuth broker and return undefined when disabled", () => {
+  const { service } = setup({
+    oauthBrokerUrl: "https://broker.example/oauth/mcp",
+  });
+
+  assert.deepEqual(service.view().clients, [
+    "google",
+    "slack",
+    "github",
+    "hubspot",
+    "asana",
+  ]);
+
+  const gh = presetClient("github", "https://broker.example/oauth/mcp");
+  assert.equal(gh?.client.client_id, BUILTIN_CLIENTS.github.client_id);
+  assert.equal("client_secret" in (gh?.client ?? {}), false);
+  assert.deepEqual(gh?.tokenProxy, {
+    targetUrl: "https://github.com/login/oauth/access_token",
+    proxyUrl: "https://broker.example/oauth/mcp/github/token",
+  });
+
+  assert.equal(presetClient("github", null), undefined);
+
+  // Disabling the broker via env returns undefined.
+  assert.equal(oauthBrokerUrl({ N8N_LOOP_OAUTH_BROKER_URL: "off" }), undefined);
+  assert.equal(oauthBrokerUrl({ N8N_LOOP_OAUTH_BROKER_URL: "" }), undefined);
+  assert.equal(
+    oauthBrokerUrl({ N8N_LOOP_OAUTH_BROKER_URL: "https://x.test/oauth/mcp/" }),
+    "https://x.test/oauth/mcp",
+  );
+});
+
+test("HubSpot and Asana sign in with n8n clients through the broker, and their catalog entries say so", () => {
+  const broker = "https://broker.example/oauth/mcp";
+
+  for (const id of ["hubspot", "asana"] as const) {
+    const entry = CURATED.find((e) => e.id === id);
+    assert.equal(entry?.client, id);
+    assert.equal(signInClientFor(entry?.config.url ?? ""), id);
+
+    assert.deepEqual(presetClient(id, broker), {
+      client: { client_id: BUILTIN_CLIENTS[id].client_id },
+      tokenProxy: {
+        targetUrl: BUILTIN_CLIENTS[id].tokenUrl,
+        proxyUrl: `${broker}/${id}/token`,
+      },
+    });
+  }
+});
+
+test("tokenProxyFetch only rewrites POST requests to the provider token URL", async () => {
+  const seen: Array<{ url: string; method: string }> = [];
+
+  const stubFetch: typeof fetch = async (input, init) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+
+    const method =
+      init?.method ?? (input instanceof Request ? input.method : "GET");
+
+    seen.push({ url, method });
+
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+
+  const wrapped = tokenProxyFetch(
+    {
+      targetUrl: "https://github.com/login/oauth/access_token",
+      proxyUrl: "https://broker.example/oauth/mcp/github/token",
+    },
+    stubFetch,
+  );
+
+  await wrapped("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    body: "grant_type=authorization_code",
+  });
+
+  await wrapped("https://github.com/login/oauth/access_token", {
+    method: "GET",
+  });
+
+  await wrapped("https://api.githubcopilot.com/mcp/", {
+    method: "POST",
+    body: "{}",
+  });
+
+  assert.deepEqual(seen, [
+    { url: "https://broker.example/oauth/mcp/github/token", method: "POST" },
+    { url: "https://github.com/login/oauth/access_token", method: "GET" },
+    { url: "https://api.githubcopilot.com/mcp/", method: "POST" },
+  ]);
+});
+
+test("oauthBrokerUrl respects an explicit empty N8N_WERK_OAUTH_BROKER_URL over legacy env", () => {
+  assert.equal(
+    oauthBrokerUrl({
+      N8N_WERK_OAUTH_BROKER_URL: "",
+      N8N_LOOP_OAUTH_BROKER_URL: "https://legacy.example/oauth/mcp",
+    }),
+    undefined,
+  );
+});
+
+test("OAuthProvider exposes CIMD clientMetadataUrl on both Werk and Loop cloud origins", () => {
+  const { auth } = setup();
+  const werkCustom = new OAuthProvider(
+    auth,
+    "https://mcp.example/v1",
+    "https://engbench.app/oauth/mcp/callback",
+  );
+
+  assert.equal(
+    werkCustom.clientMetadataUrl,
+    "https://engbench.app/oauth/mcp/client-metadata.json",
+  );
+
+  const werkRun = new OAuthProvider(
+    auth,
+    "https://mcp.example/v1",
+    "https://engbench-804240560056.europe-west1.run.app/oauth/mcp/callback",
+  );
+
+  assert.equal(
+    werkRun.clientMetadataUrl,
+    "https://engbench-804240560056.europe-west1.run.app/oauth/mcp/client-metadata.json",
+  );
+});
+
+test("signing out of GitHub revokes the access at GitHub too, and says so when it could not", async (t) => {
+  const { auth, service } = setup({
+    oauthBrokerUrl: "https://broker.example/oauth/mcp",
+  });
+
+  const signIn = () =>
+    auth.set(
+      clientAuthKey("github"),
+      JSON.stringify({
+        tokens: { access_token: "a", refresh_token: "r", token_type: "bearer" },
+        redirectUrl: "http://127.0.0.1:33418/oauth/callback",
+      }),
+    );
+
+  let status = 204;
+  const seen: { url: string; body: string }[] = [];
+
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: string | URL | Request, init?: RequestInit) => {
+      seen.push({ url: String(input), body: String(init?.body) });
+
+      return new Response(null, { status });
+    },
+  );
+
+  signIn();
+  assert.equal(service.signInClientOf("github"), "github");
+  assert.equal(service.signInClientOf("missing"), undefined);
+  await service.handle({ type: "mcp.signOut", name: "github" });
+  assert.deepEqual(seen, [
+    {
+      url: "https://broker.example/oauth/mcp/github/revoke",
+      body: "access_token=a&refresh_token=r",
+    },
+  ]);
+
+  assert.equal(signedIn(service).github, false);
+
+  status = 502;
+  signIn();
+  await assert.rejects(
+    service.handle({ type: "mcp.signOut", name: "github" }),
+    /couldn't be revoked/,
+  );
+
+  assert.equal(signedIn(service).github, false);
+});
+
+test("signing out of Google revokes the access at Google too, and says so when it could not", async (t) => {
+  const { auth, service } = setup({
+    oauthBrokerUrl: "https://broker.example/oauth/mcp",
+  });
+
+  const signIn = () =>
+    auth.set(
+      clientAuthKey("google"),
+      JSON.stringify({
+        tokens: { access_token: "a", refresh_token: "r", token_type: "bearer" },
+        redirectUrl: "http://127.0.0.1:33418/oauth/callback",
+      }),
+    );
+
+  let reply = () => new Response("{}");
+  const seen: { url: string; body: string }[] = [];
+
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: string | URL | Request, init?: RequestInit) => {
+      seen.push({ url: String(input), body: String(init?.body) });
+
+      return reply();
+    },
+  );
+
+  signIn();
+  await service.handle({ type: "mcp.signOut", name: "gmail" });
+  assert.deepEqual(seen, [
+    { url: "https://oauth2.googleapis.com/revoke", body: "token=r" },
+  ]);
+
+  // One sign-in covers every Google server.
+  assert.equal(signedIn(service).gmail, false);
+  assert.equal(signedIn(service).drive, false);
+
+  // Access that's already gone needs no revoking.
+  reply = () => Response.json({ error: "invalid_token" }, { status: 400 });
+  signIn();
+  await service.handle({ type: "mcp.signOut", name: "gmail" });
+
+  reply = () => new Response(null, { status: 503 });
+  signIn();
+  await assert.rejects(
+    service.handle({ type: "mcp.signOut", name: "gmail" }),
+    /couldn't be revoked/,
+  );
+
+  assert.equal(signedIn(service).gmail, false);
+});

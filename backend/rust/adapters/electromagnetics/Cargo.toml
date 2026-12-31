@@ -1,0 +1,15 @@
+[package]
+name = "engbench-rust-electromagnetics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "engbench-rust-electromagnetics"
+path = "src/main.rs"
+
+[dependencies]
+engbench-em = { path = "../../crates/engbench-em" }
+engbench-adapter = { path = "../../crates/engbench-adapter" }

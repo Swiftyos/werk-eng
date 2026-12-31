@@ -1,0 +1,1080 @@
+//! The quick solver underneath: four sums at once, the stiffness of one cube, and one grid of them.
+use super::*;
+
+/// Four numbers side by side, so one instruction can do four sums: F for quick work, D for the careful check.
+/// Safe indexed lanes retain the original equations without raw-pointer loads or stores.
+pub trait Num: Copy + Default {
+    type W: Wide<Self>;
+}
+impl Num for f32 {
+    type W = [f32; 4];
+}
+impl Num for f64 {
+    type W = [f64; 4];
+}
+/// Reading in one kind of number and working in another.
+pub trait To<O: Num>: Num {
+    fn to(w: Self::W) -> O::W;
+}
+impl<T: Num> To<T> for T {
+    #[inline(always)]
+    fn to(w: T::W) -> T::W {
+        w
+    }
+}
+impl To<f32> for f64 {
+    #[inline(always)]
+    fn to(w: [f64; 4]) -> [f32; 4] {
+        w.map(|v| v as f32)
+    }
+}
+pub trait Wide<T>: Copy {
+    fn get(p: &[T], at: usize) -> Self;
+    fn put(self, p: &mut [T], at: usize);
+    fn load(p: &[f32], at: usize) -> Self;
+    fn all(v: f64) -> Self;
+    fn add(self, o: Self) -> Self;
+    fn sub(self, o: Self) -> Self;
+    fn mul(self, o: Self) -> Self;
+}
+macro_rules! plain {
+    ($t:ty) => {
+        impl Wide<$t> for [$t; 4] {
+            #[inline(always)]
+            fn get(p: &[$t], at: usize) -> Self {
+                std::array::from_fn(|i| p[at + i])
+            }
+            #[inline(always)]
+            fn put(self, p: &mut [$t], at: usize) {
+                for i in 0..4 {
+                    p[at + i] = self[i];
+                }
+            }
+            #[inline(always)]
+            fn load(p: &[f32], at: usize) -> Self {
+                std::array::from_fn(|i| p[at + i] as $t)
+            }
+            #[inline(always)]
+            fn all(v: f64) -> Self {
+                [v as $t; 4]
+            }
+            #[inline(always)]
+            fn add(self, o: Self) -> Self {
+                std::array::from_fn(|i| self[i] + o[i])
+            }
+            #[inline(always)]
+            fn sub(self, o: Self) -> Self {
+                std::array::from_fn(|i| self[i] - o[i])
+            }
+            #[inline(always)]
+            fn mul(self, o: Self) -> Self {
+                std::array::from_fn(|i| self[i] * o[i])
+            }
+        }
+    };
+}
+plain!(f32);
+plain!(f64);
+
+/// Stuff with a grain, like wood. The grain always runs along the cubes' x. How hard it pushes back when it's stretched along the grain (`p`) and across it (`r`), what one of those does to the other (`q`), what one way across does to the other way across (`t`), and when it slides along its grain (`gl`) and across it (`gt`). Every way across is alike.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Wood {
+    pub(super) p: f64,
+    pub(super) q: f64,
+    pub(super) r: f64,
+    pub(super) t: f64,
+    pub(super) gl: f64,
+    pub(super) gt: f64,
+}
+impl Wood {
+    /// `e` is how stiff it is along the grain, `soft` and `slide` how much of that is left across it and when it slides along itself. Pulled either way, it gets thinner by `nu`. Nothing if there can't be such stuff: it would give work for nothing. And nothing if it's so soft across, or so stiff against sliding, that these sums no longer come out. No wood is anywhere near that.
+    pub(super) fn new(e: f64, nu: f64, soft: f64, slide: f64) -> Option<Wood> {
+        let d = 1.0 - nu - 2.0 * nu * nu * soft;
+        let k = e * soft / ((1.0 + nu) * d);
+        (e > 0.0
+            && soft > 1e-5
+            && slide > 0.0
+            && slide < 100.0
+            && nu.abs() < 1.0
+            && d > 0.0
+            && k.is_finite())
+        .then_some(Wood {
+            p: e * (1.0 - nu) / d,
+            q: e * soft * nu / d,
+            r: k * (1.0 - nu * nu * soft),
+            t: k * (nu + nu * nu * soft),
+            gl: e * slide,
+            gt: 0.5 * e * soft / (1.0 + nu),
+        })
+    }
+    /// The same stuff drawn shorter along its grain, `a` times as long, and pushed so that it all still adds up (Lekhnitskii). With `a` the fourth root of `soft` it's as stiff one way as the other, over `e`.
+    /// So the quick solver, which is slow with stuff that's stiffer one way, needn't know. And cubes in that short drawing are bricks in the real one, longer along the grain, where less changes.
+    pub(super) fn squeezed(self, a: f64, e: f64) -> Wood {
+        let k = 1.0 / e;
+        Wood {
+            p: self.p * a * a * a * k,
+            q: self.q * a * k,
+            r: self.r / a * k,
+            t: self.t / a * k,
+            gl: self.gl * a * k,
+            gt: self.gt / a * k,
+        }
+    }
+}
+
+/// The same cube as solid.rs (eight corners plus Wilson's bending shapes), said in terms of the eight simple ways its corners can move together: 1, x, y, z, xy...
+/// Said that way its 576 stiffnesses are only seven different numbers, and nearly all the rest are zero.
+pub struct Cube {
+    pub(super) k: [f64; 7],
+    pub(super) diag: [f64; 3],
+    /** For cubes that hold a sheet and not a block: stretch one way in the sheet, what that does the other way, stretch the other way, and shear. First for a sheet square to x, then for one square to y or z. */
+    pub(super) sheet: [[f64; 4]; 2],
+    /** Wood has fifteen numbers in place of the seven. */
+    pub(super) wood: Option<[f64; 15]>,
+}
+impl Cube {
+    pub fn new(nu: f64) -> Cube {
+        let l = nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
+        let m = 0.5 / (1.0 + nu);
+        let c = 1.0 / (1.0 - nu * nu) / 48.0;
+        let f = (l + 2.0 * m) / 144.0 + m / 72.0;
+        Cube {
+            k: [m / 8.0, l / 16.0, c, nu * c, m / 16.0, f, m / 48.0],
+            sheet: [[c * 3.0, nu * c * 3.0, c * 3.0, m / 16.0]; 2],
+            diag: [(l + 2.0 * m) / 16.0 + m / 6.0 + 2.0 * c + f; 3],
+            wood: None,
+        }
+    }
+    /// The same for wood. A cube that's bent is free to get thicker or thinner, whichever way it's bent, so the third way is let go there.
+    pub(super) fn wood(w: Wood) -> Cube {
+        let Wood { p, q, r, t, gl, gt } = w;
+        let ends = [r - q * q / p, t - q * q / p, r - q * q / p, gt];
+        let sides = [p - q * q / r, q - q * t / r, r - t * t / r, gl];
+        let [a, b, _, _] = ends.map(|v| v / 48.0);
+        let [c, d, e, _] = sides.map(|v| v / 48.0);
+        let k = [
+            p / 16.0,
+            q / 16.0,
+            (r - t) / 16.0,
+            t / 16.0,
+            a,
+            b,
+            c,
+            d,
+            e,
+            gl / 16.0,
+            gt / 16.0,
+            gl / 48.0,
+            gt / 48.0,
+            (p + 2.0 * gl) / 144.0,
+            (r + gl + gt) / 144.0,
+        ];
+        let across = (r + gl + gt) / 16.0 + a + e + (gl + gt) / 48.0 + k[14];
+        Cube {
+            k: [0.0; 7],
+            sheet: [ends.map(|v| v / 16.0), sides.map(|v| v / 16.0)],
+            diag: [
+                (p + 2.0 * gl) / 16.0 + 2.0 * c + gl / 24.0 + k[13],
+                across,
+                across,
+            ],
+            wood: Some(k),
+        }
+    }
+    /// All 24 by 24 stiffnesses of one cube, x of every corner first, then y, then z.
+    pub(super) fn whole(&self, m: Option<&[f32; 8]>) -> [[f64; 24]; 24] {
+        let mut g = Grid::new([1, 1, 1]);
+        let q = g.at(0, 0, 0);
+        g.e[q] = m.map_or(1.0, |m| m[0]);
+        if let Some(m) = m {
+            g.lie = (0..7)
+                .map(|i| {
+                    let mut v = vec![0.0; g.len];
+                    v[q] = m[i + 1];
+                    v
+                })
+                .collect();
+        }
+        g.big = 1.0;
+        g.ready(self);
+        let cs = g.corners();
+        let mut o = [[0.0; 24]; 24];
+        let (mut x, mut y) = (vec![0.0f64; g.len * 3], vec![0.0f64; g.len * 3]);
+        for j in 0..24 {
+            let a = j / 8 * g.len + q + cs[j % 8];
+            x[a] = 1.0;
+            g.mul(self, &x, &mut y);
+            x[a] = 0.0;
+            for i in 0..24 {
+                o[i][j] = y[i / 8 * g.len + q + cs[i % 8]];
+            }
+        }
+        o
+    }
+    /// Corners to simple shapes, four cubes at once.
+    #[inline(always)]
+    pub(super) fn read<T: To<O>, O: Num>(x: &[T], len: usize, cs: &[usize; 8]) -> [[O::W; 8]; 3] {
+        let mut o = [[O::W::all(0.0); 8]; 3];
+        for (c, o) in o.iter_mut().enumerate() {
+            let mut u = [T::W::all(0.0); 8];
+            for i in 0..4 {
+                let (a, b) = (
+                    T::W::get(x, c * len + cs[i * 2]),
+                    T::W::get(x, c * len + cs[i * 2 + 1]),
+                );
+                u[i * 2] = a.add(b);
+                u[i * 2 + 1] = b.sub(a);
+            }
+            for s in [2, 4] {
+                for q in 0..8 {
+                    if q & s == 0 {
+                        let (a, b) = (u[q], u[q | s]);
+                        u[q] = a.add(b);
+                        u[q | s] = b.sub(a);
+                    }
+                }
+            }
+            *o = u.map(T::to);
+        }
+        o
+    }
+    /// Force from movement, both in simple shapes.
+    #[inline(always)]
+    pub(super) fn push<T: Num>(k: &[T::W; 7], u: &[[T::W; 8]; 3]) -> [[T::W; 8]; 3] {
+        let [x, y, z] = u;
+        let mut f = Cube::stretch::<T>(k, u);
+        let two = |a: T::W, b: T::W| (a.mul(k[2]).add(b.mul(k[3])), b.mul(k[2]).add(a.mul(k[3])));
+        (f[1][3], f[2][5]) = two(y[3], z[5]);
+        (f[0][3], f[2][6]) = two(x[3], z[6]);
+        (f[0][5], f[1][6]) = two(x[5], y[6]); // bending
+        let s = x[2].add(y[1]).mul(k[4]);
+        (f[0][2], f[1][1]) = (s, s);
+        let s = x[4].add(z[1]).mul(k[4]);
+        (f[0][4], f[2][1]) = (s, s);
+        let s = y[4].add(z[2]).mul(k[4]);
+        (f[1][4], f[2][2]) = (s, s); // shear
+        for c in 0..3 {
+            f[c][7] = u[c][7].mul(k[5]);
+        }
+        let s = x[6].add(y[5]).add(z[3]);
+        f[0][6] = x[6].add(s).mul(k[6]);
+        f[1][5] = y[5].add(s).mul(k[6]);
+        f[2][3] = z[3].add(s).mul(k[6]);
+        f // twist
+    }
+    /// The same for wood.
+    #[inline(always)]
+    pub(super) fn push_wood<T: Num>(k: &[T::W; 15], u: &[[T::W; 8]; 3]) -> [[T::W; 8]; 3] {
+        let [x, y, z] = u;
+        let mut f = Cube::stretch_wood::<T>(k, u);
+        let two = |a: T::W, b: T::W, i: usize| {
+            (
+                a.mul(k[i]).add(b.mul(k[i + 1])),
+                b.mul(k[if i == 4 { 4 } else { 8 }]).add(a.mul(k[i + 1])),
+            )
+        };
+        (f[1][3], f[2][5]) = two(y[3], z[5], 4);
+        (f[0][3], f[2][6]) = two(x[3], z[6], 6);
+        (f[0][5], f[1][6]) = two(x[5], y[6], 6); // bending
+        let s = x[2].add(y[1]).mul(k[9]);
+        (f[0][2], f[1][1]) = (s, s);
+        let s = x[4].add(z[1]).mul(k[9]);
+        (f[0][4], f[2][1]) = (s, s);
+        let s = y[4].add(z[2]).mul(k[10]);
+        (f[1][4], f[2][2]) = (s, s); // shear
+        let (a, b, c) = (
+            x[6].add(y[5]).mul(k[11]),
+            x[6].add(z[3]).mul(k[11]),
+            y[5].add(z[3]).mul(k[12]),
+        );
+        f[0][6] = a.add(b);
+        f[1][5] = a.add(c);
+        f[2][3] = b.add(c);
+        for c in 0..3 {
+            f[c][7] = u[c][7].mul(k[if c == 0 { 13 } else { 14 }]);
+        }
+        f // twist
+    }
+    /// The part of either that's plain stretch.
+    #[inline(always)]
+    pub(super) fn stretch<T: Num>(k: &[T::W; 7], u: &[[T::W; 8]; 3]) -> [[T::W; 8]; 3] {
+        let [x, y, z] = u;
+        let mut f = [[T::W::all(0.0); 8]; 3];
+        let s = x[1].add(y[2]).add(z[4]).mul(k[1]);
+        f[0][1] = x[1].mul(k[0]).add(s);
+        f[1][2] = y[2].mul(k[0]).add(s);
+        f[2][4] = z[4].mul(k[0]).add(s);
+        f
+    }
+    #[inline(always)]
+    pub(super) fn stretch_wood<T: Num>(k: &[T::W; 15], u: &[[T::W; 8]; 3]) -> [[T::W; 8]; 3] {
+        let [x, y, z] = u;
+        let mut f = [[T::W::all(0.0); 8]; 3];
+        let both = y[2].add(z[4]);
+        let s = both.mul(k[3]).add(x[1].mul(k[1]));
+        f[0][1] = x[1].mul(k[0]).add(both.mul(k[1]));
+        f[1][2] = y[2].mul(k[2]).add(s);
+        f[2][4] = z[4].mul(k[2]).add(s);
+        f
+    }
+    /// The same for a big cube with material in only part of it: `m` is how much there is, how far off centre it sits and how widely it is spread, along x, y and z, and how stiff the twisted shape is.
+    /// Without that a thin wall inside a big cube looks far too stiff to bend, and the coarse grids are no help with thin parts. `f` is the stretch of a full one, `t` is `Cube::sheet`, `g` its shear along x and across it, and `last` the twisted shape.
+    #[inline(always)]
+    pub(super) fn lean<T: Num>(
+        mut f: [[T::W; 8]; 3],
+        t: &[[T::W; 4]; 2],
+        g: [T::W; 2],
+        last: [T::W; 2],
+        m: &[T::W; 8],
+        u: &[[T::W; 8]; 3],
+    ) -> [[T::W; 8]; 3] {
+        let [x, y, z] = u;
+        let e = m[0];
+        f[0][1] = f[0][1].mul(e);
+        f[1][2] = f[1][2].mul(e);
+        f[2][4] = f[2][4].mul(e);
+        let (yz, xz, xy) = (y[4].add(z[2]), x[4].add(z[1]), x[2].add(y[1]));
+        let (ryz, rxz, rxy) = (y[5].add(z[3]), x[6].add(z[3]), x[6].add(y[5]));
+        let c = g.map(|g| g.mul(e));
+        let (mut gyz, mut gxz, mut gxy) = (yz.mul(c[1]), xz.mul(c[0]), xy.mul(c[0]));
+        let way = |t: &[T::W; 4], n: [T::W; 3], r: [T::W; 3], a: T::W, b: T::W| {
+            let hook = |v: [T::W; 3]| {
+                [
+                    v[0].mul(t[0]).add(v[1].mul(t[1])),
+                    v[1].mul(t[2]).add(v[0].mul(t[1])),
+                    v[2].mul(t[3]),
+                ]
+            };
+            let (n, r) = (hook(n), hook(r));
+            (
+                [0, 1, 2].map(|i| r[i].mul(a)),
+                [0, 1, 2].map(|i| n[i].mul(a).add(r[i].mul(b))),
+            )
+        };
+        let (n, r) = way(&t[0], [y[2], z[4], yz], [y[3], z[5], ryz], m[1], m[4]);
+        f[1][2] = f[1][2].add(n[0]);
+        f[2][4] = f[2][4].add(n[1]);
+        gyz = gyz.add(n[2]);
+        f[1][3] = r[0];
+        f[2][5] = r[1];
+        f[1][5] = r[2];
+        f[2][3] = r[2];
+        let (n, r) = way(&t[1], [x[1], z[4], xz], [x[3], z[6], rxz], m[2], m[5]);
+        f[0][1] = f[0][1].add(n[0]);
+        f[2][4] = f[2][4].add(n[1]);
+        gxz = gxz.add(n[2]);
+        f[0][3] = r[0];
+        f[2][6] = r[1];
+        f[0][6] = r[2];
+        f[2][3] = f[2][3].add(r[2]);
+        let (n, r) = way(&t[1], [x[1], y[2], xy], [x[5], y[6], rxy], m[3], m[6]);
+        f[0][1] = f[0][1].add(n[0]);
+        f[1][2] = f[1][2].add(n[1]);
+        gxy = gxy.add(n[2]);
+        f[0][5] = r[0];
+        f[1][6] = r[1];
+        f[0][6] = f[0][6].add(r[2]);
+        f[1][5] = f[1][5].add(r[2]);
+        (f[1][4], f[2][2]) = (gyz, gyz);
+        (f[0][4], f[2][1]) = (gxz, gxz);
+        (f[0][2], f[1][1]) = (gxy, gxy);
+        for c in 0..3 {
+            f[c][7] = u[c][7].mul(last[usize::from(c > 0)]).mul(m[7]);
+        }
+        f
+    }
+}
+/// One grid of the solver. Every row has empty room at its end, so four cubes at once never straddle two rows, and every layer has an empty row at its end. Without that the last row of one layer would lie right beside the first of the next, and a thin wall from front to back would look endlessly thick.
+pub(super) struct Grid {
+    pub(super) n: [usize; 3],
+    pub(super) sx: usize,
+    pub(super) sy: usize,
+    pub(super) len: usize,
+    pub(super) e: Vec<f32>,
+    /** How the material lies in each cube, for `Cube::lean`. Empty on the finest grid, where it fills its cube evenly. */
+    pub(super) lie: Vec<Vec<f32>>,
+    pub(super) tied: Vec<f32>,
+    pub(super) runs: Vec<u32>,
+    pub(super) rows: Vec<(u32, u32)>,
+    pub(super) inv: Vec<f32>,
+    pub(super) held: Vec<bool>,
+    pub(super) stuck: Vec<u32>,
+    pub(super) big: f32,
+    pub(super) x: Vec<f32>,
+    pub(super) r: Vec<f32>,
+    pub(super) t: Vec<f32>,
+    pub(super) d: Vec<f32>,
+}
+impl Grid {
+    pub(super) fn new(n: [usize; 3]) -> Grid {
+        let sx = (n[0] + 5) / 4 * 4;
+        let sy = sx * (n[1] + 2);
+        let len = sy * (n[2] + 1) + 2 * (sx + sy) + 8;
+        let z = || vec![0.0f32; len * 3];
+        Grid {
+            n,
+            sx,
+            sy,
+            len,
+            e: vec![0.0; len],
+            lie: vec![],
+            tied: vec![],
+            runs: vec![],
+            rows: vec![],
+            inv: vec![],
+            held: vec![false; len * 3],
+            stuck: vec![],
+            big: 0.0,
+            x: z(),
+            r: z(),
+            t: z(),
+            d: vec![],
+        }
+    }
+    #[inline]
+    pub(super) fn at(&self, i: usize, j: usize, k: usize) -> usize {
+        self.sx + self.sy + 4 + k * self.sy + j * self.sx + i
+    }
+    pub(super) fn corners(&self) -> [usize; 8] {
+        let (a, b) = (self.sx, self.sy);
+        [0, 1, a, a + 1, b, b + 1, a + b, a + b + 1]
+    }
+    pub(super) fn spans(&self) -> impl Iterator<Item = std::ops::Range<usize>> + '_ {
+        (0..3).flat_map(move |d| {
+            self.rows
+                .iter()
+                .map(move |&(a, b)| d * self.len + a as usize..d * self.len + b as usize)
+        })
+    }
+    /// Which cubes and points matter, and one over the stiffness each point feels on its own.
+    pub(super) fn ready(&mut self, cu: &Cube) {
+        let cs = self.corners();
+        self.runs.clear();
+        self.rows.clear();
+        let mut sum = vec![0.0f32; self.len];
+        for k in 0..self.n[2] {
+            for j in 0..self.n[1] {
+                let o = self.at(0, j, k);
+                for p in (o..o + self.sx).step_by(4) {
+                    if self.e[p..p + 4].iter().any(|v| *v != 0.0) {
+                        self.runs.push(p as u32);
+                        for q in p..p + 4 {
+                            let v = self.e[q];
+                            if v != 0.0 {
+                                for c in cs {
+                                    sum[q + c] += v;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for k in 0..=self.n[2] {
+            for j in 0..=self.n[1] {
+                let o = self.at(0, j, k);
+                let row = &sum[o..o + self.sx];
+                if let Some(a) = row.iter().position(|v| *v != 0.0) {
+                    let b = row.iter().rposition(|v| *v != 0.0).unwrap();
+                    self.rows
+                        .push(((o + a / 4 * 4) as u32, (o + b / 4 * 4 + 4) as u32));
+                }
+            }
+        }
+        let mut own: Vec<f32> = vec![];
+        if !self.lie.is_empty() {
+            own = vec![0.0; self.len * 3];
+            let k = &cu.k;
+            let (flat, both, side, twist) = (
+                (k[0] + k[1] + 2.0 * k[4]) as f32,
+                (cu.sheet[0][0] + cu.sheet[0][3]) as f32,
+                2.0 * (cu.sheet[0][0] + cu.sheet[0][3]) as f32,
+                k[5] as f32,
+            );
+            let wood = cu.wood.map(|k| {
+                let [a, b] = cu.sheet;
+                (
+                    [k[0] + 2.0 * k[9], k[2] + k[3] + k[9] + k[10]].map(|v| v as f32),
+                    [b[0] + b[3], b[2] + b[3], a[0] + a[3]].map(|v| v as f32),
+                    [k[13] as f32, k[14] as f32],
+                )
+            });
+            for &p in &self.runs {
+                for q in p as usize..p as usize + 4 {
+                    let e = self.e[q];
+                    if e == 0.0 {
+                        continue;
+                    }
+                    let m: [f32; 7] = std::array::from_fn(|i| self.lie[i][q]);
+                    for c in 0..3 {
+                        let (a, b) = ((c + 1) % 3, (c + 2) % 3);
+                        for (i, o) in cs.iter().enumerate() {
+                            let s = |d: usize| if i >> d & 1 == 1 { 1.0f32 } else { -1.0 };
+                            own[c * self.len + q + o] += if let Some((flat, both, twist)) = &wood {
+                                let c = usize::from(c > 0);
+                                let part = |a: usize| {
+                                    (m[3 + a] + 2.0 * s(a) * m[a])
+                                        * both[if a == 0 { 2 } else { c }]
+                                };
+                                e * flat[c] + part(a) + part(b) + m[6] * twist[c]
+                            } else {
+                                e * flat
+                                    + (m[3 + a] + m[3 + b]) * both
+                                    + (s(a) * m[a] + s(b) * m[b]) * side
+                                    + m[6] * twist
+                            };
+                        }
+                    }
+                }
+            }
+        }
+        let mut inv = vec![0.0f32; self.len * 3];
+        self.stuck = vec![];
+        for c in 0..3 {
+            for (i, s) in sum.iter().enumerate() {
+                let q = c * self.len + i;
+                if *s != 0.0 {
+                    if self.held[q] {
+                        self.stuck.push(q as u32);
+                    } else {
+                        inv[q] = 1.0
+                            / (own.get(q).copied().unwrap_or(s * cu.diag[c] as f32)
+                                + self.tied.get(q).copied().unwrap_or(0.0));
+                    }
+                }
+            }
+        }
+        self.inv = inv;
+        // The loudest wobble of this grid, found by trying. It sets how hard the smoother may push.
+        if self.big == 0.0 {
+            let mut rng = Rng::new(5);
+            let mut v: Vec<f32> = self
+                .inv
+                .iter()
+                .map(|i| {
+                    if *i == 0.0 {
+                        0.0
+                    } else {
+                        rng.uni() as f32 - 0.5
+                    }
+                })
+                .collect();
+            let mut w = vec![0.0f32; v.len()];
+            for _ in 0..if self.lie.is_empty() { 12 } else { 24 } {
+                self.mul(cu, &v, &mut w);
+                self.tug(&v, &mut w);
+                let (mut a, mut b, mut top) = (0.0f64, 0.0f64, 1e-30f32);
+                for s in self.spans() {
+                    for i in s {
+                        let g = self.inv[i];
+                        if g != 0.0 {
+                            a += (w[i] * v[i]) as f64;
+                            b += (v[i] * v[i] / g) as f64;
+                            w[i] *= g;
+                            top = top.max(w[i].abs());
+                        }
+                    }
+                }
+                self.big = (a / b.max(1e-300)) as f32 * 1.08;
+                for (v, w) in v.iter_mut().zip(&w) {
+                    *v = w / top;
+                }
+            }
+        }
+    }
+    /// Goes through the cubes four at a time: how their corners move in, said in simple shapes, and the forces `f` makes of that out, added up in `y`.
+    #[inline(always)]
+    pub(super) fn each<X: To<T>, T: Num>(
+        &self,
+        x: &[X],
+        y: &mut [T],
+        f: impl Fn(usize, usize, &[[T::W; 8]; 3]) -> [[T::W; 8]; 3],
+    ) {
+        for s in self.spans() {
+            y[s].fill(T::default());
+        }
+        let (len, cs) = (self.len, self.corners());
+        assert!(x.len() >= len * 3 && y.len() >= len * 3);
+        for (n, &p) in self.runs.iter().enumerate() {
+            let p = p as usize;
+            debug_assert!(p + cs[7] + 4 <= len);
+            let mut f = f(n, p, &Cube::read::<X, T>(&x[p..], len, &cs));
+            for (c, f) in f.iter_mut().enumerate() {
+                for s in [4, 2] {
+                    for q in 0..8 {
+                        if q & s == 0 {
+                            let (a, b) = (f[q], f[q | s]);
+                            f[q] = a.sub(b);
+                            f[q | s] = a.add(b);
+                        }
+                    }
+                }
+                for i in 0..4 {
+                    let (a, b) = (f[i * 2], f[i * 2 + 1]);
+                    let o = c * len + p + cs[i * 2];
+                    T::W::get(y, o).add(a.sub(b)).put(y, o);
+                    T::W::get(y, o + 1).add(a.add(b)).put(y, o + 1);
+                }
+            }
+        }
+        for &i in &self.stuck {
+            y[i as usize] = T::default();
+        }
+    }
+    /// Stiffness times movement, y = K x, without ever writing K down.
+    pub(super) fn mul<X: To<T>, T: Num>(&self, cu: &Cube, x: &[X], y: &mut [T]) {
+        let sheet = cu.sheet.map(|s| s.map(T::W::all));
+        let lie = &self.lie;
+        assert!(self.e.len() >= self.len && lie.iter().all(|m| m.len() >= self.len));
+        let how = |p: usize| -> [T::W; 8] {
+            std::array::from_fn(|i| T::W::load(if i == 0 { &self.e } else { &lie[i - 1] }, p))
+        };
+        if let Some(k) = cu.wood {
+            let k = k.map(T::W::all);
+            return self.each(x, y, |_, p, u| {
+                if lie.is_empty() {
+                    let e = T::W::load(&self.e, p);
+                    Cube::push_wood::<T>(&k.map(|v| v.mul(e)), u)
+                } else {
+                    Cube::lean::<T>(
+                        Cube::stretch_wood::<T>(&k, u),
+                        &sheet,
+                        [k[9], k[10]],
+                        [k[13], k[14]],
+                        &how(p),
+                        u,
+                    )
+                }
+            });
+        }
+        let k = cu.k.map(T::W::all);
+        self.each(x, y, |_, p, u| {
+            if lie.is_empty() {
+                let e = T::W::load(&self.e, p);
+                Cube::push::<T>(&k.map(|v| v.mul(e)), u)
+            } else {
+                Cube::lean::<T>(
+                    Cube::stretch::<T>(&k, u),
+                    &sheet,
+                    [k[4]; 2],
+                    [k[5]; 2],
+                    &how(p),
+                    u,
+                )
+            }
+        })
+    }
+    /// What the stress already in each cube (xx yy zz xy xz yz) does to anything that moves it sideways.
+    pub(super) fn sway(&self, s: &[[[f32; 4]; 6]], x: &[f64], y: &mut [f32]) {
+        type W = <f32 as Num>::W;
+        let (a, b) = (W::all(1.0 / 3.0), W::all(1.0 / 9.0));
+        self.each(x, y, |n, _, u| {
+            let [xx, yy, zz, xy, xz, yz] = s[n].each_ref().map(|v| W::load(v, 0));
+            std::array::from_fn(|c| {
+                let v = &u[c];
+                [
+                    W::all(0.0),
+                    xx.mul(v[1]).add(xy.mul(v[2])).add(xz.mul(v[4])),
+                    yy.mul(v[2]).add(xy.mul(v[1])).add(yz.mul(v[4])),
+                    xx.add(yy)
+                        .mul(v[3])
+                        .add(xz.mul(v[6]))
+                        .add(yz.mul(v[5]))
+                        .mul(a),
+                    zz.mul(v[4]).add(xz.mul(v[1])).add(yz.mul(v[2])),
+                    xx.add(zz)
+                        .mul(v[5])
+                        .add(xy.mul(v[6]))
+                        .add(yz.mul(v[3]))
+                        .mul(a),
+                    yy.add(zz)
+                        .mul(v[6])
+                        .add(xy.mul(v[5]))
+                        .add(xz.mul(v[3]))
+                        .mul(a),
+                    xx.add(yy).add(zz).mul(v[7]).mul(b),
+                ]
+            })
+        })
+    }
+    /// The pull of the springs that stand in for held points on the coarser grids.
+    pub(super) fn tug(&self, x: &[f32], y: &mut [f32]) {
+        if !self.tied.is_empty() {
+            for s in self.spans() {
+                for ((y, x), k) in y[s.clone()]
+                    .iter_mut()
+                    .zip(&x[s.clone()])
+                    .zip(&self.tied[s])
+                {
+                    *y += x * k;
+                }
+            }
+        }
+    }
+    /// Sums over a box reaching `r` points each way, the last one counting in part.
+    pub(super) fn blur(&self, mut v: Vec<f32>, r: f64) -> Vec<f32> {
+        let mut o = vec![0.0f32; v.len()];
+        let m = self.n.map(|n| n + 1);
+        for a in 0..3 {
+            o.copy_from_slice(&v);
+            for k in 1..=(r.ceil() as usize).min(m[a] - 1) {
+                let w = (r - (k - 1) as f64).min(1.0) as f32;
+                let mut c = m;
+                c[a] -= k;
+                let far = [1, self.sx, self.sy][a] * k;
+                for z in 0..c[2] {
+                    for y in 0..c[1] {
+                        let p = self.at(0, y, z);
+                        for (o, v) in o[p + far..p + far + c[0]].iter_mut().zip(&v[p..p + c[0]]) {
+                            *o += v * w;
+                        }
+                    }
+                }
+                for z in 0..c[2] {
+                    for y in 0..c[1] {
+                        let p = self.at(0, y, z);
+                        for (o, v) in o[p..p + c[0]].iter_mut().zip(&v[p + far..p + far + c[0]]) {
+                            *o += v * w;
+                        }
+                    }
+                }
+            }
+            std::mem::swap(&mut v, &mut o);
+        }
+        v
+    }
+    /// How far you can step from a point along x, y and z, up to `n` each way, without leaving the box. Step past its edge and you're on the far side of the part.
+    pub(super) fn room(&self, q: usize, n: [isize; 3]) -> [std::ops::RangeInclusive<isize>; 3] {
+        let o = q - self.at(0, 0, 0);
+        let c = [o % self.sy % self.sx, o % self.sy / self.sx, o / self.sy];
+        std::array::from_fn(|a| {
+            -n[a].min(c[a] as isize)..=n[a].min(self.n[a] as isize - c[a] as isize)
+        })
+    }
+    /// Evens out whatever a coarser grid can't see, in `m` pushes of unequal size (Chebyshev). `fresh` starts from nothing.
+    pub(super) fn settle(&mut self, cu: &Cube, m: usize, fresh: bool) {
+        let hi = self.big * if m > 2 { 1.15 } else { 1.0 };
+        let lo = hi / (1.8 * (m * m) as f32);
+        let (mid, half) = ((hi + lo) * 0.5, (hi - lo) * 0.5);
+        if self.d.is_empty() {
+            self.d = vec![0.0; self.len * 3];
+        }
+        let mut k = half / mid;
+        for i in 0..m {
+            if i > 0 || !fresh {
+                self.feel(cu);
+            }
+            let (old, new) = if i == 0 {
+                (0.0, 1.0 / mid)
+            } else {
+                let n = 1.0 / (2.0 * mid / half - k);
+                let o = (n * k, 2.0 * n / half);
+                k = n;
+                o
+            };
+            let Grid {
+                x,
+                r,
+                t,
+                d: go,
+                inv,
+                rows,
+                len,
+                ..
+            } = self;
+            for d in 0..3 {
+                for &(a, b) in rows.iter() {
+                    let s = d * *len + a as usize..d * *len + b as usize;
+                    let it = x[s.clone()]
+                        .iter_mut()
+                        .zip(&mut go[s.clone()])
+                        .zip(&inv[s.clone()])
+                        .zip(&r[s.clone()])
+                        .zip(&t[s]);
+                    if i == 0 && fresh {
+                        for ((((x, g), v), r), _) in it {
+                            *g = new * v * r;
+                            *x = *g;
+                        }
+                    } else {
+                        for ((((x, g), v), r), t) in it {
+                            *g = old * *g + new * v * (r - t);
+                            *x += *g;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    pub(super) fn feel(&mut self, cu: &Cube) {
+        let mut t = std::mem::take(&mut self.t);
+        self.mul(cu, &self.x, &mut t);
+        self.tug(&self.x, &mut t);
+        self.t = t;
+    }
+    /// Hands what's left over down to a grid of double-size cubes, or brings that grid's answer back up.
+    pub(super) fn swap(&mut self, c: &mut Grid, up: bool) {
+        if !up {
+            for s in c.spans().collect::<Vec<_>>() {
+                c.r[s].fill(0.0);
+            }
+        }
+        let half = |i: usize| {
+            if i % 2 == 0 {
+                [(i / 2, 1.0f32), (0, 0.0)]
+            } else {
+                [(i / 2, 0.5), (i / 2 + 1, 0.5)]
+            }
+        };
+        let mut line = vec![0.0f32; c.sx + 4];
+        for d in 0..3 {
+            for n in 0..self.rows.len() {
+                let o = self.at(0, 0, 0);
+                let (a, b) = (self.rows[n].0 as usize - o, self.rows[n].1 as usize - o);
+                let (k, j, i0) = (a / self.sy, a % self.sy / self.sx, a % self.sx / 2);
+                let m = ((b - a).min(self.n[0] + 1 - i0 * 2)) / 2 + 1;
+                let o = d * self.len + self.at(0, j, k) + i0 * 2;
+                let line = &mut line[..m + 1];
+                if up {
+                    line.fill(0.0);
+                } else {
+                    let f = &self.t[o - 1..o + m * 2];
+                    for (l, f) in line.iter_mut().zip(f.chunks_exact(2).zip(f[2..].chunks(2))) {
+                        *l = f.0[1] + 0.5 * (f.0[0] + f.1[0]);
+                    }
+                }
+                for (kk, wk) in half(k) {
+                    for (jj, wj) in half(j) {
+                        let w = wk * wj;
+                        if w == 0.0 {
+                            continue;
+                        }
+                        let q = d * c.len + c.at(i0, jj, kk);
+                        if up {
+                            for (l, v) in line.iter_mut().zip(&c.x[q..q + m]) {
+                                *l += w * v;
+                            }
+                        } else {
+                            for (v, l) in c.r[q..q + m].iter_mut().zip(line.iter()) {
+                                *v += w * l;
+                            }
+                        }
+                    }
+                }
+                if up {
+                    line[m] = 0.0;
+                    let x = &mut self.x[o..o + (b - a).min(m * 2)];
+                    for (x, l) in x.chunks_exact_mut(2).zip(line.windows(2)) {
+                        x[0] += l[0];
+                        x[1] += 0.5 * (l[0] + l[1]);
+                    }
+                }
+            }
+        }
+        if up {
+            for &i in &self.stuck {
+                self.x[i as usize] = 0.0;
+            }
+        } else {
+            for &i in &c.stuck {
+                c.r[i as usize] = 0.0;
+            }
+        }
+    }
+}
+/// One grid solved outright: its stiffness split into a triangle (Cholesky), row by row from the first number that isn't zero.
+#[derive(Default)]
+pub(super) struct Sky {
+    pub(super) ids: Vec<u32>,
+    pub(super) from: Vec<u32>,
+    pub(super) at: Vec<usize>,
+    pub(super) v: Vec<f64>,
+}
+#[inline]
+pub(super) fn along(a: &[f64], b: &[f64]) -> f64 {
+    let mut t = [0.0f64; 4];
+    let (p, q) = (a.chunks_exact(4), b.chunks_exact(4));
+    let rest: f64 = p
+        .remainder()
+        .iter()
+        .zip(q.remainder())
+        .map(|(a, b)| a * b)
+        .sum();
+    for (a, b) in p.zip(q) {
+        for i in 0..4 {
+            t[i] += a[i] * b[i];
+        }
+    }
+    t.iter().sum::<f64>() + rest
+}
+impl Sky {
+    /// Nothing if it would take more than `most` sums.
+    pub(super) fn new(g: &Grid, cu: &Cube, most: u64) -> Option<Sky> {
+        // Number the points in rings spreading out from one far end, so each only meets others numbered shortly before it.
+        let cs = g.corners();
+        let step: Vec<isize> = (0..27isize)
+            .filter(|d| *d != 13)
+            .map(|d| d % 3 - 1 + (d / 3 % 3 - 1) * g.sx as isize + (d / 9 - 1) * g.sy as isize)
+            .collect();
+        let l = g.len;
+        let live = |q: usize| g.inv[q] != 0.0 || g.inv[l + q] != 0.0 || g.inv[2 * l + q] != 0.0;
+        let all: Vec<usize> = (0..l).filter(|&q| live(q)).collect();
+        if all.len() as u64 * 3 > most {
+            return None;
+        }
+        let spread = |starts: &mut dyn Iterator<Item = usize>| {
+            let mut seen = vec![false; l];
+            let mut o: Vec<usize> = Vec::with_capacity(all.len());
+            let mut at = 0;
+            for s in starts {
+                if !seen[s] {
+                    seen[s] = true;
+                    o.push(s);
+                }
+                while at < o.len() {
+                    let q = o[at];
+                    at += 1;
+                    for d in &step {
+                        let p = (q as isize + d) as usize;
+                        if live(p) && !seen[p] {
+                            seen[p] = true;
+                            o.push(p);
+                        }
+                    }
+                }
+            }
+            o
+        };
+        let far = spread(&mut all.iter().copied()).last().copied();
+        let far = spread(&mut far.into_iter().chain(all.iter().copied()))
+            .last()
+            .copied();
+        let order = spread(&mut far.into_iter().chain(all.iter().copied()));
+        let mut id = vec![u32::MAX; l * 3];
+        let mut ids = vec![];
+        for q in order {
+            for d in 0..3 {
+                if g.inv[d * l + q] != 0.0 {
+                    id[d * l + q] = ids.len() as u32;
+                    ids.push((d * l + q) as u32);
+                }
+            }
+        }
+        let cubes: Vec<usize> = g
+            .runs
+            .iter()
+            .flat_map(|p| *p as usize..*p as usize + 4)
+            .filter(|q| g.e[*q] != 0.0)
+            .collect();
+        let mut from: Vec<u32> = (0..ids.len() as u32).collect();
+        let dofs =
+            |q: usize| -> [u32; 24] { std::array::from_fn(|i| id[i / 8 * l + q + cs[i % 8]]) };
+        for &q in &cubes {
+            let d = dofs(q);
+            let low = *d.iter().min().unwrap();
+            for i in d {
+                if i != u32::MAX {
+                    from[i as usize] = from[i as usize].min(low);
+                }
+            }
+        }
+        if from
+            .iter()
+            .enumerate()
+            .map(|(i, f)| (i as u64 - *f as u64).pow(2) / 2)
+            .sum::<u64>()
+            > most
+        {
+            return None;
+        } // 64 bits: in the browser a usize has only 32, and this can be more than that
+        let mut at = Vec::with_capacity(ids.len());
+        let mut n = 0usize;
+        for (i, f) in from.iter().enumerate() {
+            at.push(n.wrapping_sub(*f as usize));
+            n += i + 1 - *f as usize;
+        }
+        let mut v = vec![0.0f64; n];
+        let one = cu.whole(None);
+        for &q in &cubes {
+            let d = dofs(q);
+            let (e, own);
+            let one = if g.lie.is_empty() {
+                e = g.e[q] as f64;
+                &one
+            } else {
+                e = 1.0;
+                own = cu.whole(Some(&std::array::from_fn(|i| {
+                    if i == 0 {
+                        g.e[q]
+                    } else {
+                        g.lie[i - 1][q]
+                    }
+                })));
+                &own
+            };
+            for i in 0..24 {
+                if d[i] == u32::MAX {
+                    continue;
+                }
+                for j in 0..24 {
+                    if d[j] <= d[i] {
+                        v[at[d[i] as usize].wrapping_add(d[j] as usize)] += e * one[i][j];
+                    }
+                }
+            }
+        }
+        let mut top = 0.0f64;
+        for i in 0..ids.len() {
+            let q = at[i].wrapping_add(i);
+            if let Some(k) = g.tied.get(ids[i] as usize) {
+                v[q] += *k as f64;
+            }
+            top = top.max(v[q]);
+        }
+        for i in 0..ids.len() {
+            let fi = from[i] as usize;
+            let (done, row) = v.split_at_mut(at[i].wrapping_add(fi));
+            let row = &mut row[..i + 1 - fi];
+            for j in fi..i {
+                let fj = from[j] as usize;
+                let k = fi.max(fj);
+                let t = along(
+                    &row[k - fi..j - fi],
+                    &done[at[j].wrapping_add(k)..at[j].wrapping_add(j)],
+                );
+                row[j - fi] = (row[j - fi] - t) / done[at[j].wrapping_add(j)];
+            }
+            let t = along(&row[..i - fi], &row[..i - fi]);
+            row[i - fi] = (row[i - fi] + top * 1e-7 - t).max(top * 1e-12).sqrt();
+        }
+        Some(Sky { ids, from, at, v })
+    }
+    pub(super) fn solve(&self, g: &mut Grid) {
+        let n = self.ids.len();
+        let mut x: Vec<f64> = self.ids.iter().map(|&i| g.r[i as usize] as f64).collect();
+        let row = |i: usize| {
+            let f = self.from[i] as usize;
+            (
+                f,
+                &self.v[self.at[i].wrapping_add(f)..self.at[i].wrapping_add(i) + 1],
+            )
+        };
+        for i in 0..n {
+            let (f, r) = row(i);
+            let (r, d) = r.split_at(i - f);
+            x[i] = (x[i] - along(r, &x[f..i])) / d[0];
+        }
+        for i in (0..n).rev() {
+            let (f, r) = row(i);
+            let (r, d) = r.split_at(i - f);
+            let t = x[i] / d[0];
+            x[i] = t;
+            for (x, l) in x[f..i].iter_mut().zip(r) {
+                *x -= l * t;
+            }
+        }
+        for (x, &i) in x.iter().zip(&self.ids) {
+            g.x[i as usize] = *x as f32;
+        }
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "meshing",
+  "crate": "engbench-rust-meshing",
+  "binary": "engbench-rust-meshing",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Voxel meshes are not yet a compatible surface or tetrahedral mesh backend for the meshing adapter.",
+  "capabilities": [
+    {
+      "name": "voxel_mesh",
+      "status": "not_ready",
+      "baseline_adapter": "meshing",
+      "auto": false,
+      "description": "voxel mesh Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "materials",
+  "crate": "engbench-rust-materials",
+  "binary": "engbench-rust-materials",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Native material-catalog parsing and remote snapshot validation are not ported.",
+  "capabilities": [
+    {
+      "name": "material_lookup",
+      "status": "not_ready",
+      "baseline_adapter": "materials",
+      "auto": true,
+      "description": "Boundary facade only; the Python catalog and snapshot adapter remains authoritative."
+    }
+  ]
+}

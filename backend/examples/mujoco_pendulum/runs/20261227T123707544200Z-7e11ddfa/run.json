@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "run_id": "20261227T123707544200Z-7e11ddfa",
+  "run_type": "solver",
+  "adapter": "mujoco",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "pass",
+  "created_at": "2026-12-27T12:37:07.544681Z",
+  "started_at": "2026-12-27T12:37:07.544420Z",
+  "finished_at": "2026-12-27T12:37:07.880312Z",
+  "project": "mujoco_pendulum",
+  "spine_sha256": "32c700e0efd8fbdc66c23f4e4d5e4fdf044320c739d4d92b9b5c332110cb8e75",
+  "source_hashes": {
+    "scripts/pendulum.py": "22d2acc4200dfddd795ebc3953a28cd0f2a956f854d0743c2d6e7441f371493d"
+  },
+  "command": [
+    "/Users/swifty/dev/eng-bench/.venv/bin/python3",
+    "/Users/swifty/dev/eng-bench/python/eng_core/src/eng_core/adapters/mujoco_worker.py",
+    "--request",
+    "/Users/swifty/dev/eng-bench/examples/mujoco_pendulum/runs/20261227T123707544200Z-7e11ddfa/mujoco-request.json"
+  ],
+  "inputs": [
+    {
+      "path": "scripts/pendulum.py",
+      "sha256": "22d2acc4200dfddd795ebc3953a28cd0f2a956f854d0743c2d6e7441f371493d",
+      "media_type": "text/x-python",
+      "role": "solver-input"
+    },
+    {
+      "path": "spine.yaml",
+      "sha256": "32c700e0efd8fbdc66c23f4e4d5e4fdf044320c739d4d92b9b5c332110cb8e75",
+      "media_type": "application/yaml",
+      "role": "solver-input"
+    },
+    {
+      "path": "runs/20261227T123707544200Z-7e11ddfa/mujoco-request.json",
+      "sha256": "c1d9939cb5526af7cc74429937e0548561733cef81c2552a67d5b071ab171f19",
+      "media_type": "application/json",
+      "role": "solver-request"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20261227T123707544200Z-7e11ddfa/mujoco-report.json",
+      "sha256": "526f43ada8208a7e4cf7432f6fc40509961489c70753e80c3ba88be7be8a96d2",
+      "media_type": "application/json",
+      "role": "solver-report"
+    },
+    {
+      "path": "runs/20261227T123707544200Z-7e11ddfa/model.mjcf",
+      "sha256": "330e8987b10af0ef5b7687d5781ae3b28fc16f71b3fdcaabd474bbe8889223c9",
+      "media_type": "application/xml",
+      "role": "mujoco-mjcf"
+    },
+    {
+      "path": "runs/20261227T123707544200Z-7e11ddfa/trajectory.json",
+      "sha256": "c931e4028ebf3ae51f7aff0bdaf577314bd062f0e942f73b1d712667a3ff87d0",
+      "media_type": "application/json",
+      "role": "mujoco-trajectory"
+    }
+  ],
+  "metrics": {
+    "simulation.time": {
+      "value": 0.10000000000000007,
+      "unit": "s"
+    },
+    "simulation.steps": {
+      "value": 50.0,
+      "unit": "count"
+    },
+    "simulation.finite": {
+      "value": 1.0,
+      "unit": "count"
+    },
+    "energy.kinetic": {
+      "value": 0.0,
+      "unit": "J"
+    },
+    "energy.potential": {
+      "value": -9.81,
+      "unit": "J"
+    },
+    "body.world.position.x": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.world.position.y": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.world.position.z": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.pendulum.position.x": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.pendulum.position.y": {
+      "value": 0.0,
+      "unit": "m"
+    },
+    "body.pendulum.position.z": {
+      "value": 0.0,
+      "unit": "m"
+    }
+  },
+  "requirement_results": [
+    {
+      "requirement_id": "simulated_duration",
+      "node_id": "pendulum_system",
+      "status": "pass",
+      "actual": {
+        "value": 0.10000000000000007,
+        "unit": "second"
+      },
+      "target": {
+        "value": 0.099,
+        "unit": "second"
+      },
+      "message": "simulation.time: actual 0.1 second, target >= 0.099 second",
+      "evidence": [
+        "runs/20261227T123707544200Z-7e11ddfa/mujoco-report.json"
+      ]
+    },
+    {
+      "requirement_id": "finite_dynamics",
+      "node_id": "pendulum_system",
+      "status": "pass",
+      "actual": {
+        "value": 1.0,
+        "unit": "count"
+      },
+      "target": {
+        "value": 1.0,
+        "unit": "count"
+      },
+      "message": "simulation.finite: actual 1 count, target == 1 count",
+      "evidence": [
+        "runs/20261227T123707544200Z-7e11ddfa/mujoco-report.json"
+      ]
+    }
+  ],
+  "metadata": {
+    "design_sha256": "01035a653b0017160c00ea7f7a17e250874680241aa98d978b2225e5248f3189",
+    "verification_status": "pass",
+    "dynamics_adapter": "mujoco",
+    "model_path": "runs/20261227T123707544200Z-7e11ddfa/model.mjcf",
+    "trajectory_path": "runs/20261227T123707544200Z-7e11ddfa/trajectory.json",
+    "steps": 50
+  }
+}

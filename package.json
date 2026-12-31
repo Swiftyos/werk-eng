@@ -1,0 +1,12 @@
+{
+  "name": "werk-eng",
+  "version": "0.1.0",
+  "private": true,
+  "description": "3D Build — n8n Werk mod combining the 3D Build CAD viewer and Engineering Toolkit backend setup",
+  "type": "module",
+  "scripts": {
+    "install:mod": "node scripts/install.mjs",
+    "install:mod:copy": "node scripts/install.mjs --copy",
+    "pack": "node scripts/pack.mjs"
+  }
+}

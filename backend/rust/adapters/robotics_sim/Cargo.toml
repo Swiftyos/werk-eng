@@ -1,0 +1,15 @@
+[package]
+name = "engbench-rust-robotics-sim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "engbench-rust-robotics-sim"
+path = "src/main.rs"
+
+[dependencies]
+engbench-dynamics = { path = "../../crates/engbench-dynamics" }
+engbench-adapter = { path = "../../crates/engbench-adapter" }

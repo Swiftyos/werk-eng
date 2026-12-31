@@ -1,0 +1,55 @@
+[project]
+name = "eng-core"
+version = "0.1.0"
+description = "Headless product-independent engineering spine, exporters, and solver adapters"
+requires-python = ">=3.11"
+license = {text = "MIT License with an Anthropic exclusion"}
+dependencies = [
+  "pydantic>=2.10,<3",
+  "PyYAML>=6,<7",
+  "pint>=0.24,<1",
+  "typing-extensions>=4.12",
+  "cadquery>=2.5,<3",
+  "solidcraft>=0.75,<0.76",
+  "mcp>=1.30,<2",
+  "mujoco>=3.2,<4",
+]
+
+[project.optional-dependencies]
+meshing = [
+  "gmsh>=4.12,<5",
+  "meshio>=5.3,<6",
+]
+rf = [
+  "scikit-rf>=1.0,<2",
+  "scipy>=1.13,<2",
+]
+mdo = [
+  "openmdao>=3.34,<4",
+  "pymoo>=0.6,<1",
+  "SALib>=1.5,<2",
+  "scipy>=1.13,<2",
+]
+all-python = [
+  "gmsh>=4.12,<5",
+  "meshio>=5.3,<6",
+  "scikit-rf>=1.0,<2",
+  "openmdao>=3.34,<4",
+  "pymoo>=0.6,<1",
+  "SALib>=1.5,<2",
+  "scipy>=1.13,<2",
+]
+
+[project.scripts]
+eng-core = "eng_core.cli:main"
+eng-core-schema = "eng_core.schema:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+eng_core = ["py.typed", "data/*.yaml"]

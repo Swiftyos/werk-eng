@@ -1,0 +1,16 @@
+[package]
+name = "engbench-rust-multiphysics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "engbench-rust-multiphysics"
+path = "src/main.rs"
+
+[dependencies]
+engbench-field = { path = "../../crates/engbench-field" }
+engbench-structures = { path = "../../crates/engbench-structures" }
+engbench-adapter = { path = "../../crates/engbench-adapter" }

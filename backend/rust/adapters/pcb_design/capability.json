@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "adapter": "pcb_design",
+  "crate": "engbench-rust-pcb-design",
+  "binary": "engbench-rust-pcb-design",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "No ERC, DRC, or fabrication-export counterpart has been ported for the PCB design adapter.",
+  "capabilities": []
+}

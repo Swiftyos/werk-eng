@@ -1,0 +1,523 @@
+mod common;
+use common::known;
+use engbench_aero::euler::*;
+use engbench_numerics::math::*;
+use std::f64::consts::PI;
+fn plate(span: f64, chord: f64, thick: f64, strips: usize) -> Sheet {
+    Sheet {
+        a: V3::ZERO,
+        b: v3(0.0, span, 0.0),
+        chord: [chord, chord],
+        twist: [0.0; 2],
+        thick: [thick; 2],
+        camber: 0.0,
+        flap: None,
+        up: V3::Z,
+        bend: vec![0.0; strips],
+        swift: false,
+    }
+}
+/// A flat slice: one box wide between two mirrors.
+fn slice(mach: f64, alpha: f64, thick: f64, fine: f64, out: f64) -> Euler {
+    let x = spread(&[(-1.0, 0.0, fine)], -1.0 - out, out, 1.12, 0.0);
+    let z = spread(&[(-0.04, 0.04, fine)], -out, out, 1.12, 0.0);
+    let mut e = Euler::new(
+        [x, vec![0.0, 1.0], z],
+        mach,
+        true,
+        vec![plate(1.0, 1.0, thick, 1)],
+        vec![],
+        vec![],
+    );
+    e.alpha = alpha;
+    e.calm();
+    e
+}
+fn lift(e: &Euler) -> f64 {
+    let f = e.force()[0];
+    let (s, c) = e.alpha.sin_cos();
+    f.z * c + f.x * s
+}
+/// Half a wing of mean chord 1, blown at `alpha`.
+fn wing(
+    mach: f64,
+    alpha: f64,
+    ar: f64,
+    taper: f64,
+    sweep: f64,
+    fine: f64,
+    across: f64,
+    steps: usize,
+) -> Euler {
+    let b = ar / 2.0;
+    let root = 2.0 / (1.0 + taper);
+    let back = b * sweep.to_radians().tan();
+    let tail = (-root).min(-back - root * taper);
+    let out = if mach > 1.0 { 2.0 } else { 8.0 };
+    let x = spread(&[(tail, 0.0, fine)], tail - out, out, 1.2, 0.0);
+    let y = spread(
+        &[
+            (0.0, b * 0.9, b / across),
+            (b * 0.9, b * 1.02, b / across / 2.5),
+        ],
+        0.0,
+        b + out,
+        1.25,
+        0.0,
+    );
+    let z = spread(&[(-0.05, 0.05, fine)], -out, out, 1.2, 0.0);
+    let s = Sheet {
+        a: V3::ZERO,
+        b: v3(-back, b, 0.0),
+        chord: [root, root * taper],
+        ..plate(b, 1.0, 0.0, 16)
+    };
+    let mut e = Euler::new([x, y, z], mach, true, vec![s], vec![], vec![]);
+    e.alpha = alpha;
+    e.calm();
+    e.run(steps);
+    e
+}
+fn ring(m: f64, rings: Vec<[f64; 5]>, r: f64, fine: f64, steps: usize) -> Euler {
+    let fast = m > 1.0;
+    let (tail, out) = if fast { (-1.0, 0.6) } else { (-4.0, 3.0) };
+    let x = spread(
+        &[(-1.0, 0.0, fine)],
+        tail,
+        if fast { 0.2 } else { 3.0 },
+        1.2,
+        0.0,
+    );
+    let y = spread(&[(0.0, r, fine)], 0.0, out, 1.2, 0.0);
+    let z = spread(&[(-r, r, fine)], -out, out, 1.2, 0.0);
+    let mut e = Euler::new(
+        [x, y, z],
+        m,
+        true,
+        vec![],
+        vec![Hull { y: 0.0, rings }],
+        vec![],
+    );
+    e.run(steps);
+    e
+}
+fn mean(e: &Euler, from: f64, to: f64) -> f64 {
+    let (mut a, mut p) = (0.0, 0.0);
+    for q in e.skin() {
+        if q[0] < -from && q[0] > -to {
+            a += q[6];
+            p += q[6] * q[7];
+        }
+    }
+    p / a
+}
+/// Pressure on a pointed cone, by stepping Taylor and Maccoll's equation in from the shock.
+fn cone(m: f64, half: f64) -> f64 {
+    let from = |shock: f64| {
+        let mn = m * shock.sin();
+        let turn = (2.0 / shock.tan() * (mn * mn - 1.0)
+            / (m * m * (1.4 + (2.0 * shock).cos()) + 2.0))
+            .atan();
+        let m2 = ((1.0 + 0.2 * mn * mn) / (1.4 * mn * mn - 0.2)).sqrt() / (shock - turn).sin();
+        let v = 1.0 / (5.0 / (m2 * m2) + 1.0).sqrt();
+        let (mut r, mut s, mut t) = (v * (shock - turn).cos(), -v * (shock - turn).sin(), shock);
+        let h = -1e-4;
+        let f = |t: f64, r: f64, s: f64| {
+            let a = 0.2 * (1.0 - r * r - s * s);
+            (s, (s * s * r - a * (2.0 * r + s / t.tan())) / (a - s * s))
+        };
+        while s < 0.0 && t > 1e-3 {
+            let (a, b) = f(t, r, s);
+            let (c, d) = f(t + h / 2.0, r + a * h / 2.0, s + b * h / 2.0);
+            r += c * h;
+            s += d * h;
+            t += h;
+        }
+        let v2 = r * r + s * s;
+        let ms2 = 5.0 * v2 / (1.0 - v2);
+        (
+            t,
+            ((1.0 + 2.8 / 2.4 * (mn * mn - 1.0))
+                * ((1.0 + 0.2 * m2 * m2) / (1.0 + 0.2 * ms2)).powf(3.5)
+                - 1.0)
+                / (0.7 * m * m),
+        )
+    };
+    let (mut a, mut b) = ((1.0 / m).asin() + 1e-4, 1.0);
+    for _ in 0..50 {
+        let c = 0.5 * (a + b);
+        if from(c).0 > half {
+            b = c
+        } else {
+            a = c
+        }
+    }
+    from(a).1
+}
+#[test]
+fn still_wind_stays_still() {
+    let mut e = slice(0.5, 0.0, 0.0, 0.1, 8.0);
+    e.run(30);
+    known(
+        "airflow",
+        "push on a flat plate lying along the wind",
+        e.force()[0].norm(),
+        0.0,
+        1e-4,
+        "nothing",
+    );
+}
+#[test]
+fn thin_plate_below_sound() {
+    for (m, tol) in [(0.3, 0.06), (0.6, 0.03)] {
+        let a = 0.02;
+        let mut e = slice(m, a, 0.0, 0.05, 30.0);
+        e.run(700);
+        known(
+            "airflow",
+            &format!("lift slope of a thin plate at Mach {m}"),
+            lift(&e) / 2.0 / a,
+            2.0 * PI / (1.0f64 - m * m).sqrt(),
+            tol,
+            "thin wing theory with Prandtl and Glauert's rule",
+        );
+    }
+}
+#[test]
+fn thin_plate_above_sound() {
+    let (m, a) = (2.0f64, 0.03);
+    let mut e = slice(m, a, 0.0, 0.025, 6.0);
+    e.run(200);
+    known(
+        "airflow",
+        "lift slope of a thin plate at Mach 2",
+        lift(&e) / 2.0 / a,
+        4.0 / (m * m - 1.0f64).sqrt(),
+        0.02,
+        "Ackeret 1925",
+    );
+}
+#[test]
+fn straight_wing() {
+    // The same wing's lift in slow air is 4.36 a radian; Göthert's rule carries it to Mach 0.6.
+    let slope = |a: f64| 2.0 * PI * a / (2.0 + (a * a + 4.0).sqrt());
+    let ar = 6.58;
+    let be = 0.8;
+    let want = 4.36 * slope(be * ar) / be / slope(ar);
+    let al = 0.05;
+    let e = wing(0.6, al, ar, 1.0, 0.0, 0.1, 32.0, 250);
+    let cl = lift(&e) / ar;
+    known(
+        "airflow",
+        "lift slope of a straight wing, aspect 6.58, Mach 0.6",
+        cl / al,
+        want,
+        0.06,
+        "flat plate 4.36, arXiv 2610.20629, by Göthert's rule",
+    );
+    known(
+        "airflow",
+        "drag of the swirls it leaves, over the least there could be",
+        e.drags()[0] / ar / (cl * cl / (PI * ar)),
+        1.03,
+        0.05,
+        "Glauert: 1.02 to 1.05 for a straight wing",
+    );
+    assert!(e.drags()[1] < 1e-6);
+}
+#[test]
+fn arrow_wing_above_sound() {
+    for (m, tol) in [(1.4f64, 0.06), (2.0, 0.03)] {
+        let tan = 0.5;
+        let k2 = 1.0 - (m * m - 1.0) * tan * tan;
+        let ek = {
+            let n = 4000;
+            (0..n)
+                .map(|i| {
+                    let t = (i as f64 + 0.5) / n as f64 * PI / 2.0;
+                    (1.0 - k2 * t.sin().powi(2)).sqrt()
+                })
+                .sum::<f64>()
+                * PI
+                / 2.0
+                / n as f64
+        };
+        let e = wing(m, 0.05, 2.0, 0.02, 63.435, 0.0625, 16.0, 120);
+        known(
+            "airflow",
+            &format!("lift slope of a pointed delta wing at Mach {m}"),
+            lift(&e) / 2.0 / 0.05,
+            2.0 * PI * tan / ek,
+            tol,
+            "Stewart 1946",
+        );
+    }
+}
+#[test]
+fn cone_above_sound() {
+    let half = 10f64.to_radians();
+    let e = ring(
+        2.0,
+        (0..=20)
+            .map(|i| {
+                let x = i as f64 / 20.0;
+                let d = (2.0 * x * half.tan()).max(1e-4);
+                [-x, d, d, 0.0, 2.0]
+            })
+            .collect(),
+        0.18,
+        0.016,
+        120,
+    );
+    known(
+        "airflow",
+        "pressure on a 10 degree cone at Mach 2",
+        mean(&e, 0.5, 0.95),
+        cone(2.0, half),
+        0.06,
+        "Taylor and Maccoll 1933",
+    );
+}
+#[test]
+fn egg_in_slow_air() {
+    let e = ring(
+        0.3,
+        (0..=60)
+            .map(|i| {
+                let a = PI * i as f64 / 60.0;
+                let w = (0.25 * a.sin()).max(1e-4);
+                [0.5 * a.cos() - 0.5, w, w, 0.0, 2.0]
+            })
+            .collect(),
+        0.13,
+        0.025,
+        300,
+    );
+    let c = (1.0 - 1.0 / 16.0f64).sqrt();
+    let a0 = 2.0 * (1.0 - c * c) / c.powi(3) * (0.5 * ((1.0 + c) / (1.0 - c)).ln() - c);
+    let u = 2.0 / (2.0 - a0);
+    known(
+        "airflow",
+        "suction round the middle of a 4 to 1 egg, Mach 0.3",
+        mean(&e, 0.45, 0.55),
+        (1.0 - u * u) / (1.0f64 - 0.09).sqrt(),
+        0.1,
+        "Lamb 1932, with Prandtl and Glauert's rule",
+    );
+    known(
+        "airflow",
+        "drag of that egg over its front, with no stickiness",
+        -e.force()[0].x / (PI * 0.125f64.powi(2)),
+        0.0,
+        0.08,
+        "d'Alembert 1752: nothing",
+    );
+}
+#[test]
+fn shock_on_a_wing_section() {
+    let mut e = slice(0.8, 1.25f64.to_radians(), 0.12, 0.03, 20.0);
+    e.run(1100);
+    let src =
+        "about 0.35 and 0.0227, case C1.2 of the high-order workshop, Aachen's paper at NASA Glenn";
+    known(
+        "airflow",
+        "lift of a NACA 0012 at Mach 0.8, 1.25 degrees",
+        lift(&e) / 2.0,
+        0.35,
+        0.15,
+        src,
+    );
+    let cp = e.section(0, 0.5);
+    let sonic = cp
+        .iter()
+        .filter(|q| q[1] < -0.9)
+        .map(|q| q[0])
+        .fold(0.0, f64::max);
+    known(
+        "airflow",
+        "where the shock sits on it, share of the chord",
+        sonic,
+        0.6,
+        0.12,
+        "between 0.6 and 0.65 in every published plot",
+    );
+    let w = e.drags()[1] / 2.0;
+    assert!(
+        w > 0.011 && w < 0.0227,
+        "shocks get smeared over a few boxes, so their drag reads up to half low, never high: {w}"
+    );
+}
+#[test]
+fn a_bent_wing_lifts_less() {
+    let s = |bend: f64| {
+        let mut e = wing(0.6, 0.05, 6.58, 1.0, 0.0, 0.1, 16.0, 0);
+        e.sheets[0].bend = (0..16).map(|i| bend * (i as f64 + 0.5) / 16.0).collect();
+        e.lean();
+        e.run(150);
+        (lift(&e), e.strips(0))
+    };
+    let (a, b) = (s(0.0), s(-0.03));
+    assert!(b.0 < a.0 * 0.8 && b.0 > a.0 * 0.5, "{} {}", a.0, b.0);
+    let inner = |q: &Vec<[f64; 7]>| {
+        q[..8].iter().map(|x| x[4]).sum::<f64>() / q.iter().map(|x| x[4]).sum::<f64>()
+    };
+    assert!(inner(&b.1) > inner(&a.1) + 0.03);
+    let sum: f64 = a.1.iter().map(|x| x[4]).sum();
+    assert!(
+        (sum * 2.0 / a.0 - 1.0).abs() < 0.02,
+        "the strips add up to the whole"
+    );
+}
+#[test]
+fn a_section_for_speed_has_weaker_shocks() {
+    let drag = |swift: bool| {
+        let mut e = slice(0.76, 0.0, 0.11, 0.04, 12.0);
+        e.sheets[0].camber = 0.025;
+        e.sheets[0].swift = swift;
+        let mut a = 0.0f64;
+        for i in 0..12 {
+            e.alpha = a;
+            e.lean();
+            e.run(if i == 0 { 200 } else { 60 });
+            a += 0.5 * (0.5 - lift(&e) / 2.0) / 9.0;
+        }
+        let cl = lift(&e) / 2.0;
+        assert!((cl - 0.5).abs() < 0.05, "lift {cl}");
+        e.drags()[1] / 2.0
+    };
+    let (plain, swift) = (drag(false), drag(true));
+    assert!(swift < 0.75 * plain, "plain {plain}, for speed {swift}");
+}
+/// Half a V of two flat plates, each 1 long and 0.6 wide, that meet on the middle line and lean at `lean` degrees to the ground: tips up, or tips down if `over`.
+fn vee(lean: f64, over: bool, alpha: f64, flap: f64, thick: f64, fine: f64, steps: usize) -> Euler {
+    let (s, c) = lean.to_radians().sin_cos();
+    let z1 = if over { -s } else { s };
+    let tall = s.max(0.05);
+    let x = spread(&[(-0.6, 0.0, fine)], -5.6, 5.0, 1.25, 0.0);
+    let y = spread(&[(0.0, c, fine)], 0.0, 5.0, 1.25, 0.0);
+    let z = spread(&[(-tall, tall, fine)], -5.0, 5.0, 1.25, 0.0);
+    let p = Sheet {
+        b: v3(0.0, c, z1),
+        chord: [0.6; 2],
+        flap: Some((0.0, 1.0, 0.3, 1, 1.0)),
+        up: v3(0.0, -z1, c),
+        ..plate(1.0, 0.6, thick, 8)
+    };
+    let mut e = Euler::new([x, y, z], 0.3, true, vec![p], vec![], vec![]);
+    e.alpha = alpha;
+    e.ctrl[1] = flap;
+    e.lean();
+    e.calm();
+    e.run(steps);
+    e
+}
+#[test]
+fn a_v_tail_lifts_less_the_more_it_leans() {
+    // Air pushed aside by a plate bent in the middle, from the mapping of two straight arms onto a circle: with b1 and b2 the angles between the arms on each side, over half a turn, the share is b1 b2 / (b1^b1 b2^b2). The lattice gives 0.793 and 0.572 for these two.
+    let flat = lift(&vee(0.0, false, 0.05, 0.0, 0.0, 0.08, 220));
+    for deg in [30.0f64, 45.0] {
+        let (a, b) = (1.0 - deg / 90.0, 1.0 + deg / 90.0);
+        known(
+            "airflow",
+            &format!("lift of a V-tail leaning {deg} degrees, over the same one laid flat"),
+            lift(&vee(deg, false, 0.05, 0.0, 0.0, 0.08, 220)) / flat,
+            a * b / (a.powf(a) * b.powf(b)),
+            0.08,
+            "slender wing theory for a bent plate",
+        );
+    }
+}
+#[test]
+fn a_v_tail_works_the_same_upside_down() {
+    let (a, b) = (
+        vee(40.0, false, 0.1, 0.1, 0.1, 0.08, 220),
+        vee(40.0, true, -0.1, -0.1, 0.1, 0.08, 220),
+    );
+    known(
+        "airflow",
+        "lift of an upside-down V-tail, over the same one the other way up",
+        -b.force()[0].z / a.force()[0].z,
+        1.0,
+        2e-3,
+        "one is the other in a mirror",
+    );
+    let (down, none) = (
+        vee(40.0, true, 0.0, 0.1, 0.1, 0.08, 220),
+        vee(40.0, true, 0.0, 0.0, 0.1, 0.08, 220),
+    );
+    assert!(
+        down.force()[0].z > none.force()[0].z + 0.02,
+        "a flap that goes down lifts, whichever way up the V is"
+    );
+}
+#[test]
+fn the_crease_of_an_upside_down_v_stays_calm() {
+    for (lean, nose, fine) in [
+        (45.0, 10.0f64, 0.08),
+        (47.0, 10.0, 0.08),
+        (45.0, 12.0, 0.05),
+        (47.0, 12.0, 0.05),
+    ] {
+        let e = vee(lean, true, nose.to_radians(), 0.0, 0.1, fine, 300);
+        let low = e.skin().iter().map(|q| q[7]).fold(0.0, f64::min);
+        assert!(
+            e.left < 0.05 && low > -6.0,
+            "leaning {lean}, nose up {nose}: still changing by {}, lowest pressure {low}",
+            e.left
+        );
+    }
+}
+/// Half the wing of a small camera plane, with its upright wing tip, in the very boxes the app put round it. The air here used to run away.
+fn tipped(nose: f64, steps: usize) -> Euler {
+    let x = vec![
+        -3.3201, -2.6035, -2.0739, -1.6824, -1.393, -1.1791, -1.0211, -0.9042, -0.8178, -0.754,
+        -0.7068, -0.6719, -0.645, -0.6181, -0.5912, -0.5644, -0.5375, -0.5106, -0.4837, -0.4568,
+        -0.4299, -0.403, -0.3733, -0.3332, -0.2789, -0.2265, -0.1877, -0.159, -0.1356, -0.118,
+        -0.1026, -0.0872, -0.0718, -0.0564, -0.041, -0.0256, -0.0102, 0.0052, 0.0206, 0.036,
+        0.0544, 0.0779, 0.1013, 0.1248, 0.1483, 0.1717, 0.1952, 0.2187, 0.2421, 0.2656, 0.2891,
+        0.3125, 0.3402, 0.3775, 0.428, 0.4964, 0.5889, 0.714, 0.8833, 1.1123, 1.4222, 1.8414,
+        2.4085,
+    ];
+    let y = vec![
+        0.0, 0.0235, 0.0469, 0.0704, 0.098, 0.1354, 0.1859, 0.253, 0.3202, 0.3873, 0.4545, 0.5216,
+        0.5887, 0.6559, 0.723, 0.7902, 0.8422, 0.8806, 0.909, 0.9351, 0.9582, 0.9813, 1.012,
+        1.0536, 1.1098, 1.1859, 1.2888, 1.428, 1.6164, 1.8713, 2.2161, 2.6826, 3.3137,
+    ];
+    let z = vec![
+        -2.2298, -1.6464, -1.2152, -0.8964, -0.6608, -0.4867, -0.358, -0.2628, -0.1925, -0.1406,
+        -0.1021, -0.0737, -0.0527, -0.0326, -0.0124, 0.0078, 0.028, 0.0482, 0.0683, 0.0872, 0.106,
+        0.1249, 0.1437, 0.1626, 0.1814, 0.2038, 0.2307, 0.2664, 0.3147, 0.3801, 0.4685, 0.5881,
+        0.7499, 0.9688, 1.2649, 1.6656, 2.2077, 2.9411,
+    ];
+    let wing = Sheet {
+        a: v3(0.04422, 0.0, 0.04816),
+        b: v3(0.03618, 0.94, 0.07072),
+        chord: [0.1769, 0.14474],
+        camber: 0.03,
+        up: v3(0.0, -0.023993, 0.999712),
+        ..plate(1.0, 1.0, 0.115, 14)
+    };
+    let tip = Sheet {
+        a: v3(0.03518, 0.94, 0.06772),
+        b: v3(-0.04442, 0.9682, 0.18082),
+        chord: [0.14039, 0.07526],
+        up: v3(0.0, -0.970296, 0.241922),
+        ..plate(1.0, 1.0, 0.09, 5)
+    };
+    let mut e = Euler::new([x, y, z], 0.3, true, vec![wing, tip], vec![], vec![]);
+    e.alpha = nose.to_radians();
+    e.lean();
+    e.calm();
+    e.run(steps);
+    e
+}
+#[test]
+fn the_corner_of_an_upright_wing_tip_stays_calm() {
+    let e = tipped(12.3, 500);
+    let low = e.skin().iter().map(|q| q[7]).fold(0.0, f64::min);
+    assert!(
+        e.left < 5e-3 && low > -6.0,
+        "still changing by {}, lowest pressure {low}",
+        e.left
+    );
+}

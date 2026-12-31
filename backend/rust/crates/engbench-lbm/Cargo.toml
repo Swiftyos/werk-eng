@@ -1,0 +1,13 @@
+[package]
+name = "engbench-lbm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+engbench-adapter = { path = "../engbench-adapter" }
+engbench-numerics = { path = "../engbench-numerics" }
+serde.workspace = true
+serde_json.workspace = true

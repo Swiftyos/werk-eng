@@ -1,0 +1,60 @@
+schema_version: 1
+project:
+  name: materials_library
+  description: Local material lookup example with printing, fastener, and purchased-stock data.
+  default_length_unit: mm
+metadata:
+  materials:
+    catalog: repo
+    source: local
+root:
+  id: materials_example
+  kind: system
+  requirements:
+    - id: no_material_lookup_errors
+      description: Every declared material must resolve without a lookup error.
+      category: other
+      metric: material_error_count
+      adapter: materials
+      operator: "=="
+      target: { value: 0, unit: count }
+  children:
+    - id: printed_bracket
+      kind: part
+      parameters:
+        material: petg
+        material_source: local
+      requirements:
+        - id: printed_bracket_stiffness
+          description: Check the declared generic PETG modulus against the example target.
+          category: performance
+          metric: youngs_modulus
+          adapter: materials
+          operator: ">="
+          target: { value: 2000, unit: MPa }
+    - id: m3_screw
+      kind: part
+      parameters:
+        material: 12.9-alloy-steel
+        material_source: local
+      requirements:
+        - id: screw_property_class
+          description: Check the declared ISO property-class yield value.
+          category: performance
+          metric: tensile_yield_strength
+          adapter: materials
+          operator: ">="
+          target: { value: 1100, unit: MPa }
+    - id: machined_spacer
+      kind: part
+      parameters:
+        material: acetal-pom
+        material_source: local
+      requirements:
+        - id: spacer_density
+          description: Example per-node density routing.
+          category: other
+          metric: density
+          adapter: materials
+          operator: "<="
+          target: { value: 1.50, unit: g/cm^3 }

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "fdm_dfm",
+  "crate": "engbench-rust-fdm-dfm",
+  "binary": "engbench-rust-fdm-dfm",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Mesh validation, slicing and G-code DFM evaluation are not ported.",
+  "capabilities": [
+    {
+      "name": "slicer_dry_run",
+      "status": "not_ready",
+      "baseline_adapter": "fdm_dfm",
+      "auto": true,
+      "description": "Boundary facade only; no native mesh, slicing, or G-code DFM evaluation is implemented."
+    }
+  ]
+}

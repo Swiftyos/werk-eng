@@ -1,0 +1,362 @@
+{
+  "schema_version": 1,
+  "run_id": "20261227T112717991538Z-08f096cf",
+  "run_type": "solver",
+  "adapter": "geometry_check",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2026-12-27T11:27:17.991742Z",
+  "started_at": "2026-12-27T11:27:17.991586Z",
+  "finished_at": "2026-12-27T11:27:18.264420Z",
+  "project": "bracket_assembly",
+  "spine_sha256": "94224beac1ffe2b8560fa09802769ada58f85e75513832bb6cc952fbabc6bff4",
+  "source_hashes": {
+    "scripts/parametric_plate.py": "2b0877e03a8056159408e92524490ce6f38cfeb25d69ed72b2b1f0257d72161f"
+  },
+  "command": [
+    "/Users/swifty/dev/eng-bench/.venv/bin/python3",
+    "/Users/swifty/dev/eng-bench/python/eng_core/src/eng_core/adapters/geometry_check_worker.py",
+    "--request",
+    "/Users/swifty/dev/eng-bench/examples/bracket_assembly/runs/20261227T112717991538Z-08f096cf/geometry-check-request.json"
+  ],
+  "inputs": [
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/plate_assembly.step",
+      "sha256": "e775d5aeefa4cb4febf39fa77aa64a0415866df6b4c7b868aa73aaedbd02f331",
+      "media_type": "application/step",
+      "role": "step-ap242"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/bracket.step",
+      "sha256": "e010b36ed395114ec39f36071419fa44fe6d9a3a72c42df88c794bd1ca03055e",
+      "media_type": "application/step",
+      "role": "step-ap242"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/cover.step",
+      "sha256": "19b947198c65b43da49125fc4156853f3db6ff1871ec76f5222562df837c2915",
+      "media_type": "application/step",
+      "role": "step-ap242"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/plate_assembly.mesh.json",
+      "sha256": "a6880de55041744072ad95ce59c61a63e945236fd566837d2872dd3a3e402cc2",
+      "media_type": "application/json",
+      "role": "geometry-exchange"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/plate_assembly.usda",
+      "sha256": "eeda52fd42ca7471b1d074988ec70aee925ecb16f32f4366d592bf0ba49be24f",
+      "media_type": "text/usda",
+      "role": "openusd-usphysics"
+    },
+    {
+      "path": "artifacts/20261227T112711376920Z-82af3087/plate_assembly.gltf",
+      "sha256": "548bfa5bcfbb4a8a87bea3095ee68c709f413fb02bbb0f7e3e03f5fe63ff4e0c",
+      "media_type": "model/gltf+json",
+      "role": "gltf-viewport"
+    },
+    {
+      "path": "runs/20261227T112717991538Z-08f096cf/geometry/plate_assembly.mesh.json",
+      "sha256": "a6880de55041744072ad95ce59c61a63e945236fd566837d2872dd3a3e402cc2",
+      "media_type": "application/json",
+      "role": "solver-input"
+    },
+    {
+      "path": "runs/20261227T112717991538Z-08f096cf/geometry/bracket.mesh.json",
+      "sha256": "21887144d274bbef96ed5e9cd78e1df1fcd7232aa0e2d16888a5dce0be8eb97b",
+      "media_type": "application/json",
+      "role": "solver-input"
+    },
+    {
+      "path": "runs/20261227T112717991538Z-08f096cf/geometry/cover.mesh.json",
+      "sha256": "7ca580035a49ec81b1f18e2aa3095d08e1935df93ada056733fa184fd808200b",
+      "media_type": "application/json",
+      "role": "solver-input"
+    },
+    {
+      "path": "runs/20261227T112717991538Z-08f096cf/geometry-check-request.json",
+      "sha256": "884632c1bdec8acc3fee51101296aae58b0b9fb79509f43e00b8197ec38850a5",
+      "media_type": "application/json",
+      "role": "solver-request"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20261227T112717991538Z-08f096cf/geometry-check.json",
+      "sha256": "51a41b415e4d6f678df589ce1078384992f9f2cdedf7808c2412712c5644783f",
+      "media_type": "application/json",
+      "role": "solver-report"
+    }
+  ],
+  "metrics": {
+    "bounding_box.x": {
+      "value": 80.0,
+      "unit": "mm"
+    },
+    "bounds_min.x": {
+      "value": -40.0,
+      "unit": "mm"
+    },
+    "bounds_max.x": {
+      "value": 40.0,
+      "unit": "mm"
+    },
+    "bounding_box.y": {
+      "value": 44.5069174948233,
+      "unit": "mm"
+    },
+    "bounds_min.y": {
+      "value": -22.25345874741165,
+      "unit": "mm"
+    },
+    "bounds_max.y": {
+      "value": 22.25345874741165,
+      "unit": "mm"
+    },
+    "bounding_box.z": {
+      "value": 23.0,
+      "unit": "mm"
+    },
+    "bounds_min.z": {
+      "value": 0.0,
+      "unit": "mm"
+    },
+    "bounds_max.z": {
+      "value": 23.0,
+      "unit": "mm"
+    },
+    "triangle_count": {
+      "value": 1040.0,
+      "unit": "count"
+    },
+    "vertex_count": {
+      "value": 1060.0,
+      "unit": "count"
+    },
+    "volume": {
+      "value": 20856.504470928965,
+      "unit": "mm**3"
+    }
+  },
+  "requirement_results": [
+    {
+      "requirement_id": "assembly_mesh_budget",
+      "node_id": "plate_assembly",
+      "status": "pass",
+      "actual": {
+        "value": 1040.0,
+        "unit": "count"
+      },
+      "target": {
+        "value": 100000.0,
+        "unit": "count"
+      },
+      "message": "triangle_count: actual 1040 count, target <= 100000 count",
+      "evidence": [
+        "runs/20261227T112717991538Z-08f096cf/geometry-check.json"
+      ]
+    },
+    {
+      "requirement_id": "manual_fit_review",
+      "node_id": "plate_assembly",
+      "status": "unverified",
+      "message": "No metric mapping; manual verification is required",
+      "evidence": [
+        "runs/20261227T112717991538Z-08f096cf/geometry-check.json"
+      ]
+    },
+    {
+      "requirement_id": "bracket_envelope_x",
+      "node_id": "bracket",
+      "status": "pass",
+      "actual": {
+        "value": 80.0,
+        "unit": "millimeter"
+      },
+      "target": {
+        "value": 100.0,
+        "unit": "millimeter"
+      },
+      "message": "bounding_box.x: actual 80 millimeter, target <= 100 millimeter",
+      "evidence": [
+        "runs/20261227T112717991538Z-08f096cf/geometry-check.json"
+      ]
+    },
+    {
+      "requirement_id": "bracket_minimum_volume",
+      "node_id": "bracket",
+      "status": "pass",
+      "actual": {
+        "value": 15607.300918301273,
+        "unit": "millimeter ** 3"
+      },
+      "target": {
+        "value": 1000.0,
+        "unit": "millimeter ** 3"
+      },
+      "message": "volume: actual 15607.3 millimeter ** 3, target >= 1000 millimeter ** 3",
+      "evidence": [
+        "runs/20261227T112717991538Z-08f096cf/geometry-check.json"
+      ]
+    }
+  ],
+  "metadata": {
+    "verification_status": "unverified",
+    "mesh_path": "runs/20261227T112717991538Z-08f096cf/geometry/plate_assembly.mesh.json",
+    "node_metrics": {
+      "plate_assembly": {
+        "bounding_box.x": {
+          "value": 80.0,
+          "unit": "mm"
+        },
+        "bounds_min.x": {
+          "value": -40.0,
+          "unit": "mm"
+        },
+        "bounds_max.x": {
+          "value": 40.0,
+          "unit": "mm"
+        },
+        "bounding_box.y": {
+          "value": 44.5069174948233,
+          "unit": "mm"
+        },
+        "bounds_min.y": {
+          "value": -22.25345874741165,
+          "unit": "mm"
+        },
+        "bounds_max.y": {
+          "value": 22.25345874741165,
+          "unit": "mm"
+        },
+        "bounding_box.z": {
+          "value": 23.0,
+          "unit": "mm"
+        },
+        "bounds_min.z": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "bounds_max.z": {
+          "value": 23.0,
+          "unit": "mm"
+        },
+        "triangle_count": {
+          "value": 1040,
+          "unit": "count"
+        },
+        "vertex_count": {
+          "value": 1060,
+          "unit": "count"
+        },
+        "volume": {
+          "value": 20856.504470928965,
+          "unit": "mm**3"
+        }
+      },
+      "bracket": {
+        "bounding_box.x": {
+          "value": 80.0,
+          "unit": "mm"
+        },
+        "bounds_min.x": {
+          "value": -40.0,
+          "unit": "mm"
+        },
+        "bounds_max.x": {
+          "value": 40.0,
+          "unit": "mm"
+        },
+        "bounding_box.y": {
+          "value": 40.0,
+          "unit": "mm"
+        },
+        "bounds_min.y": {
+          "value": -20.0,
+          "unit": "mm"
+        },
+        "bounds_max.y": {
+          "value": 20.0,
+          "unit": "mm"
+        },
+        "bounding_box.z": {
+          "value": 5.0,
+          "unit": "mm"
+        },
+        "bounds_min.z": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "bounds_max.z": {
+          "value": 5.0,
+          "unit": "mm"
+        },
+        "triangle_count": {
+          "value": 520,
+          "unit": "count"
+        },
+        "vertex_count": {
+          "value": 530,
+          "unit": "count"
+        },
+        "volume": {
+          "value": 15607.300918301273,
+          "unit": "mm**3"
+        }
+      },
+      "cover": {
+        "bounding_box.x": {
+          "value": 60.0,
+          "unit": "mm"
+        },
+        "bounds_min.x": {
+          "value": -30.0,
+          "unit": "mm"
+        },
+        "bounds_max.x": {
+          "value": 30.0,
+          "unit": "mm"
+        },
+        "bounding_box.y": {
+          "value": 30.0,
+          "unit": "mm"
+        },
+        "bounds_min.y": {
+          "value": -15.0,
+          "unit": "mm"
+        },
+        "bounds_max.y": {
+          "value": 15.0,
+          "unit": "mm"
+        },
+        "bounding_box.z": {
+          "value": 3.0,
+          "unit": "mm"
+        },
+        "bounds_min.z": {
+          "value": 0.0,
+          "unit": "mm"
+        },
+        "bounds_max.z": {
+          "value": 3.0,
+          "unit": "mm"
+        },
+        "triangle_count": {
+          "value": 520,
+          "unit": "count"
+        },
+        "vertex_count": {
+          "value": 530,
+          "unit": "count"
+        },
+        "volume": {
+          "value": 5249.20355262769,
+          "unit": "mm**3"
+        }
+      }
+    },
+    "build_run_id": "20261227T112711376920Z-82af3087"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "id": "3d-build",
+  "name": "3D Build",
+  "description": "3D Build CAD viewer (glTF, GLB, STEP) and Engineering Toolkit workbench with bundled eng-bench backend and one-click adapter setup.",
+  "icon": "box",
+  "group": "Workspace",
+  "host": "host.ts",
+  "permissions": [
+    "ui.slots",
+    "workspace.read",
+    "network",
+    "agent.tools",
+    "threads.draft"
+  ],
+  "settings": [
+    {
+      "key": "engbenchPath",
+      "type": "string",
+      "label": "Engineering backend path (optional override)",
+      "description": "Leave blank to use the bundled backend/ directory inside this mod. Set an absolute path to use a custom eng-bench checkout.",
+      "default": ""
+    },
+    {
+      "key": "projectRoots",
+      "type": "string",
+      "label": "Allowed project roots",
+      "description": "One absolute directory per line. Leave blank to automatically allow bundled examples and your active workspace.",
+      "default": ""
+    },
+    {
+      "key": "defaultPath",
+      "type": "string",
+      "label": "Default 3D Build viewer path",
+      "description": "Folder, spine.yaml, glTF/GLB, or STEP (.step/.stp) file opened by default in 3D Build.",
+      "default": ""
+    }
+  ]
+}

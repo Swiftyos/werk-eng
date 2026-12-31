@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "pcb_dfm",
+  "crate": "engbench-rust-pcb-dfm",
+  "binary": "engbench-rust-pcb-dfm",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "PCB ERC/DRC, fabrication-rule checks and reflow evaluation are not ported.",
+  "capabilities": [
+    {
+      "name": "pcb_preflight",
+      "status": "not_ready",
+      "baseline_adapter": "pcb_dfm",
+      "auto": true,
+      "description": "Boundary facade only; no native PCB preflight evaluation is implemented."
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "adapter": "cfd",
+  "crate": "engbench-rust-cfd",
+  "binary": "engbench-rust-cfd",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "The native LBM boundary and GPU host boundary require comparative CFD evidence before enablement.",
+  "capabilities": [
+    {
+      "name": "lbm_wind_tunnel",
+      "status": "candidate",
+      "baseline_adapter": "cfd",
+      "auto": true,
+      "description": "Native D3Q19 CPU boundary and known-answer tests pass; downstream CFD comparative evidence is still pending."
+    },
+    {
+      "name": "gpu_lbm_wind_tunnel",
+      "status": "not_ready",
+      "baseline_adapter": "cfd",
+      "auto": false,
+      "description": "gpu lbm wind tunnel Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

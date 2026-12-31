@@ -1,0 +1,228 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { DataStore } from "../src/data/data-store.ts";
+import { MemoryBackend } from "../src/data/memory-backend.ts";
+import { RevConflict } from "../src/data/record.ts";
+
+interface Item {
+  id: string;
+  name: string;
+  rev?: number;
+  savedAt?: number;
+  accountId?: string;
+}
+
+const specs = [
+  { kind: "items", scope: "account", ordered: true },
+  { kind: "local", scope: "host" },
+] as const;
+
+test("a commit saves only the records whose content changed, each at its next revision", async () => {
+  const backend = new MemoryBackend();
+  const store = await DataStore.open(backend, specs);
+  const items = store.records<Item>("items");
+  items.push({ id: "a", name: "A" }, { id: "b", name: "B" });
+
+  assert.deepEqual(
+    store.commit().map((c) => [c.id, c.rev]),
+    [
+      ["a", 1],
+      ["b", 1],
+    ],
+  );
+
+  assert.equal(items[0]!.accountId, "local", "account records get the account");
+  assert.equal(
+    (store.records<{ accountId?: string }>("local")[0] ?? {}).accountId,
+    undefined,
+  );
+
+  items[1]!.name = "B2";
+  assert.deepEqual(store.commit(), [{ kind: "items", id: "b", rev: 2 }]);
+  assert.deepEqual(store.commit(), [], "nothing changed, nothing saved");
+  await store.flush();
+  assert.equal(backend.writes, 2);
+
+  const reopened = await DataStore.open(backend, specs);
+  assert.deepEqual(
+    reopened.records<Item>("items").map((i) => [i.id, i.name, i.rev]),
+    [
+      ["a", "A", 1],
+      ["b", "B2", 2],
+    ],
+  );
+});
+
+test("order is saved when it changes, and deletions are logged", async () => {
+  const backend = new MemoryBackend();
+  const store = await DataStore.open(backend, specs);
+  store
+    .records<Item>("items")
+    .push({ id: "a", name: "A" }, { id: "b", name: "B" });
+  store.commit();
+
+  store.replace("items", [...store.records<Item>("items")].reverse());
+  assert.deepEqual(
+    store.commit(),
+    [{ kind: "items", id: "*", rev: 0, reordered: true }],
+    "a move changes no record, only the order",
+  );
+
+  await store.flush();
+
+  assert.deepEqual(
+    (await DataStore.open(backend, specs))
+      .records<Item>("items")
+      .map((i) => i.id),
+    ["b", "a"],
+  );
+
+  store.replace(
+    "items",
+    store.records<Item>("items").filter((i) => i.id !== "a"),
+  );
+
+  assert.deepEqual(store.commit(), [
+    { kind: "items", id: "a", rev: 0, deleted: true },
+  ]);
+
+  await store.flush();
+
+  assert.deepEqual(
+    (await DataStore.open(backend, specs))
+      .records<Item>("items")
+      .map((i) => i.id),
+    ["b"],
+  );
+});
+
+test("two writers adding to an ordered collection preserve each other without write.order deleting concurrent rows", async () => {
+  const backend = new MemoryBackend();
+  const writerA = await DataStore.open(backend, specs);
+  writerA.records<Item>("items").push({ id: "a", name: "A" });
+  writerA.commit();
+  await writerA.flush();
+
+  const writerB = await DataStore.open(backend, specs);
+  writerB.records<Item>("items").push({ id: "b", name: "B" });
+  writerB.commit();
+  await writerB.flush();
+
+  // Writer A hasn't reloaded 'b' yet; adding 'c' emits write.order: ['a', 'c'].
+  writerA.records<Item>("items").push({ id: "c", name: "C" });
+  writerA.commit();
+  await writerA.flush();
+
+  const reloaded = await DataStore.open(backend, specs);
+  assert.deepEqual(
+    reloaded
+      .records<Item>("items")
+      .map((i) => i.id)
+      .sort(),
+    ["a", "b", "c"],
+  );
+});
+
+test("a write that names an old revision is refused", async () => {
+  const store = await DataStore.open(new MemoryBackend(), specs);
+  store.records<Item>("items").push({ id: "a", name: "A" });
+  store.commit();
+  store.expectRev("items", "a", 1);
+  assert.throws(() => store.expectRev("items", "a", 0), RevConflict);
+  assert.throws(() => store.expectRev("items", "gone", 1), /is gone/);
+});
+
+test("readers follow changes from a cursor, and start over when it is from another run or too old", async () => {
+  const backend = new MemoryBackend();
+  const store = await DataStore.open(backend, specs);
+  const start = store.cursor;
+  const seen: string[] = [];
+  store.onChange((changes) => seen.push(...changes.map((c) => c.id)));
+  store.records<Item>("items").push({ id: "a", name: "A" });
+  store.commit();
+  store.records<Item>("items")[0]!.name = "A2";
+  store.commit();
+
+  const since = store.changesSince(start);
+  assert.equal(since.reset, false);
+  assert.deepEqual(since.changes, [{ kind: "items", id: "a", rev: 2 }]);
+  assert.deepEqual(seen, ["a", "a"]);
+  assert.deepEqual(store.changesSince(since.cursor).changes, []);
+
+  const other = await DataStore.open(backend, specs);
+  assert.equal(other.changesSince(since.cursor).reset, true);
+  assert.equal(store.changesSince(null).reset, true);
+
+  for (let i = 0; i < 2100; i++) {
+    store.records<Item>("items")[0]!.name = `A${i}`;
+    store.commit();
+  }
+
+  assert.equal(store.changesSince(since.cursor).reset, true);
+});
+
+test("a commit made while a reload reads the backend is kept, not replaced by the older read", async () => {
+  const backend = new MemoryBackend();
+  const store = await DataStore.open(backend, specs);
+  const load = backend.load.bind(backend);
+  let reading!: () => void;
+  const started = new Promise<void>((resolve) => {
+    reading = resolve;
+  });
+
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  // Only the first read is held back, so the reload's read is older than the commit below.
+  backend.load = async (kind) => {
+    const rows = await load(kind);
+    backend.load = load;
+    reading();
+    await gate;
+
+    return rows;
+  };
+
+  const reloaded = store.reload("items");
+  await started;
+  store.records<Item>("items").push({ id: "a", name: "A" });
+  store.commit();
+  release();
+  await reloaded;
+
+  assert.deepEqual(
+    store.records<Item>("items").map((i) => i.id),
+    ["a"],
+  );
+});
+
+test("batch coalesces commits into one write and can wait for an after-promise before persisting", async () => {
+  const backend = new MemoryBackend();
+  const store = await DataStore.open(backend, specs);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  store.batch(
+    () => {
+      store.records<Item>("items").push({ id: "a", name: "A" });
+      store.commit();
+      store.records<Item>("local").push({ id: "sel", name: "S" });
+      store.commit();
+    },
+    { after: () => gate },
+  );
+
+  // Let microtasks drain: the backend write must not run before `gate` resolves.
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(backend.writes, 0, "persistence waits for after-promise");
+
+  release();
+  await store.flush();
+  assert.equal(backend.writes, 1, "both commits coalesced into one write");
+});

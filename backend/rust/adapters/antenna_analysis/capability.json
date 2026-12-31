@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "antenna_analysis",
+  "crate": "engbench-rust-antenna-analysis",
+  "binary": "engbench-rust-antenna-analysis",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Wire antenna routines need compatible inputs/outputs and comparative antenna analysis evidence.",
+  "capabilities": [
+    {
+      "name": "wire_antenna",
+      "status": "not_ready",
+      "baseline_adapter": "antenna_analysis",
+      "auto": true,
+      "description": "wire antenna Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

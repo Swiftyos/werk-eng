@@ -1,0 +1,1422 @@
+{
+  "$defs": {
+    "ConnectorStock": {
+      "additionalProperties": false,
+      "properties": {
+        "crimp_capable": {
+          "default": true,
+          "title": "Crimp Capable",
+          "type": "boolean"
+        },
+        "family": {
+          "minLength": 1,
+          "title": "Family",
+          "type": "string"
+        },
+        "max_current": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "max_voltage": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "pin_counts": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Pin Counts",
+          "type": "array"
+        },
+        "pitch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "wire_gauges_awg": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Wire Gauges Awg",
+          "type": "array"
+        }
+      },
+      "required": [
+        "family",
+        "max_current",
+        "max_voltage"
+      ],
+      "title": "ConnectorStock",
+      "type": "object"
+    },
+    "ElectronicsCapability": {
+      "additionalProperties": false,
+      "properties": {
+        "bga_capable": {
+          "default": false,
+          "title": "Bga Capable",
+          "type": "boolean"
+        },
+        "fume_extraction": {
+          "default": false,
+          "title": "Fume Extraction",
+          "type": "boolean"
+        },
+        "fume_filter_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fume Filter Type"
+        },
+        "hot_air_rework": {
+          "default": false,
+          "title": "Hot Air Rework",
+          "type": "boolean"
+        },
+        "max_reflow_temp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "min_pin_pitch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "min_smd_package": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Smd Package"
+        },
+        "qfn_capable": {
+          "default": false,
+          "title": "Qfn Capable",
+          "type": "boolean"
+        },
+        "reflow_hotplate_area": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Envelope2D"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "soldering_iron": {
+          "default": false,
+          "title": "Soldering Iron",
+          "type": "boolean"
+        },
+        "stations": {
+          "items": {
+            "$ref": "#/$defs/ElectronicsStation"
+          },
+          "title": "Stations",
+          "type": "array"
+        }
+      },
+      "title": "ElectronicsCapability",
+      "type": "object"
+    },
+    "ElectronicsStation": {
+      "additionalProperties": false,
+      "properties": {
+        "control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EquipmentControl"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "filter_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Filter Type"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "soldering_iron",
+            "hot_air",
+            "reflow_hotplate",
+            "fume_extractor",
+            "preheater",
+            "pick_and_place",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "max_power": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_temp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "nozzle_diameters": {
+          "items": {
+            "$ref": "#/$defs/Quantity"
+          },
+          "title": "Nozzle Diameters",
+          "type": "array"
+        },
+        "work_area": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Envelope2D"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "title": "ElectronicsStation",
+      "type": "object"
+    },
+    "Envelope2D": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "y": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Envelope2D",
+      "type": "object"
+    },
+    "EquipmentControl": {
+      "additionalProperties": false,
+      "properties": {
+        "actuates_hardware": {
+          "default": false,
+          "title": "Actuates Hardware",
+          "type": "boolean"
+        },
+        "command_template": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Command Template",
+          "type": "array"
+        },
+        "driver": {
+          "minLength": 1,
+          "title": "Driver",
+          "type": "string"
+        },
+        "endpoint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Endpoint"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "protocol": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Protocol"
+        },
+        "requires_human_approval": {
+          "default": false,
+          "title": "Requires Human Approval",
+          "type": "boolean"
+        },
+        "safety_limits": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SafetyLimits"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "transport": {
+          "default": "manual",
+          "enum": [
+            "lan",
+            "usb",
+            "serial",
+            "modbus",
+            "cli",
+            "manual"
+          ],
+          "title": "Transport",
+          "type": "string"
+        }
+      },
+      "required": [
+        "driver"
+      ],
+      "title": "EquipmentControl",
+      "type": "object"
+    },
+    "FabricationCapability": {
+      "additionalProperties": false,
+      "properties": {
+        "abrasive_capable": {
+          "default": false,
+          "title": "Abrasive Capable",
+          "type": "boolean"
+        },
+        "available_tool_diameters": {
+          "items": {
+            "$ref": "#/$defs/Quantity"
+          },
+          "title": "Available Tool Diameters",
+          "type": "array"
+        },
+        "can_reorient_xy": {
+          "default": true,
+          "title": "Can Reorient Xy",
+          "type": "boolean"
+        },
+        "can_reorient_z": {
+          "default": true,
+          "title": "Can Reorient Z",
+          "type": "boolean"
+        },
+        "control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EquipmentControl"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "economics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VendorEconomics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "enclosed": {
+          "default": false,
+          "title": "Enclosed",
+          "type": "boolean"
+        },
+        "envelope": {
+          "$ref": "#/$defs/Vector3"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "max_bed_temp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_chamber_temp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_nozzle_temp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_overhang_angle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "min_feature_size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "min_hole_diameter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "min_wall_thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ownership": {
+          "$ref": "#/$defs/OwnershipKind",
+          "default": "in_house"
+        },
+        "process": {
+          "enum": [
+            "fdm",
+            "sla",
+            "sls",
+            "cnc_mill",
+            "cnc_lathe",
+            "laser_cut",
+            "waterjet",
+            "sheet_metal",
+            "pcb_fab",
+            "pcba",
+            "other"
+          ],
+          "title": "Process",
+          "type": "string"
+        },
+        "supported_materials": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supported Materials",
+          "type": "array"
+        },
+        "tier": {
+          "$ref": "#/$defs/HardwareTier",
+          "default": "tier_b"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tolerance_class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tolerance Class"
+        },
+        "tool_diameter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "process",
+        "envelope"
+      ],
+      "title": "FabricationCapability",
+      "type": "object"
+    },
+    "FastenerStock": {
+      "additionalProperties": false,
+      "properties": {
+        "clearance_hole": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "drive_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Drive Type"
+        },
+        "head_types": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Head Types",
+          "type": "array"
+        },
+        "lengths": {
+          "items": {
+            "$ref": "#/$defs/Quantity"
+          },
+          "title": "Lengths",
+          "type": "array"
+        },
+        "material": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Material"
+        },
+        "nominal_diameter": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "standard": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Standard"
+        },
+        "thread": {
+          "minLength": 1,
+          "title": "Thread",
+          "type": "string"
+        }
+      },
+      "required": [
+        "thread",
+        "nominal_diameter"
+      ],
+      "title": "FastenerStock",
+      "type": "object"
+    },
+    "HandToolCapability": {
+      "additionalProperties": false,
+      "properties": {
+        "connector_families": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Connector Families",
+          "type": "array"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "crimper",
+            "hex_driver",
+            "torque_driver",
+            "stripper",
+            "cutter",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "sizes": {
+          "items": {
+            "$ref": "#/$defs/Quantity"
+          },
+          "title": "Sizes",
+          "type": "array"
+        },
+        "wire_gauges_awg": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Wire Gauges Awg",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "title": "HandToolCapability",
+      "type": "object"
+    },
+    "HardwareTier": {
+      "enum": [
+        "tier_a",
+        "tier_b",
+        "tier_c"
+      ],
+      "title": "HardwareTier",
+      "type": "string"
+    },
+    "InsertStock": {
+      "additionalProperties": false,
+      "properties": {
+        "boss_hole_diameter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "default": "heat_set",
+          "enum": [
+            "heat_set",
+            "press_fit",
+            "helical",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "lengths": {
+          "items": {
+            "$ref": "#/$defs/Quantity"
+          },
+          "title": "Lengths",
+          "type": "array"
+        },
+        "material": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Material"
+        },
+        "nominal_diameter": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "outer_diameter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "thread": {
+          "minLength": 1,
+          "title": "Thread",
+          "type": "string"
+        }
+      },
+      "required": [
+        "thread",
+        "nominal_diameter"
+      ],
+      "title": "InsertStock",
+      "type": "object"
+    },
+    "InstrumentCapability": {
+      "additionalProperties": false,
+      "properties": {
+        "accuracy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "adc_bits": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adc Bits"
+        },
+        "bandwidth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "channels": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channels"
+        },
+        "control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EquipmentControl"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "counts": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Counts"
+        },
+        "current_limiting": {
+          "default": false,
+          "title": "Current Limiting",
+          "type": "boolean"
+        },
+        "current_range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuantityRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "oscilloscope",
+            "psu",
+            "logic_analyzer",
+            "multimeter",
+            "caliper",
+            "micrometer",
+            "scale",
+            "thermal_camera",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "max_power": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "measurement_range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuantityRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "programmable": {
+          "default": false,
+          "title": "Programmable",
+          "type": "boolean"
+        },
+        "protocol_decode": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Protocol Decode",
+          "type": "array"
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sample_rate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tier": {
+          "$ref": "#/$defs/HardwareTier",
+          "default": "tier_b"
+        },
+        "voltage_range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuantityRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "title": "InstrumentCapability",
+      "type": "object"
+    },
+    "OwnershipKind": {
+      "enum": [
+        "in_house",
+        "outsourced"
+      ],
+      "title": "OwnershipKind",
+      "type": "string"
+    },
+    "Quantity": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "title": "Quantity",
+      "type": "object"
+    },
+    "QuantityRange": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "min": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "QuantityRange",
+      "type": "object"
+    },
+    "SafetyLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_endpoints": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Endpoints",
+          "type": "array"
+        },
+        "max_current": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_force": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_power": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_temperature": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_voltage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "require_interlock": {
+          "default": false,
+          "title": "Require Interlock",
+          "type": "boolean"
+        }
+      },
+      "title": "SafetyLimits",
+      "type": "object"
+    },
+    "StockInventory": {
+      "additionalProperties": false,
+      "properties": {
+        "connectors": {
+          "items": {
+            "$ref": "#/$defs/ConnectorStock"
+          },
+          "title": "Connectors",
+          "type": "array"
+        },
+        "fasteners": {
+          "items": {
+            "$ref": "#/$defs/FastenerStock"
+          },
+          "title": "Fasteners",
+          "type": "array"
+        },
+        "hand_tools": {
+          "items": {
+            "$ref": "#/$defs/HandToolCapability"
+          },
+          "title": "Hand Tools",
+          "type": "array"
+        },
+        "inserts": {
+          "items": {
+            "$ref": "#/$defs/InsertStock"
+          },
+          "title": "Inserts",
+          "type": "array"
+        },
+        "wires": {
+          "items": {
+            "$ref": "#/$defs/WireStock"
+          },
+          "title": "Wires",
+          "type": "array"
+        }
+      },
+      "title": "StockInventory",
+      "type": "object"
+    },
+    "Vector3": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "y": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "z": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "Vector3",
+      "type": "object"
+    },
+    "VendorEconomics": {
+      "additionalProperties": false,
+      "properties": {
+        "cost_per_cm2": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Cost Per Cm2",
+          "type": "number"
+        },
+        "cost_per_cm3": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Cost Per Cm3",
+          "type": "number"
+        },
+        "cost_per_part": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Cost Per Part",
+          "type": "number"
+        },
+        "currency": {
+          "default": "USD",
+          "minLength": 1,
+          "title": "Currency",
+          "type": "string"
+        },
+        "dfm_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dfm Notes",
+          "type": "array"
+        },
+        "lead_time": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "min_order_qty": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Min Order Qty",
+          "type": "integer"
+        },
+        "setup_cost": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Setup Cost",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lead_time"
+      ],
+      "title": "VendorEconomics",
+      "type": "object"
+    },
+    "WireStock": {
+      "additionalProperties": false,
+      "properties": {
+        "cross_section": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "gauge_awg": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gauge Awg"
+        },
+        "insulation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Insulation"
+        },
+        "max_current": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "max_temp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_voltage": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "cross_section",
+        "max_current",
+        "max_voltage"
+      ],
+      "title": "WireStock",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "electronics": {
+      "$ref": "#/$defs/ElectronicsCapability"
+    },
+    "fabrication": {
+      "items": {
+        "$ref": "#/$defs/FabricationCapability"
+      },
+      "title": "Fabrication",
+      "type": "array"
+    },
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "instruments": {
+      "items": {
+        "$ref": "#/$defs/InstrumentCapability"
+      },
+      "title": "Instruments",
+      "type": "array"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    },
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "stock": {
+      "$ref": "#/$defs/StockInventory"
+    }
+  },
+  "required": [
+    "id",
+    "name"
+  ],
+  "title": "WorkshopProfile",
+  "type": "object"
+}

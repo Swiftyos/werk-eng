@@ -1,0 +1,545 @@
+# Portable Shop Capability Profile — Starter Mechatronics & Robotics Lab
+# Separated from product spine.yaml: swap this file to re-evaluate DFM, part splitting,
+# BOM fastener/connector/wire selection, make-vs-buy trade-offs, and verification plans.
+# Core solvers read numeric capabilities only; labels are human-readable annotations.
+schema_version: 1
+id: starter-lab
+name: Starter Robotics & Electronics Lab
+description: >-
+  Enclosed abrasive-capable FDM printer, SMD hotplate/hot-air rework bench,
+  12-bit SCPI oscilloscope, programmable current-limiting PSU, 8-ch logic analyzer,
+  precision calipers/DMM, crimping tools, M2-M5 stock hardware, and Tier C virtual
+  outsourced fabrication vendors for make-vs-buy trade studies.
+
+fabrication:
+  - id: fdm_enclosed_256
+    label: Bambu Lab P1S (hardened steel nozzle & extruder gears)
+    process: fdm
+    ownership: in_house
+    tier: tier_a
+    envelope:
+      x: { value: 256, unit: mm }
+      y: { value: 256, unit: mm }
+      z: { value: 256, unit: mm }
+    enclosed: true
+    abrasive_capable: true
+    max_nozzle_temp: { value: 300, unit: degC }
+    max_bed_temp: { value: 100, unit: degC }
+    max_chamber_temp: { value: 55, unit: degC }
+    supported_materials:
+      - PLA
+      - PETG
+      - PETG-CF
+      - PA-CF
+      - PA6-CF
+      - ASA
+      - ABS
+      - TPU
+    tool_diameter: { value: 0.4, unit: mm }
+    available_tool_diameters:
+      - { value: 0.2, unit: mm }
+      - { value: 0.4, unit: mm }
+      - { value: 0.6, unit: mm }
+      - { value: 0.8, unit: mm }
+    min_wall_thickness: { value: 0.8, unit: mm }
+    min_feature_size: { value: 0.4, unit: mm }
+    min_hole_diameter: { value: 1.5, unit: mm }
+    tolerance: { value: 0.2, unit: mm }
+    tolerance_class: ISO-2768-c
+    max_overhang_angle: { value: 55, unit: deg }
+    can_reorient_xy: true
+    can_reorient_z: true
+    control:
+      driver: fabrication_queue
+      transport: lan
+      protocol: orcaslicer_lan
+      endpoint: lan://printer.local:8883
+      command_template:
+        - orca-slicer
+        - --slice
+        - "0"
+        - --export-3mf
+        - "{output}"
+        - "{input}"
+      actuates_hardware: true
+      requires_human_approval: true
+      safety_limits:
+        max_temperature: { value: 300, unit: degC }
+        max_duration: { value: 24, unit: hour }
+        require_interlock: true
+        allowed_endpoints:
+          - lan://printer.local:8883
+        notes: Confirm clean build plate, correct filament spool, and closed chamber door before starting print.
+      metadata:
+        queue_command:
+          - printer-queue-cli
+          - --endpoint
+          - "{endpoint}"
+          - --submit
+          - "{job}"
+    economics:
+      currency: USD
+      lead_time: { value: 6, unit: hour }
+      setup_cost: 1.50
+      cost_per_part: 0.50
+      cost_per_cm3: 0.08
+      min_order_qty: 1
+      dfm_notes:
+        - Use 0.6 mm hardened nozzle for fiber-filled filaments (PA-CF / PETG-CF) when fine details allow.
+
+  # Tier C virtual / outsourced fabrication vendors (numeric capabilities & economics only)
+  - id: vendor_pcb_pcba
+    label: Outsourced 2-6L PCB & PCBA Bureau (JLCPCB-class)
+    process: pcb_fab
+    ownership: outsourced
+    tier: tier_c
+    envelope:
+      x: { value: 400, unit: mm }
+      y: { value: 500, unit: mm }
+      z: { value: 2.4, unit: mm }
+    supported_materials:
+      - FR4
+      - Aluminum-MCPCB
+      - Polyimide-Flex
+    min_wall_thickness: { value: 0.4, unit: mm }
+    min_feature_size: { value: 0.1, unit: mm }
+    min_hole_diameter: { value: 0.2, unit: mm }
+    tolerance: { value: 0.1, unit: mm }
+    tolerance_class: IPC-6012-Class2
+    can_reorient_xy: true
+    can_reorient_z: false
+    economics:
+      currency: USD
+      lead_time: { value: 5, unit: day }
+      setup_cost: 18.00
+      cost_per_part: 1.20
+      cost_per_cm2: 0.04
+      min_order_qty: 5
+      dfm_notes:
+        - Supports 0201 passives and fine-pitch BGA/QFN when outsourced PCBA is chosen over 100x100 mm bench reflow.
+
+  - id: vendor_laser_sheet
+    label: Outsourced Laser / Waterjet / Sheet Metal Bureau (SendCutSend-class)
+    process: laser_cut
+    ownership: outsourced
+    tier: tier_c
+    envelope:
+      x: { value: 1100, unit: mm }
+      y: { value: 600, unit: mm }
+      z: { value: 12.7, unit: mm }
+    supported_materials:
+      - 6061-T6
+      - 5052-H32
+      - 304-SS
+      - 1018-Steel
+      - Delrin
+      - Carbon-Fiber-Plate
+    min_wall_thickness: { value: 1.0, unit: mm }
+    min_feature_size: { value: 0.5, unit: mm }
+    min_hole_diameter: { value: 1.2, unit: mm }
+    tolerance: { value: 0.127, unit: mm }
+    tolerance_class: ISO-2768-m
+    can_reorient_xy: true
+    can_reorient_z: false
+    economics:
+      currency: USD
+      lead_time: { value: 4, unit: day }
+      setup_cost: 29.00
+      cost_per_part: 4.50
+      cost_per_cm2: 0.06
+      min_order_qty: 1
+
+  - id: vendor_cnc_service
+    label: Outsourced 3-5 Axis CNC & MJF Bureau (PCBWay-class)
+    process: cnc_mill
+    ownership: outsourced
+    tier: tier_c
+    envelope:
+      x: { value: 600, unit: mm }
+      y: { value: 400, unit: mm }
+      z: { value: 300, unit: mm }
+    supported_materials:
+      - 6061-T6
+      - 7075-T6
+      - 304-SS
+      - Brass-C360
+      - Delrin
+      - PA12
+      - PEEK
+    tool_diameter: { value: 1.0, unit: mm }
+    min_wall_thickness: { value: 0.8, unit: mm }
+    min_feature_size: { value: 0.2, unit: mm }
+    min_hole_diameter: { value: 1.0, unit: mm }
+    tolerance: { value: 0.05, unit: mm }
+    tolerance_class: ISO-2768-f
+    can_reorient_xy: true
+    can_reorient_z: true
+    economics:
+      currency: USD
+      lead_time: { value: 6, unit: day }
+      setup_cost: 35.00
+      cost_per_part: 12.00
+      cost_per_cm3: 0.45
+      min_order_qty: 1
+
+electronics:
+  reflow_hotplate_area:
+    x: { value: 100, unit: mm }
+    y: { value: 100, unit: mm }
+  max_reflow_temp: { value: 350, unit: degC }
+  min_smd_package: "0402"
+  min_pin_pitch: { value: 0.4, unit: mm }
+  bga_capable: false
+  qfn_capable: true
+  hot_air_rework: true
+  soldering_iron: true
+  fume_extraction: true
+  fume_filter_type: activated_carbon
+  stations:
+    - id: usb_c_iron
+      kind: soldering_iron
+      label: USB-C PD Soldering Iron (Pinecil V2 / Aixun T3A class)
+      max_temp: { value: 450, unit: degC }
+      max_power: { value: 88, unit: W }
+    - id: hot_air_rework
+      kind: hot_air
+      label: Hot-Air Rework Station (Atten ST-862D / Quick 857DW+ class)
+      max_temp: { value: 480, unit: degC }
+      max_power: { value: 1000, unit: W }
+      nozzle_diameters:
+        - { value: 5, unit: mm }
+        - { value: 7, unit: mm }
+        - { value: 10, unit: mm }
+    - id: reflow_hotplate_100
+      kind: reflow_hotplate
+      label: 100x100 mm PID Reflow Hotplate
+      max_temp: { value: 350, unit: degC }
+      max_power: { value: 300, unit: W }
+      work_area:
+        x: { value: 100, unit: mm }
+        y: { value: 100, unit: mm }
+    - id: fume_extractor_carbon
+      kind: fume_extractor
+      label: Bench Carbon-Filter Fume Extractor
+      filter_type: activated_carbon
+
+stock:
+  fasteners:
+    - thread: M2
+      nominal_diameter: { value: 2.0, unit: mm }
+      clearance_hole: { value: 2.4, unit: mm }
+      lengths:
+        - { value: 4, unit: mm }
+        - { value: 6, unit: mm }
+        - { value: 8, unit: mm }
+        - { value: 10, unit: mm }
+        - { value: 12, unit: mm }
+      head_types: [SHCS, BHCS]
+      drive_type: hex
+      material: A2-70
+      standard: DIN912
+    - thread: M2.5
+      nominal_diameter: { value: 2.5, unit: mm }
+      clearance_hole: { value: 2.9, unit: mm }
+      lengths:
+        - { value: 6, unit: mm }
+        - { value: 8, unit: mm }
+        - { value: 10, unit: mm }
+        - { value: 12, unit: mm }
+        - { value: 16, unit: mm }
+      head_types: [SHCS, BHCS]
+      drive_type: hex
+      material: A2-70
+      standard: DIN912
+    - thread: M3
+      nominal_diameter: { value: 3.0, unit: mm }
+      clearance_hole: { value: 3.4, unit: mm }
+      lengths:
+        - { value: 6, unit: mm }
+        - { value: 8, unit: mm }
+        - { value: 10, unit: mm }
+        - { value: 12, unit: mm }
+        - { value: 16, unit: mm }
+        - { value: 20, unit: mm }
+        - { value: 25, unit: mm }
+      head_types: [SHCS, BHCS, FHCS]
+      drive_type: hex
+      material: 12.9-alloy-steel
+      standard: DIN912
+    - thread: M4
+      nominal_diameter: { value: 4.0, unit: mm }
+      clearance_hole: { value: 4.5, unit: mm }
+      lengths:
+        - { value: 8, unit: mm }
+        - { value: 10, unit: mm }
+        - { value: 12, unit: mm }
+        - { value: 16, unit: mm }
+        - { value: 20, unit: mm }
+        - { value: 25, unit: mm }
+      head_types: [SHCS, BHCS]
+      drive_type: hex
+      material: 12.9-alloy-steel
+      standard: DIN912
+    - thread: M5
+      nominal_diameter: { value: 5.0, unit: mm }
+      clearance_hole: { value: 5.5, unit: mm }
+      lengths:
+        - { value: 10, unit: mm }
+        - { value: 12, unit: mm }
+        - { value: 16, unit: mm }
+        - { value: 20, unit: mm }
+        - { value: 25, unit: mm }
+        - { value: 30, unit: mm }
+      head_types: [SHCS, BHCS]
+      drive_type: hex
+      material: 12.9-alloy-steel
+      standard: DIN912
+
+  inserts:
+    - thread: M2
+      kind: heat_set
+      nominal_diameter: { value: 2.0, unit: mm }
+      boss_hole_diameter: { value: 3.2, unit: mm }
+      outer_diameter: { value: 3.5, unit: mm }
+      lengths: [{ value: 3, unit: mm }, { value: 4, unit: mm }]
+      material: brass
+    - thread: M2.5
+      kind: heat_set
+      nominal_diameter: { value: 2.5, unit: mm }
+      boss_hole_diameter: { value: 3.6, unit: mm }
+      outer_diameter: { value: 4.0, unit: mm }
+      lengths: [{ value: 4, unit: mm }, { value: 5, unit: mm }]
+      material: brass
+    - thread: M3
+      kind: heat_set
+      nominal_diameter: { value: 3.0, unit: mm }
+      boss_hole_diameter: { value: 4.0, unit: mm }
+      outer_diameter: { value: 4.6, unit: mm }
+      lengths: [{ value: 4, unit: mm }, { value: 5.7, unit: mm }]
+      material: brass
+    - thread: M4
+      kind: heat_set
+      nominal_diameter: { value: 4.0, unit: mm }
+      boss_hole_diameter: { value: 5.6, unit: mm }
+      outer_diameter: { value: 6.3, unit: mm }
+      lengths: [{ value: 6, unit: mm }, { value: 8.1, unit: mm }]
+      material: brass
+    - thread: M5
+      kind: heat_set
+      nominal_diameter: { value: 5.0, unit: mm }
+      boss_hole_diameter: { value: 6.4, unit: mm }
+      outer_diameter: { value: 7.1, unit: mm }
+      lengths: [{ value: 6, unit: mm }, { value: 9.5, unit: mm }]
+      material: brass
+
+  wires:
+    - gauge_awg: 26
+      cross_section: { value: 0.129, unit: mm**2 }
+      insulation: silicone
+      max_current: { value: 2.2, unit: A }
+      max_voltage: { value: 600, unit: V }
+      max_temp: { value: 200, unit: degC }
+    - gauge_awg: 22
+      cross_section: { value: 0.326, unit: mm**2 }
+      insulation: silicone
+      max_current: { value: 5.0, unit: A }
+      max_voltage: { value: 600, unit: V }
+      max_temp: { value: 200, unit: degC }
+    - gauge_awg: 18
+      cross_section: { value: 0.823, unit: mm**2 }
+      insulation: silicone
+      max_current: { value: 16.0, unit: A }
+      max_voltage: { value: 600, unit: V }
+      max_temp: { value: 200, unit: degC }
+    - gauge_awg: 16
+      cross_section: { value: 1.31, unit: mm**2 }
+      insulation: silicone
+      max_current: { value: 22.0, unit: A }
+      max_voltage: { value: 600, unit: V }
+      max_temp: { value: 200, unit: degC }
+    - gauge_awg: 14
+      cross_section: { value: 2.08, unit: mm**2 }
+      insulation: silicone
+      max_current: { value: 32.0, unit: A }
+      max_voltage: { value: 600, unit: V }
+      max_temp: { value: 200, unit: degC }
+    - gauge_awg: 12
+      cross_section: { value: 3.31, unit: mm**2 }
+      insulation: silicone
+      max_current: { value: 45.0, unit: A }
+      max_voltage: { value: 600, unit: V }
+      max_temp: { value: 200, unit: degC }
+
+  connectors:
+    - family: JST-GH
+      pitch: { value: 1.25, unit: mm }
+      pin_counts: [2, 3, 4, 5, 6]
+      max_current: { value: 1.0, unit: A }
+      max_voltage: { value: 50, unit: V }
+      wire_gauges_awg: [28, 26]
+      crimp_capable: true
+    - family: JST-PH
+      pitch: { value: 2.0, unit: mm }
+      pin_counts: [2, 3, 4, 5, 6]
+      max_current: { value: 2.0, unit: A }
+      max_voltage: { value: 100, unit: V }
+      wire_gauges_awg: [26, 24]
+      crimp_capable: true
+    - family: JST-XH
+      pitch: { value: 2.5, unit: mm }
+      pin_counts: [2, 3, 4, 5, 6, 8]
+      max_current: { value: 3.0, unit: A }
+      max_voltage: { value: 250, unit: V }
+      wire_gauges_awg: [26, 24, 22]
+      crimp_capable: true
+    - family: Molex-MicroFit-3.0
+      pitch: { value: 3.0, unit: mm }
+      pin_counts: [2, 4, 6, 8]
+      max_current: { value: 5.0, unit: A }
+      max_voltage: { value: 600, unit: V }
+      wire_gauges_awg: [24, 22, 20, 18]
+      crimp_capable: true
+    - family: XT30
+      pin_counts: [2]
+      max_current: { value: 30.0, unit: A }
+      max_voltage: { value: 500, unit: V }
+      wire_gauges_awg: [18, 16]
+      crimp_capable: false
+    - family: XT60
+      pin_counts: [2]
+      max_current: { value: 60.0, unit: A }
+      max_voltage: { value: 500, unit: V }
+      wire_gauges_awg: [14, 12]
+      crimp_capable: false
+
+  hand_tools:
+    - id: crimper_micro
+      kind: crimper
+      label: Engineer PA-09 Micro Precision Crimper
+      wire_gauges_awg: [32, 30, 28, 26, 24, 22, 20]
+      connector_families: [JST-GH, JST-PH, JST-XH, Molex]
+    - id: crimper_universal
+      kind: crimper
+      label: Engineer PA-24 Universal Open-Barrel Crimper
+      wire_gauges_awg: [24, 22, 20, 18, 16]
+      connector_families: [JST-XH, Molex-MicroFit-3.0, Molex]
+    - id: hex_set_metric
+      kind: hex_driver
+      label: Wera Hex-Plus Metric L-Key Set
+      sizes:
+        - { value: 1.5, unit: mm }
+        - { value: 2.0, unit: mm }
+        - { value: 2.5, unit: mm }
+        - { value: 3.0, unit: mm }
+        - { value: 4.0, unit: mm }
+        - { value: 5.0, unit: mm }
+
+instruments:
+  - id: scope_4ch_12bit
+    label: Rigol DHO804 4-Channel 12-Bit Oscilloscope
+    kind: oscilloscope
+    tier: tier_a
+    channels: 4
+    adc_bits: 12
+    bandwidth: { value: 70, unit: MHz }
+    sample_rate: { value: 1.25, unit: GHz }
+    protocol_decode: [CAN, SPI, I2C, UART, PWM]
+    voltage_range:
+      min: { value: -300, unit: V }
+      max: { value: 300, unit: V }
+    resolution: { value: 0.1, unit: mV }
+    capabilities: [waveform_capture, protocol_decode, frequency, ripple]
+    control:
+      driver: scpi
+      transport: lan
+      protocol: scpi_ieee488
+      endpoint: tcp://192.168.1.50:5555
+      actuates_hardware: false
+      requires_human_approval: false
+
+  - id: psu_30v_5a
+    label: Programmable Current-Limiting Bench PSU (Korad KA3005P / Riden RD6006 class)
+    kind: psu
+    tier: tier_a
+    channels: 1
+    voltage_range:
+      min: { value: 0, unit: V }
+      max: { value: 30, unit: V }
+    current_range:
+      min: { value: 0, unit: A }
+      max: { value: 5, unit: A }
+    max_power: { value: 150, unit: W }
+    resolution: { value: 0.01, unit: V }
+    programmable: true
+    current_limiting: true
+    capabilities: [dc_source, current_limit, readback]
+    control:
+      driver: serial_psu
+      transport: serial
+      protocol: scpi_serial_or_modbus
+      endpoint: serial:///dev/tty.usbserial-psu0
+      actuates_hardware: true
+      requires_human_approval: true
+      safety_limits:
+        max_voltage: { value: 30, unit: V }
+        max_current: { value: 5, unit: A }
+        max_power: { value: 150, unit: W }
+        allowed_endpoints:
+          - serial:///dev/tty.usbserial-psu0
+        notes: Verify DUT polarity and set a conservative current limit before energizing output.
+
+  - id: logic_8ch_usb
+    label: 8-Channel USB Logic Analyzer (sigrok-cli / PulseView)
+    kind: logic_analyzer
+    tier: tier_a
+    channels: 8
+    sample_rate: { value: 24, unit: MHz }
+    protocol_decode: [UART, SPI, I2C, CAN, PWM]
+    voltage_range:
+      min: { value: 0, unit: V }
+      max: { value: 5.5, unit: V }
+    capabilities: [logic_capture, protocol_decode, timing]
+    control:
+      driver: sigrok_cli
+      transport: usb
+      protocol: sigrok
+      endpoint: usb://fx2lafw
+      actuates_hardware: false
+      requires_human_approval: false
+      metadata:
+        sigrok_driver: fx2lafw
+
+  - id: dmm_bench
+    label: True-RMS Digital Multimeter (Uni-T UT61E+ / Brymen BM235 class)
+    kind: multimeter
+    tier: tier_b
+    counts: 22000
+    voltage_range:
+      min: { value: -1000, unit: V }
+      max: { value: 1000, unit: V }
+    current_range:
+      min: { value: -10, unit: A }
+      max: { value: 10, unit: A }
+    resolution: { value: 0.01, unit: mV }
+    capabilities:
+      [
+        dc_voltage,
+        ac_voltage,
+        dc_current,
+        resistance,
+        continuity,
+        diode,
+        capacitance,
+        frequency,
+      ]
+
+  - id: calipers_150mm
+    label: Mitutoyo 150 mm Digital Calipers
+    kind: caliper
+    tier: tier_b
+    measurement_range:
+      min: { value: 0, unit: mm }
+      max: { value: 150, unit: mm }
+    resolution: { value: 0.01, unit: mm }
+    accuracy: { value: 0.02, unit: mm }
+    capabilities: [outer_dimension, inner_dimension, depth, step]

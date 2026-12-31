@@ -1,0 +1,8 @@
+runs/**
+!runs/*/
+!runs/*/run.json
+!runs/*/build.json
+!runs/*/geometry-check.json
+artifacts/**
+__pycache__/
+*.pyc

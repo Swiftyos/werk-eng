@@ -1,0 +1,35 @@
+schema_version: 1
+project:
+  name: mujoco_pendulum
+  description: Project-owned MJCF generation and isolated dynamics verification example.
+  default_length_unit: m
+metadata:
+  robotics_sim:
+    script: scripts/pendulum.py
+    entrypoint: build
+    duration: { value: 0.1, unit: s }
+    timestep: { value: 0.002, unit: s }
+    trajectory_stride: 5
+root:
+  id: pendulum_system
+  kind: system
+  description: A dynamics-only system; no CAD build is required.
+  parameters:
+    length: { value: 1, unit: m }
+    mass: { value: 1, unit: kg }
+  requirements:
+    - id: simulated_duration
+      description: The isolated dynamics run must reach the requested duration.
+      category: performance
+      adapter: robotics_sim
+      metric: simulation.time
+      operator: ">="
+      target: { value: 0.099, unit: s }
+    - id: finite_dynamics
+      description: Non-finite state is a failed dynamics result, never a pass.
+      category: safety
+      adapter: robotics_sim
+      metric: simulation.finite
+      operator: "=="
+      target: { value: 1, unit: count }
+  children: []

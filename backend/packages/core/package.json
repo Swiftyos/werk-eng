@@ -1,0 +1,35 @@
+{
+  "name": "@engbench/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./durable-file": "./src/shared/durable-file.ts",
+    "./history": "./src/control/loop/history.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node --import tsx --test --test-concurrency=2 \"test/**/*.test.ts\"",
+    "memory:eval": "node --import tsx scripts/memory-classify-eval.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.108",
+    "@ai-sdk/deepseek": "^3.0.105",
+    "@ai-sdk/google": "^4.0.126",
+    "@ai-sdk/google-vertex": "^5.0.146",
+    "@ai-sdk/openai": "^4.0.123",
+    "@ai-sdk/openai-compatible": "^3.0.94",
+    "@engbench/protocol": "workspace:*",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "ai": "^7.0.181",
+    "minisearch": "^7.2.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@ai-sdk/provider": "^4.0.39",
+    "@engbench/config": "workspace:*",
+    "@engbench/sandbox": "workspace:*",
+    "fast-check": "^4.11.1"
+  }
+}

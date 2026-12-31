@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "feature_based_dfm",
+  "crate": "engbench-rust-feature-based-dfm",
+  "binary": "engbench-rust-feature-based-dfm",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "CNC/sheet-metal feature recognition and report evaluation are not ported.",
+  "capabilities": [
+    {
+      "name": "feature_recognition",
+      "status": "not_ready",
+      "baseline_adapter": "feature_based_dfm",
+      "auto": true,
+      "description": "Boundary facade only; no native feature-recognition report evaluation is implemented."
+    }
+  ]
+}

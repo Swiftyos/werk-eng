@@ -1,0 +1,1214 @@
+"""Application use cases for project inspection, builds, solver runs, workshops, and hardware."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import yaml
+
+from .adapters.base import (
+    AdapterContext,
+    AdapterError,
+    AdapterRegistry,
+    external_source_hashes_for,
+    source_paths_for,
+)
+from .adapters.cad_build_adapter import SubprocessCadBuildAdapter
+from .adapters.registry import default_registry
+from .adapters.solidcraft_adapter import SolidCraftBuildAdapter
+from .cad_mcp import CadMcpSessionPool, default_cad_mcp_pool
+from .exporters import export_gltf, export_usda
+from .geometry import BuiltNode
+from .hardware.base import (
+    HardwareDriverRegistry,
+    HardwareError,
+    HardwareExecutionContext,
+    HumanApproval,
+)
+from .hardware.drivers import default_hardware_registry
+from .hardware.traveler import (
+    MeasurementTraveler,
+    TravelerReading,
+    evaluate_traveler_readings,
+)
+from .hardware.traveler import generate_traveler as build_measurement_traveler
+from .models import (
+    Artifact,
+    Node,
+    RequirementResult,
+    RunStatus,
+    RunType,
+    SolverRun,
+    Spine,
+    ValidationReport,
+    Verification,
+    VerificationStatus,
+)
+from .project_files import create_project as core_create_project
+from .project_files import write_source as core_write_source
+from .spine import (
+    find_node,
+    requirement_rows,
+    sha256_bytes,
+    sha256_file,
+    source_scripts,
+    validate_project,
+    validate_spine,
+    walk_nodes,
+    write_spine,
+)
+from .verification import summarize_status
+from .workshop import FabricationCapability, InstrumentCapability, WorkshopProfile
+from .workshop import validate_workshop as load_and_validate_workshop
+
+
+@dataclass
+class BuildOutcome:
+    spine: Spine
+    run: SolverRun
+    built: BuiltNode
+    artifact_dir: Path
+
+
+def _strip_verification(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            k: _strip_verification(v) for k, v in value.items() if k != "verification"
+        }
+    if isinstance(value, list):
+        return [_strip_verification(item) for item in value]
+    return value
+
+
+def _design_hash(spine: Spine) -> str:
+    payload = _strip_verification(spine.model_dump(mode="json", exclude_none=True))
+    return sha256_bytes(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    )
+
+
+class EngineeringService:
+    """The only Python entry point that mutates an engineering project."""
+
+    def __init__(
+        self,
+        project_dir: str | Path,
+        registry: AdapterRegistry | None = None,
+        cad_build: SubprocessCadBuildAdapter | None = None,
+        hardware_registry: HardwareDriverRegistry | None = None,
+        cad_mcp_pool: CadMcpSessionPool | None = None,
+    ) -> None:
+        self._cad_project_source = Path(project_dir).expanduser().absolute()
+        self.project_dir = Path(project_dir).expanduser().resolve()
+        self.registry = registry or default_registry()
+        self.cad_build = cad_build or SolidCraftBuildAdapter()
+        self.hardware_registry = hardware_registry or default_hardware_registry()
+        self._cad_mcp_pool = cad_mcp_pool or default_cad_mcp_pool
+
+    def cad_mcp_list_tools(self) -> dict[str, Any]:
+        """List tools on the persistent generic CAD MCP session for this project."""
+        return self._cad_mcp_pool.list_tools(self._cad_project_source)
+
+    def cad_mcp_call_tool(
+        self, tool_name: str, arguments: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Call a tool on the persistent generic CAD MCP session for this project."""
+        if not isinstance(tool_name, str) or not tool_name.strip():
+            raise ValueError("CAD MCP tool_name must be a nonempty string")
+        if not isinstance(arguments, dict):
+            raise ValueError("CAD MCP arguments must be an object")
+        return self._cad_mcp_pool.call_tool(
+            self._cad_project_source, tool_name, arguments
+        )
+
+    def close_cad_mcp(self) -> None:
+        """Explicitly close this project's persistent generic CAD MCP session."""
+        self._cad_mcp_pool.close(self._cad_project_source)
+
+    def _now(self) -> datetime:
+        return datetime.now(UTC)
+
+    def _spine_hash(self) -> str:
+        return sha256_file(self.project_dir / "spine.yaml")
+
+    def _source_hashes(
+        self, spine: Spine, parameters: dict[str, Any] | None = None
+    ) -> dict[str, str]:
+        hashes: dict[str, str] = {}
+        relatives = {relative for _, relative in source_scripts(spine)}
+        for name in self.registry.names():
+            adapter = self.registry.get(name)
+            relatives.update(
+                source_paths_for(adapter, spine, self.project_dir, parameters)
+            )
+            hashes.update(
+                external_source_hashes_for(adapter, spine, self.project_dir, parameters)
+            )
+        for relative in sorted(relatives):
+            path = (self.project_dir / relative).resolve()
+            try:
+                path.relative_to(self.project_dir)
+            except ValueError:
+                continue
+            if path.is_file():
+                hashes[relative] = sha256_file(path)
+        return hashes
+
+    def _run_dir(self, run_id: str) -> Path:
+        if not run_id or run_id in {".", ".."} or Path(run_id).name != run_id:
+            raise ValueError("Invalid run id")
+        runs_root = (self.project_dir / "runs").resolve()
+        candidate = (runs_root / run_id).resolve()
+        if candidate.parent != runs_root:
+            raise ValueError("Invalid run id")
+        return candidate
+
+    def _write_run(self, run: SolverRun) -> None:
+        run_dir = self._run_dir(run.run_id)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        target = run_dir / "run.json"
+        payload = (
+            json.dumps(run.model_dump(mode="json", exclude_none=True), indent=2) + "\n"
+        ).encode("utf-8")
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=".run.json.",
+            suffix=".tmp",
+            dir=run_dir,
+        )
+        temporary = Path(temporary_name)
+        try:
+            with os.fdopen(descriptor, "wb") as stream:
+                descriptor = -1
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, target)
+        except Exception:
+            if descriptor >= 0:
+                os.close(descriptor)
+            temporary.unlink(missing_ok=True)
+            raise
+
+    def _new_run(
+        self,
+        spine: Spine,
+        run_type: RunType,
+        adapter: str,
+        version: str,
+        *,
+        workshop_sha256: str | None = None,
+        parameters: dict[str, Any] | None = None,
+    ) -> SolverRun:
+        run_id = self._now().strftime("%Y%m%dT%H%M%S%fZ") + "-" + uuid4().hex[:8]
+        recorded_parameters = (
+            json.loads(
+                json.dumps(parameters, default=str, sort_keys=True, allow_nan=False)
+            )
+            if parameters is not None
+            else None
+        )
+        run = SolverRun(
+            run_id=run_id,
+            run_type=run_type,
+            adapter=adapter,
+            adapter_version=version,
+            status=RunStatus.RUNNING,
+            started_at=self._now(),
+            project=spine.project.name,
+            spine_sha256=self._spine_hash(),
+            workshop_sha256=workshop_sha256,
+            source_hashes=self._source_hashes(spine, parameters),
+            metadata={
+                "design_sha256": _design_hash(spine),
+                **(
+                    {"source_parameters": recorded_parameters}
+                    if recorded_parameters is not None
+                    else {}
+                ),
+            },
+        )
+        self._write_run(run)
+        return run
+
+    def _artifact(self, path: Path, role: str, media_type: str) -> Artifact:
+        return Artifact(
+            path=path.resolve().relative_to(self.project_dir).as_posix(),
+            sha256=sha256_file(path),
+            media_type=media_type,
+            role=role,
+        )
+
+    def _fail(self, run: SolverRun, error: Exception) -> None:
+        run.status = RunStatus.FAILED
+        run.error = str(error)
+        rust_provenance = getattr(error, "rust_provenance", None)
+        if isinstance(rust_provenance, dict):
+            run.metadata = {**run.metadata, **rust_provenance}
+        nested_results = getattr(error, "nested_results", None)
+        if isinstance(nested_results, list):
+            run.metadata["nested_results"] = nested_results
+        run.finished_at = self._now()
+        self._write_run(run)
+
+    # Static wrappers preserve the supplied root long enough to reject symlinks.
+    @staticmethod
+    def create_project(
+        project_path: str | Path,
+        name: str,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        return core_create_project(project_path, name, description)
+
+    @staticmethod
+    def write_source(
+        project_path: str | Path,
+        path: str,
+        content: str,
+        expected_sha256: str | None = None,
+    ) -> dict[str, Any]:
+        return core_write_source(project_path, path, content, expected_sha256)
+
+    def validate(self) -> ValidationReport:
+        _, report = validate_project(self.project_dir)
+        return report
+
+    def validate_workshop(self, workshop_path: str | Path) -> dict[str, Any]:
+        _, report = load_and_validate_workshop(workshop_path)
+        return report.model_dump(mode="json")
+
+    def _require_workshop(
+        self, workshop_path: str | Path
+    ) -> tuple[WorkshopProfile, Path, str]:
+        resolved = Path(workshop_path).expanduser().resolve()
+        profile, report = load_and_validate_workshop(resolved)
+        if profile is None or not report.valid:
+            raise ValueError(
+                "Workshop validation failed: "
+                + json.dumps(report.model_dump(mode="json"))
+            )
+        return profile, resolved, report.workshop_sha256
+
+    def _read_run(self, run_id: str) -> SolverRun:
+        path = self._run_dir(run_id) / "run.json"
+        if not path.is_file():
+            raise ValueError(
+                f"Unknown run {run_id!r} (no run.json found); call eng_inspect to list available runs."
+            )
+        return SolverRun.model_validate(json.loads(path.read_text(encoding="utf-8")))
+
+    def _run_summaries(
+        self,
+        spine_hash: str,
+        source_hashes: dict[str, str],
+        design_hash: str | None = None,
+        current_spine: Spine | None = None,
+    ) -> list[dict[str, Any]]:
+        runs_dir = self.project_dir / "runs"
+        if not runs_dir.is_dir():
+            return []
+        summaries = []
+        for path in sorted(runs_dir.glob("*/run.json"), reverse=True):
+            try:
+                run = SolverRun.model_validate(
+                    json.loads(path.read_text(encoding="utf-8"))
+                )
+                recorded_design = run.metadata.get("design_sha256")
+                if design_hash and isinstance(recorded_design, str):
+                    spine_changed = recorded_design != design_hash
+                else:
+                    spine_changed = run.spine_sha256 != spine_hash
+                rust_issues: list[str] = []
+                provenance_issues: list[str] = []
+                expected_source_hashes = source_hashes
+                if current_spine is not None and "source_parameters" in run.metadata:
+                    recorded_parameters = run.metadata["source_parameters"]
+                    if not isinstance(recorded_parameters, dict):
+                        provenance_issues.append(
+                            "Recorded source parameters are invalid"
+                        )
+                    else:
+                        try:
+                            expected_source_hashes = self._source_hashes(
+                                current_spine, recorded_parameters
+                            )
+                        except Exception as exc:
+                            provenance_issues.append(
+                                f"Current source hash failed: {exc}"
+                            )
+                for artifact in run.inputs:
+                    try:
+                        input_path = (self.project_dir / artifact.path).resolve()
+                        input_path.relative_to(self.project_dir)
+                        if not input_path.is_file():
+                            provenance_issues.append(
+                                f"Run input is missing: {artifact.path}"
+                            )
+                            break
+                        if sha256_file(input_path) != artifact.sha256:
+                            provenance_issues.append(
+                                f"Run input changed: {artifact.path}"
+                            )
+                            break
+                    except (OSError, ValueError) as exc:
+                        provenance_issues.append(
+                            f"Run input {artifact.path} is unsafe: {exc}"
+                        )
+                        break
+                provenance_issue = "; ".join(provenance_issues) or None
+
+                def check_rust_provenance(
+                    metadata: Any,
+                    adapter_name: str,
+                    prefix: str,
+                    depth: int = 0,
+                    issues: list[str] = rust_issues,
+                ) -> None:
+                    if not isinstance(metadata, dict):
+                        return
+                    if depth > 32:
+                        issues.append(f"{prefix}nested Rust provenance is too deep")
+                        return
+                    if metadata.get("engine") == "rust":
+                        try:
+                            rust_adapter = self.registry.get(adapter_name)
+                            provenance_check = getattr(
+                                rust_adapter, "rust_provenance_issue", None
+                            )
+                            if callable(provenance_check):
+                                issue = provenance_check(
+                                    metadata,
+                                    project_dir=self.project_dir,
+                                    current_spine=current_spine,
+                                )
+                                if issue:
+                                    issues.append(f"{prefix}{issue}")
+                            else:
+                                issues.append(
+                                    f"{prefix}Rust provenance check is unavailable"
+                                )
+                        except Exception as exc:
+                            # Unknown public names and broken routers must not
+                            # make inspection crash or hide the stale run.
+                            issues.append(
+                                f"{prefix}Rust provenance check failed: {exc}"
+                            )
+                    nested = metadata.get("nested_results", [])
+                    if isinstance(nested, list):
+                        for index, child in enumerate(nested):
+                            if not isinstance(child, dict):
+                                issues.append(
+                                    f"{prefix}nested result {index} is invalid"
+                                )
+                                continue
+                            child_metadata = child.get("metadata")
+                            if not isinstance(child_metadata, dict):
+                                issues.append(
+                                    f"{prefix}nested result {index} has no metadata"
+                                )
+                                continue
+                            child_adapter = child.get("adapter", adapter_name)
+                            child_prefix = f"{prefix}{child.get('run_dir', index)}: "
+                            check_rust_provenance(
+                                child_metadata,
+                                str(child_adapter),
+                                child_prefix,
+                                depth + 1,
+                                issues,
+                            )
+
+                check_rust_provenance(run.metadata, run.adapter, "")
+                rust_issue = "; ".join(rust_issues) if rust_issues else None
+                summaries.append(
+                    {
+                        "run_id": run.run_id,
+                        "run_type": run.run_type.value,
+                        "adapter": run.adapter,
+                        "status": run.status.value,
+                        "verification_status": run.verification_status.value,
+                        "spine_sha256": run.spine_sha256,
+                        **(
+                            {"workshop_sha256": run.workshop_sha256}
+                            if run.workshop_sha256
+                            else {}
+                        ),
+                        "created_at": run.created_at.isoformat(),
+                        "stale": (
+                            spine_changed
+                            or run.source_hashes != expected_source_hashes
+                            or rust_issue is not None
+                            or provenance_issue is not None
+                        ),
+                        **({"rust_provenance_issue": rust_issue} if rust_issue else {}),
+                        **(
+                            {"provenance_issue": provenance_issue}
+                            if provenance_issue
+                            else {}
+                        ),
+                        **({"error": run.error} if run.error else {}),
+                    }
+                )
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                summaries.append(
+                    {
+                        "run_id": path.parent.name,
+                        "status": "error",
+                        "error": f"Unreadable run.json: {exc}",
+                    }
+                )
+        return summaries
+
+    def inspect(self) -> dict[str, Any]:
+        spine, report = validate_project(self.project_dir)
+        if spine:
+            try:
+                source_hashes = self._source_hashes(spine)
+            except Exception:
+                source_hashes = {}
+        else:
+            source_hashes = {}
+        design_hash = _design_hash(spine) if spine else None
+        runs = self._run_summaries(
+            report.spine_sha256, source_hashes, design_hash, current_spine=spine
+        )
+        latest_build = next(
+            (run for run in runs if run.get("run_type") == RunType.BUILD.value), None
+        )
+        latest_solver = next(
+            (run for run in runs if run.get("run_type") != RunType.BUILD.value), None
+        )
+        artifacts_dir = self.project_dir / "artifacts" / "latest"
+        artifacts = []
+        if artifacts_dir.is_dir():
+            artifacts = sorted(
+                path.relative_to(self.project_dir).as_posix()
+                for path in artifacts_dir.rglob("*")
+                if path.is_file()
+            )
+        return {
+            "project": spine.project.model_dump(mode="json")
+            if spine
+            else {"name": self.project_dir.name},
+            "spine": spine.model_dump(mode="json", exclude_none=True)
+            if spine
+            else None,
+            "validation": report.model_dump(mode="json"),
+            "runs": runs,
+            "latest_build": latest_build,
+            "latest_solver": latest_solver,
+            "stale": any(
+                run.get("stale", False) for run in (latest_build, latest_solver) if run
+            ),
+            "artifacts": artifacts,
+            "adapters": self.registry.names(),
+            "hardware_drivers": self.hardware_registry.names(),
+        }
+
+    def _build_node(self, node: Node, spine: Spine, run: SolverRun) -> BuiltNode:
+        run_dir = self._run_dir(run.run_id)
+        children = [self._build_node(child, spine, run) for child in node.children]
+        if node.source is not None:
+            own = self.cad_build.build_node(node, self.project_dir, run_dir)
+            if not children:
+                return own
+            # A source node owns local geometry; children remain separate bodies.
+            assembled = self.cad_build.assemble_node(
+                node, children, self.project_dir, run_dir, own=own
+            )
+            return BuiltNode(
+                node=node,
+                step_path=assembled.step_path,
+                geometry=own.geometry,
+                children=children,
+            )
+        if children:
+            return self.cad_build.assemble_node(
+                node, children, self.project_dir, run_dir
+            )
+        if node.kind.value == "part":
+            raise AdapterError(f"Part {node.id!r} needs a generative source")
+        return BuiltNode(node=node, children=[])
+
+    def _copy_step_artifacts(
+        self, built: BuiltNode, artifact_dir: Path
+    ) -> list[Artifact]:
+        artifacts: list[Artifact] = []
+        if built.step_path is not None:
+            destination = artifact_dir / f"{built.node.id}.step"
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(built.step_path, destination)
+            built.step_path = destination
+            artifacts.append(
+                self._artifact(destination, "step-ap242", "application/step")
+            )
+        if built.native_path is not None and built.native_path.is_file():
+            native_dest = artifact_dir / f"{built.node.id}{built.native_path.suffix}"
+            native_dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(built.native_path, native_dest)
+            built.native_path = native_dest
+            artifacts.append(
+                self._artifact(native_dest, "cad-native", "application/octet-stream")
+            )
+        for child in built.children:
+            artifacts.extend(self._copy_step_artifacts(child, artifact_dir))
+        return artifacts
+
+    def _write_requirements_view(
+        self,
+        spine: Spine,
+        path: Path,
+        results: list[RequirementResult] | None = None,
+    ) -> None:
+        rows = requirement_rows(spine)
+        if results:
+            by_id = {result.requirement_id: result for result in results}
+            for row in rows:
+                result = by_id.get(str(row["id"]))
+                if result is not None:
+                    row["result"] = result.model_dump(mode="json", exclude_none=True)
+        content = "# Generated from spine.yaml; do not edit this review view.\n"
+        content += yaml.safe_dump(
+            {"schema_version": 1, "source": "spine.yaml", "requirements": rows},
+            sort_keys=False,
+        )
+        path.write_text(content, encoding="utf-8")
+
+    def _build(self) -> BuildOutcome:
+        spine, report = validate_project(self.project_dir)
+        if spine is None or not report.valid:
+            raise ValueError(
+                "Spine validation failed: " + json.dumps(report.model_dump(mode="json"))
+            )
+        run = self._new_run(
+            spine, RunType.BUILD, self.cad_build.name, self.cad_build.version
+        )
+        run.metadata["cad_implementation"] = self.cad_build.implementation_name
+        self._write_run(run)
+        if hasattr(self.cad_build, "reset_run_metadata"):
+            self.cad_build.reset_run_metadata()
+        elif hasattr(self.cad_build, "run_metadata"):
+            self.cad_build.run_metadata = {}
+        try:
+            built = self._build_node(spine.root, spine, run)
+            artifact_dir = self.project_dir / "artifacts" / run.run_id
+            artifact_dir.mkdir(parents=True, exist_ok=True)
+            artifacts = self._copy_step_artifacts(built, artifact_dir)
+            geometry = built.world_geometry()
+            if geometry is not None:
+                mesh_path = artifact_dir / f"{spine.root.id}.mesh.json"
+                geometry.write(mesh_path)
+                artifacts.append(
+                    self._artifact(mesh_path, "geometry-exchange", "application/json")
+                )
+            usda_path = artifact_dir / f"{spine.root.id}.usda"
+            export_usda(
+                built, usda_path, run_id=run.run_id, spine_sha256=run.spine_sha256
+            )
+            artifacts.append(
+                self._artifact(usda_path, "openusd-usphysics", "text/usda")
+            )
+            gltf_path = artifact_dir / f"{spine.root.id}.gltf"
+            export_gltf(
+                built, gltf_path, run_id=run.run_id, spine_sha256=run.spine_sha256
+            )
+            artifacts.append(
+                self._artifact(gltf_path, "gltf-viewport", "model/gltf+json")
+            )
+            requirements_path = self.project_dir / "requirements.yaml"
+            self._write_requirements_view(spine, requirements_path)
+            artifacts_root = self.project_dir / "artifacts"
+            artifacts_root.mkdir(parents=True, exist_ok=True)
+            latest = artifacts_root / "latest"
+            staging = Path(
+                tempfile.mkdtemp(prefix=".latest.", suffix=".tmp", dir=artifacts_root)
+            )
+            backup: Path | None = None
+            try:
+                for artifact in artifacts:
+                    source = self.project_dir / artifact.path
+                    destination = staging / source.relative_to(artifact_dir)
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, destination)
+                if latest.exists() or latest.is_symlink():
+                    backup = artifacts_root / f".latest.bak.{uuid4().hex[:8]}"
+                    latest.rename(backup)
+                try:
+                    staging.rename(latest)
+                except Exception:
+                    if backup is not None and backup.exists() and not latest.exists():
+                        backup.rename(latest)
+                    raise
+                if backup is not None:
+                    shutil.rmtree(backup, ignore_errors=True)
+            except Exception:
+                if staging.exists():
+                    shutil.rmtree(staging, ignore_errors=True)
+                raise
+            run.metadata.update(getattr(self.cad_build, "run_metadata", {}))
+            run.outputs = artifacts
+            run.status = RunStatus.SUCCEEDED
+            run.verification_status = VerificationStatus.UNVERIFIED
+            run.finished_at = self._now()
+            run.metadata = {
+                **run.metadata,
+                "root_node": spine.root.id,
+                "artifact_dir": artifact_dir.relative_to(self.project_dir).as_posix(),
+            }
+            self._write_run(run)
+            build_view = {
+                "run_id": run.run_id,
+                "root": spine.root.id,
+                "artifacts": [
+                    artifact.model_dump(mode="json") for artifact in artifacts
+                ],
+            }
+            (self._run_dir(run.run_id) / "build.json").write_text(
+                json.dumps(build_view, indent=2) + "\n", encoding="utf-8"
+            )
+            return BuildOutcome(
+                spine=spine, run=run, built=built, artifact_dir=artifact_dir
+            )
+        except Exception as exc:
+            self._fail(run, exc)
+            raise
+
+    def build(self) -> dict[str, Any]:
+        outcome = self._build()
+        return {
+            "run_id": outcome.run.run_id,
+            "status": outcome.run.status.value,
+            "verification_status": outcome.run.verification_status.value,
+            "artifacts": [
+                artifact.model_dump(mode="json") for artifact in outcome.run.outputs
+            ],
+            "artifact_dir": outcome.artifact_dir.relative_to(
+                self.project_dir
+            ).as_posix(),
+        }
+
+    def list_adapters(self) -> list[str]:
+        return self.registry.names()
+
+    def probe_adapters(self, backend: str = "auto") -> list[dict[str, Any]]:
+        return self.registry.probe_all(backend=backend)
+
+    def run(
+        self,
+        adapter_name: str = "geometry_check",
+        *,
+        workshop_path: str | Path | None = None,
+        parameters: dict[str, Any] | None = None,
+        force_build: bool = False,
+        backend: str = "auto",
+    ) -> dict[str, Any]:
+        adapter = self.registry.get(adapter_name)
+        requires_build = force_build or getattr(adapter, "requires_build", True)
+        workshop: WorkshopProfile | None = None
+        resolved_workshop_path: Path | None = None
+        workshop_sha256: str | None = None
+        if workshop_path is not None:
+            workshop, resolved_workshop_path, workshop_sha256 = self._require_workshop(
+                workshop_path
+            )
+
+        ctx_params = dict(parameters or {})
+        if backend and "backend" not in ctx_params:
+            ctx_params["backend"] = backend
+        # Optional adapter preflight runs before CAD/build work.  Errors
+        # after run creation still follow the normal failed-run path below.
+        preflight = getattr(adapter, "preflight", None)
+        if callable(preflight):
+            preflight_spine, preflight_report = validate_project(self.project_dir)
+            if preflight_spine is None or not preflight_report.valid:
+                raise ValueError(
+                    "Spine validation failed: "
+                    + json.dumps(preflight_report.model_dump(mode="json"))
+                )
+            preflight(
+                parameters=ctx_params,
+                spine=preflight_spine,
+                project_dir=self.project_dir,
+            )
+
+        if requires_build:
+            outcome = self._build()
+            spine = outcome.spine
+        else:
+            outcome = None
+            validated_spine, report = validate_project(self.project_dir)
+            if validated_spine is None or not report.valid:
+                raise ValueError(
+                    "Spine validation failed: "
+                    + json.dumps(report.model_dump(mode="json"))
+                )
+            spine = validated_spine
+        run = self._new_run(
+            spine,
+            RunType.SOLVER,
+            adapter.name,
+            adapter.version,
+            workshop_sha256=workshop_sha256,
+            parameters=ctx_params,
+        )
+        try:
+            if outcome:
+                ctx_params["build_run_id"] = outcome.run.run_id
+            if resolved_workshop_path is not None:
+                ctx_params["workshop_path"] = str(resolved_workshop_path)
+            context = AdapterContext(
+                project_dir=self.project_dir,
+                run_dir=self._run_dir(run.run_id),
+                spine=spine,
+                build=outcome.built if outcome else None,
+                parameters=ctx_params,
+                workshop=workshop,
+                workshop_path=resolved_workshop_path,
+                workshop_sha256=workshop_sha256,
+            )
+            result = adapter.run(context)
+            run.command = result.command
+            run.metrics = result.metrics
+            run.requirement_results = result.requirement_results
+            run.outputs = result.artifacts
+            run.inputs = [*(outcome.run.outputs if outcome else []), *result.inputs]
+            run.metadata = {**run.metadata, **dict(result.metadata)}
+            if outcome:
+                run.metadata["build_run_id"] = outcome.run.run_id
+            run.status = RunStatus.SUCCEEDED
+            run.verification_status = VerificationStatus(
+                result.metadata.get("verification_status", "unverified")
+            )
+            run.finished_at = self._now()
+            self._write_run(run)
+            self._write_requirements_view(
+                spine,
+                self.project_dir / "requirements.yaml",
+                result.requirement_results,
+            )
+            return {
+                "run_id": run.run_id,
+                "build_run_id": outcome.run.run_id if outcome else None,
+                "adapter": run.adapter,
+                "status": run.status.value,
+                "verification_status": run.verification_status.value,
+                **(
+                    {"backend": run.metadata["backend"]}
+                    if "backend" in run.metadata
+                    else {}
+                ),
+                **(
+                    {"workshop_sha256": run.workshop_sha256}
+                    if run.workshop_sha256
+                    else {}
+                ),
+                "metrics": {
+                    key: value.model_dump(mode="json")
+                    for key, value in run.metrics.items()
+                },
+                "requirement_results": [
+                    value.model_dump(mode="json") for value in run.requirement_results
+                ],
+                "artifacts": [value.model_dump(mode="json") for value in run.outputs],
+                "metadata": run.metadata,
+            }
+        except Exception as exc:
+            self._fail(run, exc)
+            raise
+
+    def evaluate_workshop(
+        self, workshop_path: str | Path, *, build: bool = False
+    ) -> dict[str, Any]:
+        """Run dynamic workshop DFM, part splitting, BOM selection, make-vs-buy, and verification plan."""
+        run_result = self.run(
+            "workshop_dfm", workshop_path=workshop_path, force_build=build
+        )
+        report_artifact = next(
+            (a for a in run_result["artifacts"] if a["role"] == "workshop-dfm-report"),
+            None,
+        )
+        evaluation = (
+            json.loads(
+                (self.project_dir / report_artifact["path"]).read_text(encoding="utf-8")
+            )
+            if report_artifact is not None
+            else {}
+        )
+        return {
+            **run_result,
+            "workshop_id": evaluation.get("workshop_id"),
+            "workshop_name": evaluation.get("workshop_name"),
+            "evaluation": evaluation,
+        }
+
+    def generate_traveler(
+        self, workshop_path: str | Path, *, node_ids: list[str] | None = None
+    ) -> dict[str, Any]:
+        """Generate a Tier B human-in-the-loop measurement traveler from spine + workshop."""
+        spine, report = validate_project(self.project_dir)
+        if spine is None or not report.valid:
+            raise ValueError(
+                "Spine validation failed: " + json.dumps(report.model_dump(mode="json"))
+            )
+        workshop, _, workshop_sha256 = self._require_workshop(workshop_path)
+        traveler = build_measurement_traveler(
+            spine,
+            workshop,
+            spine_sha256=report.spine_sha256,
+            workshop_sha256=workshop_sha256,
+            node_ids=node_ids,
+        )
+        traveler_dir = self._run_dir(traveler.traveler_id)
+        traveler_dir.mkdir(parents=True, exist_ok=True)
+        traveler_path = traveler_dir / "traveler.json"
+        traveler_path.write_text(
+            json.dumps(traveler.model_dump(mode="json", exclude_none=True), indent=2)
+            + "\n",
+            encoding="utf-8",
+        )
+        artifact = self._artifact(
+            traveler_path, "measurement-traveler", "application/json"
+        )
+        return {
+            "traveler": traveler.model_dump(mode="json", exclude_none=True),
+            "artifact": artifact.model_dump(mode="json"),
+        }
+
+    def ingest_traveler_readings(
+        self,
+        traveler_id: str,
+        readings: list[dict[str, Any]],
+        *,
+        workshop_path: str | Path | None = None,
+        update_spine: bool = True,
+    ) -> dict[str, Any]:
+        """Ingest Tier B operator measurements into immutable provenance and node verification."""
+        traveler_path = self._run_dir(traveler_id) / "traveler.json"
+        if not traveler_path.is_file():
+            raise ValueError(
+                f"Unknown measurement traveler {traveler_id!r}; call eng_generate_traveler to create one."
+            )
+        traveler = MeasurementTraveler.model_validate(
+            json.loads(traveler_path.read_text(encoding="utf-8"))
+        )
+
+        spine, report = validate_project(self.project_dir)
+        if spine is None or not report.valid:
+            raise ValueError(
+                "Spine validation failed: " + json.dumps(report.model_dump(mode="json"))
+            )
+        workshop: WorkshopProfile | None = None
+        workshop_sha256 = traveler.workshop_sha256
+        if workshop_path is not None:
+            workshop, _, workshop_sha256 = self._require_workshop(workshop_path)
+
+        original_spine_hash = report.spine_sha256
+        run = self._new_run(
+            spine,
+            RunType.MEASUREMENT,
+            "human_traveler",
+            "0.1.0",
+            workshop_sha256=workshop_sha256,
+        )
+        try:
+            parsed_readings = [
+                TravelerReading.model_validate(item) for item in readings
+            ]
+            run_dir = self._run_dir(run.run_id)
+            evidence_path = run_dir / "traveler-readings.json"
+            evidence_rel = (
+                evidence_path.resolve().relative_to(self.project_dir).as_posix()
+            )
+
+            metrics, results, node_verification, warnings = evaluate_traveler_readings(
+                traveler,
+                parsed_readings,
+                workshop,
+                evidence_rel,
+            )
+            stale_traveler = traveler.spine_sha256 != original_spine_hash
+            if stale_traveler:
+                warnings.append(
+                    "Spine changed after this measurement traveler was generated"
+                )
+
+            evidence_payload = {
+                "run_id": run.run_id,
+                "traveler_id": traveler.traveler_id,
+                "workshop_id": traveler.workshop_id,
+                "workshop_sha256": workshop_sha256,
+                "traveler_spine_sha256": traveler.spine_sha256,
+                "measured_spine_sha256": original_spine_hash,
+                "stale_traveler": stale_traveler,
+                "readings": [
+                    r.model_dump(mode="json", exclude_none=True)
+                    for r in parsed_readings
+                ],
+                "requirement_results": [
+                    r.model_dump(mode="json", exclude_none=True) for r in results
+                ],
+                "node_verification": node_verification,
+                "warnings": warnings,
+            }
+            evidence_path.write_text(
+                json.dumps(evidence_payload, indent=2) + "\n", encoding="utf-8"
+            )
+            evidence_artifact = self._artifact(
+                evidence_path, "measurement-readings", "application/json"
+            )
+            traveler_artifact = self._artifact(
+                traveler_path, "measurement-traveler", "application/json"
+            )
+
+            if update_spine and node_verification:
+                results_by_req = {r.requirement_id: r for r in results}
+                for node, _ in walk_nodes(spine.root):
+                    nv = node_verification.get(node.id)
+                    if nv is None:
+                        continue
+                    for req in node.requirements:
+                        res = results_by_req.get(req.id)
+                        if res is None:
+                            continue
+                        merged_req_evidence = sorted(
+                            set(req.verification.evidence) | set(res.evidence)
+                        )
+                        req.verification = Verification(
+                            status=res.status,
+                            evidence=merged_req_evidence,
+                            last_run_id=run.run_id,
+                        )
+                    merged_node_evidence = sorted(
+                        set(node.verification.evidence) | set(nv["evidence"])
+                    )
+                    node.verification = Verification(
+                        status=VerificationStatus(nv["status"]),
+                        evidence=merged_node_evidence,
+                        last_run_id=run.run_id,
+                    )
+                candidate = validate_spine(spine, self.project_dir, self._spine_hash())
+                if not candidate.valid:
+                    raise ValueError(
+                        "Node verification provenance update failed validation: "
+                        + json.dumps(candidate.model_dump(mode="json"))
+                    )
+                write_spine(self.project_dir, spine)
+                run.spine_sha256 = self._spine_hash()
+
+            run.command = ["traveler", "ingest", traveler.traveler_id]
+            run.inputs = [traveler_artifact]
+            run.outputs = [evidence_artifact]
+            run.metrics = metrics
+            run.requirement_results = results
+            run.verification_status = VerificationStatus(
+                summarize_status([r.model_dump(mode="json") for r in results])
+                if results
+                else "unverified"
+            )
+            run.metadata = {
+                **run.metadata,
+                "traveler_id": traveler.traveler_id,
+                "traveler_spine_sha256": traveler.spine_sha256,
+                "workshop_id": traveler.workshop_id,
+                "stale_traveler": stale_traveler,
+                "warnings": warnings,
+                "node_verification": node_verification,
+            }
+            run.status = RunStatus.SUCCEEDED
+            run.finished_at = self._now()
+            self._write_run(run)
+            self._write_requirements_view(
+                spine, self.project_dir / "requirements.yaml", results
+            )
+            return {
+                "run_id": run.run_id,
+                "traveler_id": traveler.traveler_id,
+                "status": run.status.value,
+                "verification_status": run.verification_status.value,
+                "metrics": {
+                    key: value.model_dump(mode="json")
+                    for key, value in run.metrics.items()
+                },
+                "requirement_results": [
+                    value.model_dump(mode="json") for value in run.requirement_results
+                ],
+                "node_verification": node_verification,
+                "warnings": warnings,
+                "artifacts": [value.model_dump(mode="json") for value in run.outputs],
+            }
+        except Exception as exc:
+            self._fail(run, exc)
+            raise
+
+    def list_hardware_drivers(self) -> list[dict[str, Any]]:
+        return self.hardware_registry.describe()
+
+    def execute_hardware(
+        self,
+        workshop_path: str | Path,
+        equipment_id: str,
+        operation: str,
+        *,
+        parameters: dict[str, Any] | None = None,
+        approval: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Execute a Tier A hardware/instrument driver operation with safety limits & approval audit."""
+        spine, report = validate_project(self.project_dir)
+        if spine is None or not report.valid:
+            raise ValueError(
+                "Spine validation failed: " + json.dumps(report.model_dump(mode="json"))
+            )
+        workshop, _, workshop_sha256 = self._require_workshop(workshop_path)
+
+        equipment: InstrumentCapability | FabricationCapability | None = next(
+            (item for item in workshop.instruments if item.id == equipment_id), None
+        )
+        if equipment is None:
+            equipment = next(
+                (item for item in workshop.fabrication if item.id == equipment_id), None
+            )
+        if equipment is None:
+            valid_ids = sorted(
+                {item.id for item in workshop.instruments}
+                | {item.id for item in workshop.fabrication}
+            )
+            available = ", ".join(valid_ids) or "none"
+            raise HardwareError(
+                f"Unknown equipment id {equipment_id!r} in workshop {workshop.id!r} "
+                f"(valid equipment IDs: {available})"
+            )
+        if equipment.control is None:
+            raise HardwareError(
+                f"Equipment {equipment_id!r} has no automated control interface "
+                "(manual Tier B/C only; use eng_generate_traveler for guided Tier B measurements)"
+            )
+
+        driver = self.hardware_registry.get(equipment.control.driver)
+        run = self._new_run(
+            spine,
+            RunType.HARDWARE,
+            f"hardware:{driver.name}",
+            driver.version,
+            workshop_sha256=workshop_sha256,
+        )
+        try:
+            parsed_approval = (
+                HumanApproval.model_validate(approval) if approval is not None else None
+            )
+            ctx = HardwareExecutionContext(
+                project_dir=self.project_dir,
+                run_dir=self._run_dir(run.run_id),
+                workshop=workshop,
+                workshop_sha256=workshop_sha256,
+                equipment=equipment,
+                operation=operation,
+                parameters=dict(parameters or {}),
+                approval=parsed_approval,
+            )
+            result = driver.execute(ctx)
+            run.command = result.command
+            run.metrics = result.metrics
+            run.requirement_results = result.requirement_results
+            run.inputs = result.inputs
+            run.outputs = result.artifacts
+            run.metadata = {
+                **run.metadata,
+                **dict(result.metadata),
+                "workshop_id": workshop.id,
+                "equipment_id": equipment.id,
+                "operation": operation,
+                "actuates_hardware": result.actuates_hardware,
+                **(
+                    {"approved_by": parsed_approval.approver} if parsed_approval else {}
+                ),
+            }
+            run.status = RunStatus.SUCCEEDED
+            run.verification_status = (
+                VerificationStatus(
+                    summarize_status(
+                        [r.model_dump(mode="json") for r in result.requirement_results]
+                    )
+                )
+                if result.requirement_results
+                else VerificationStatus.UNVERIFIED
+            )
+            run.finished_at = self._now()
+            self._write_run(run)
+            return {
+                "run_id": run.run_id,
+                "equipment_id": equipment.id,
+                "driver": driver.name,
+                "tier": driver.tier.value,
+                "operation": operation,
+                "actuates_hardware": result.actuates_hardware,
+                "status": run.status.value,
+                "metrics": {
+                    key: value.model_dump(mode="json")
+                    for key, value in run.metrics.items()
+                },
+                "artifacts": [value.model_dump(mode="json") for value in run.outputs],
+                "raw_response": result.raw_response,
+            }
+        except Exception as exc:
+            self._fail(run, exc)
+            raise
+
+    def get_run(self, run_id: str) -> dict[str, Any]:
+        return self._read_run(run_id).model_dump(mode="json", exclude_none=True)
+
+    def update_node(self, node_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(patch, dict):
+            raise ValueError("Node patch must be a JSON object (dict)")
+        spine, report = validate_project(self.project_dir)
+        if spine is None or not report.valid:
+            issue_summary = "; ".join(
+                f"{issue.path}: {issue.message}" for issue in report.issues
+            )
+            raise ValueError(
+                f"Cannot edit an invalid spine ({issue_summary or 'validation failed'}); "
+                "run eng_validate and fix spine.yaml first."
+            )
+        node = find_node(spine.root, node_id)
+        if node is None:
+            available_nodes = ", ".join(
+                sorted(candidate.id for candidate, _ in walk_nodes(spine.root))
+            )
+            raise ValueError(
+                f"Unknown node {node_id!r} (available nodes: {available_nodes})"
+            )
+
+        def merge(old: Any, new: Any) -> Any:
+            if isinstance(old, dict) and isinstance(new, dict):
+                result = dict(old)
+                for key, value in new.items():
+                    if value is None:
+                        result.pop(key, None)
+                    else:
+                        result[key] = merge(result.get(key), value)
+                return result
+            return new
+
+        updated = Node.model_validate(merge(node.model_dump(mode="json"), patch))
+        if node_id == spine.root.id:
+            spine.root = updated
+        else:
+            for parent, _ in walk_nodes(spine.root):
+                for index, child in enumerate(parent.children):
+                    if child.id == node_id:
+                        parent.children[index] = updated
+                        break
+        # Validate the candidate in memory before replacing the authoritative file.
+        candidate_report = validate_spine(spine, self.project_dir, self._spine_hash())
+        if not candidate_report.valid:
+            raise ValueError(
+                "Spine edit failed validation: "
+                + json.dumps(candidate_report.model_dump(mode="json"))
+            )
+        write_spine(self.project_dir, spine)
+        return self.inspect()

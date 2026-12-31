@@ -1,0 +1,58 @@
+# Generated from spine.yaml; do not edit this review view.
+schema_version: 1
+source: spine.yaml
+requirements:
+- id: simulated_duration
+  description: The isolated dynamics run must reach the requested duration.
+  category: performance
+  metric: simulation.time
+  adapter: robotics_sim
+  operator: '>='
+  target:
+    value: 0.099
+    unit: s
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: pendulum_system
+  result:
+    requirement_id: simulated_duration
+    node_id: pendulum_system
+    status: pass
+    actual:
+      value: 0.10000000000000007
+      unit: second
+    target:
+      value: 0.099
+      unit: second
+    message: 'simulation.time: actual 0.1 second, target >= 0.099 second'
+    evidence:
+    - runs/20261227T123707544200Z-7e11ddfa/mujoco-report.json
+- id: finite_dynamics
+  description: Non-finite state is a failed dynamics result, never a pass.
+  category: safety
+  metric: simulation.finite
+  adapter: robotics_sim
+  operator: ==
+  target:
+    value: 1.0
+    unit: count
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: pendulum_system
+  result:
+    requirement_id: finite_dynamics
+    node_id: pendulum_system
+    status: pass
+    actual:
+      value: 1.0
+      unit: count
+    target:
+      value: 1.0
+      unit: count
+    message: 'simulation.finite: actual 1 count, target == 1 count'
+    evidence:
+    - runs/20261227T123707544200Z-7e11ddfa/mujoco-report.json

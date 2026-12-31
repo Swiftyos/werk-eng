@@ -1,0 +1,20 @@
+{
+  "name": "@engbench/sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./windows-sandbox-source": "./src/windows-sandbox-source.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node --import tsx --test --test-concurrency=2 \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@engbench/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@engbench/config": "workspace:*"
+  }
+}

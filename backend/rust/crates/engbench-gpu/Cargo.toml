@@ -1,0 +1,13 @@
+[package]
+name = "engbench-gpu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+engbench-lbm = { path = "../engbench-lbm" }
+
+[lints]
+workspace = true

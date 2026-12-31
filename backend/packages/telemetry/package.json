@@ -1,0 +1,17 @@
+{
+  "name": "@engbench/telemetry",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./os-info": "./src/os-info.ts",
+    "./posthog-node": "./src/posthog-node.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@engbench/config": "workspace:*"
+  }
+}

@@ -1,0 +1,8 @@
+runs/**
+!runs/*/
+!runs/*/run.json
+!runs/*/mujoco-report.json
+!runs/*/model.mjcf
+artifacts/**
+__pycache__/
+*.pyc

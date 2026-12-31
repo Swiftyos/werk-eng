@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "adapter": "mdo",
+  "crate": "engbench-rust-mdo",
+  "binary": "engbench-rust-mdo",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Optimization routines need generic evaluator boundaries and downstream MDO comparisons.",
+  "capabilities": [
+    {
+      "name": "cma_es",
+      "status": "not_ready",
+      "baseline_adapter": "mdo",
+      "auto": true,
+      "description": "cma es Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "moving_asymptotes",
+      "status": "not_ready",
+      "baseline_adapter": "mdo",
+      "auto": false,
+      "description": "moving asymptotes Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "topology_optimization",
+      "status": "not_ready",
+      "baseline_adapter": "mdo",
+      "auto": false,
+      "description": "topology optimization Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

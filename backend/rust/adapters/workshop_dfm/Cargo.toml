@@ -1,0 +1,16 @@
+[package]
+name = "engbench-rust-workshop-dfm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "engbench-rust-workshop-dfm"
+path = "src/main.rs"
+
+[dependencies]
+engbench-geometry = { path = "../../crates/engbench-geometry" }
+engbench-structures = { path = "../../crates/engbench-structures" }
+engbench-adapter = { path = "../../crates/engbench-adapter" }

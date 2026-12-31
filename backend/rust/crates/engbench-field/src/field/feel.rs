@@ -1,0 +1,2213 @@
+//! What a finished part feels, however it's pushed. It's solved once for each push on each place that holds something, and once for each way it can swing round. Any moment is then a sum of those answers.
+//! Nothing holds the part down. It floats, and whatever the pushes leave over speeds up its own mass, as it would in the air (inertia relief). Metres, newtons, pascals, kilograms.
+use super::*;
+
+/// What it's made of. `ok` is the stress it may bear, and `long` when that stays on for days. `across` is how well one printed layer holds on to the next, next to the stuff itself, and `up` the way the layers are stacked.
+#[derive(Clone, Copy, Debug)]
+pub struct Stuff {
+    pub e: f64,
+    pub nu: f64,
+    pub rho: f64,
+    pub ok: f64,
+    pub long: f64,
+    pub across: f64,
+    pub up: V3,
+    pub grain: Option<Grain>,
+}
+/// Wood is stiff along its grain, which runs along `way`, and `e` is how stiff. Across it it's only `soft` times as stiff, and it slides along itself with `slide` times that stiffness. Every way across is taken to be alike.
+#[derive(Clone, Copy, Debug)]
+pub struct Grain {
+    pub way: V3,
+    pub soft: f64,
+    pub slide: f64,
+}
+/// The test pieces that wood's strengths come from, as how much wood (m3), pulled evenly all through, would give way as easily as each of them does. `across` is pulled across its grain, and `along` is bent. `slid`: what it stands pulled across its grain, next to what it stands sliding along it. `pulled`: what it stands when all of it is pulled along its grain, next to what it stands bent.
+#[derive(Clone, Copy, Debug)]
+pub struct Tested {
+    pub across: f64,
+    pub along: f64,
+    pub slid: f64,
+    pub pulled: f64,
+}
+impl Stuff {
+    /** How stiff it is when it's pulled this way. */
+    fn stiff(&self, out: V3) -> f64 {
+        let Some(g) = self.grain else { return self.e };
+        let c = g.way.unit().dot(out.unit()).powi(2);
+        let s = 1.0 - c;
+        self.e / (c * c + s * s / g.soft + c * s * (1.0 / g.slide - 2.0 * self.nu))
+    }
+}
+/// A place where something pushes: an outline on the part's face, and how far behind it the push spreads. `out` points out of the part and `up` lies in the face. The outline's x is up x out, to the right as you look at the face.
+/// `foot`: it stands on the floor there, and this is how well it grips. `firm`: something stiff is screwed or glued on, so the place can shift and turn with it but can't change shape by itself.
+#[derive(Clone, Debug, Default)]
+pub struct Pad {
+    pub at: V3,
+    pub out: V3,
+    pub up: V3,
+    pub line: Vec<[f64; 2]>,
+    pub deep: f64,
+    pub foot: Option<f64>,
+    pub firm: bool,
+}
+/// What's between a firm pad and the stiff thing on it gives as much as this much of the part's own stuff would: washers, threads and faces that aren't quite flat. Our own figure.
+pub(super) const BED: f64 = 1e-3;
+/// What holds a part when somebody asks whether it bows out: every place that's pushed, or its feet, kept where they are but free to turn, or one place alone, held still for good.
+#[derive(Clone, Copy, Debug)]
+pub enum Base {
+    All,
+    Feet,
+    One(usize),
+}
+/// One frozen moment: pushes and twists on pads, each about its pad's own middle, and how it spins. Its own weight and speeding up are whatever those leave over, so `g` only matters to a part that stands on feet.
+#[derive(Clone, Debug, Default)]
+pub struct Case {
+    pub on: Vec<(usize, V3, V3)>,
+    pub spin: V3,
+    pub g: V3,
+    pub long: bool,
+}
+/// A round hole in wood: where the drill went in, which way, how deep and how wide.
+#[derive(Clone, Copy, Debug)]
+pub struct Hole {
+    pub at: V3,
+    pub way: V3,
+    pub deep: f64,
+    pub wide: f64,
+}
+/// How much of what splits wood round a hole shows when it's `n` bricks wide: 45% with one, 70% with two, 91% with four. Our own figures, fitted to 16 holes across sticks and into their ends, each worked out on fine bricks as well: `rough_bricks` in engine/tests/feel.rs.
+fn shows(n: f64) -> f64 {
+    1.0 - (-0.6 * n).exp()
+}
+/// The hardest-worked spot: how much of what the stuff may bear is used there, the stress, where it is, and whether it's the layers that would let go first.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Worst {
+    pub share: f64,
+    pub stress: f64,
+    pub at: V3,
+    pub layers: bool,
+}
+
+/// A push shared out over many points the way a stiff thing on springs shares it: evenly, and more to one side when it twists. Each point has its weight, and its weight times how far off the middle it is.
+pub(super) struct Spread {
+    pub(super) at: V3,
+    to: Vec<(u32, f64, V3)>,
+    inv: [[f64; 6]; 6],
+}
+impl Spread {
+    /// Nothing if all of it lies on one point or line, where it couldn't pass on a twist. `place` says where a point is.
+    pub(super) fn new(
+        at: V3,
+        to: Vec<(u32, f64, V3)>,
+        place: impl Fn(u32) -> V3,
+    ) -> Option<Spread> {
+        let mut a = [[0.0f64; 12]; 6];
+        for k in 0..6 {
+            let (p, t) = unit(k);
+            let (mut f, mut m) = (V3::ZERO, V3::ZERO);
+            for (q, w, x) in &to {
+                let g = p * *w + t.cross(*x);
+                f += g;
+                m += (place(*q) - at).cross(g);
+            }
+            for i in 0..3 {
+                a[i][k] = f.at(i);
+                a[3 + i][k] = m.at(i);
+            }
+            a[k][6 + k] = 1.0;
+        }
+        // Turned round by Gauss and Jordan, the biggest number first. A twist is a push times a length, so its rows are put on the same footing before they're compared.
+        let (w, j) = (a[0][0], (a[3][3] + a[4][4] + a[5][5]) / 3.0);
+        if !(w > 0.0 && j > 0.0) {
+            return None;
+        }
+        let s = |i: usize| if i < 3 { w } else { j };
+        let mut row = [0usize; 6];
+        let mut used = [false; 6];
+        for c in 0..6 {
+            let r = (0..6).filter(|r| !used[*r]).max_by(|p, q| {
+                (a[*p][c].abs() / (s(*p) * s(c)).sqrt())
+                    .total_cmp(&(a[*q][c].abs() / (s(*q) * s(c)).sqrt()))
+            })?;
+            if a[r][c].abs() < 1e-9 * (s(r) * s(c)).sqrt() {
+                return None;
+            }
+            used[r] = true;
+            row[c] = r;
+            let k = 1.0 / a[r][c];
+            for v in &mut a[r] {
+                *v *= k;
+            }
+            let own = a[r];
+            for (i, o) in a.iter_mut().enumerate() {
+                if i != r && o[c] != 0.0 {
+                    let k = o[c];
+                    for (o, v) in o.iter_mut().zip(&own) {
+                        *o -= k * v;
+                    }
+                }
+            }
+        }
+        let mut inv = [[0.0; 6]; 6];
+        for c in 0..6 {
+            inv[c].copy_from_slice(&a[row[c]][6..]);
+        }
+        Some(Spread { at, to, inv })
+    }
+    /// The even push and the turn that add up to this push and this twist about its middle.
+    pub(super) fn mix(&self, f: V3, m: V3) -> (V3, V3) {
+        let v = [f.x, f.y, f.z, m.x, m.y, m.z];
+        let r = |i: usize| (0..6).map(|k| self.inv[i][k] * v[k]).sum();
+        (v3(r(0), r(1), r(2)), v3(r(3), r(4), r(5)))
+    }
+    /// Adds what every point gets to a list of pushes.
+    pub(super) fn give(&self, (p, t): (V3, V3), b: &mut [f64], len: usize) {
+        for (q, w, x) in &self.to {
+            let f = p * *w + t.cross(*x);
+            let q = *q as usize;
+            b[q] += f.x;
+            b[len + q] += f.y;
+            b[2 * len + q] += f.z;
+        }
+    }
+    /// How far its middle moves and turns, given how every point does: the move that does the same work against any push.
+    pub(super) fn moved(&self, x: &[f64], len: usize) -> [f64; 6] {
+        let (mut p, mut t) = (V3::ZERO, V3::ZERO);
+        for (q, w, r) in &self.to {
+            let q = *q as usize;
+            let u = v3(x[q], x[len + q], x[2 * len + q]);
+            p += u * *w;
+            t += r.cross(u);
+        }
+        let v = [p.x, p.y, p.z, t.x, t.y, t.z];
+        std::array::from_fn(|k| (0..6).map(|i| self.inv[i][k] * v[i]).sum())
+    }
+}
+/// The k-th of six: a push along x, y or z, or a twist about it.
+fn unit(k: usize) -> (V3, V3) {
+    if k < 3 {
+        (V3::axis(k), V3::ZERO)
+    } else {
+        (V3::ZERO, V3::axis(k - 3))
+    }
+}
+/// One answer: the stress wherever it counts (xx of every point, then yy...), the hardest any point of each lot works either way round, how every point moves, and how every pad does.
+struct One {
+    s: Vec<f32>,
+    top: Vec<f32>,
+    x: Vec<f32>,
+    pads: Vec<[f64; 6]>,
+    /** What pushes on wood up to each row of points, all told: a push, and its twist about the middle. First the rows along its grain, then the two ways across it. */
+    behind: Vec<(V3, V3)>,
+    /** What it's the answer to, said in ways none of the earlier ones had, and in one way of its own. */
+    of: Vec<f64>,
+}
+/// Points looked at together. Most lots never come near the worst and can be passed over.
+const LOT: usize = 256;
+/// Solves a small set of sums that's the same both ways round, and leaves out whatever they say nothing about.
+fn least(mut a: Vec<f64>, b: &[f64]) -> Vec<f64> {
+    let n = b.len();
+    for i in 0..n {
+        for j in 0..i {
+            let v = 0.5 * (a[i * n + j] + a[j * n + i]);
+            a[i * n + j] = v;
+            a[j * n + i] = v;
+        }
+    }
+    let (val, vec) = engbench_numerics::sym::eigen(&a, n);
+    let big = val.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let mut o = vec![0.0; n];
+    for k in 0..n {
+        if val[k].abs() < 1e-9 * big {
+            continue;
+        }
+        let t: f64 = (0..n).map(|i| vec[i * n + k] * b[i]).sum::<f64>() / val[k];
+        for i in 0..n {
+            o[i] += t * vec[i * n + k];
+        }
+    }
+    o
+}
+
+/// What's been worked out so far for one moment, lot by lot.
+struct Look {
+    v: Vec<f32>,
+    when: Vec<u32>,
+    now: u32,
+}
+
+pub struct Feel {
+    p: Press,
+    stuff: Stuff,
+    /** The cubes' own directions, as rows, and the middle of the part's mass, from which everything here is measured. */
+    turn: M3,
+    mid: V3,
+    lo: V3,
+    /** How big a cube is along x, y and z. In wood it's a brick, longer along the grain, which is x. */
+    step: V3,
+    pads: Vec<Spread>,
+    body: Spread,
+    pub kg: f64,
+    pub h: f64,
+    /** Every solve's rounds, added up. */
+    pub rounds: usize,
+    pub cubes: usize,
+    /** Points that have any of the part round them. */
+    live: Vec<u32>,
+    /** Points whose stress means something, how much of the part is round each, and how far it goes on along x, y and z, in cubes. */
+    ids: Vec<u32>,
+    slot: Vec<u32>,
+    round: Vec<f32>,
+    runs: Vec<[f32; 3]>,
+    /** Wood, sawn through all the way along, in each of its three directions. */
+    cuts: Vec<Cut>,
+    /** How many times harder each point is really pulled than it seems, beside a hole that's narrow next to the bricks. */
+    rough: Vec<f32>,
+    /** From each point to the part's real skin, in cubes, for points that lie near it, and how much more than the point a plain bend could work there. */
+    skin: Vec<[f32; 3]>,
+    more: Vec<f32>,
+    had: Vec<One>,
+    ways: Vec<Vec<f64>>,
+    feet: Vec<(usize, f64)>,
+    /** Half as long as the part is, about: what a twist is measured against. */
+    long: f64,
+    spot: f64,
+    tol: f64,
+}
+impl Feel {
+    /// `skin` is a closed shape in metres, `cell` about how big the cubes should be. `spot` is how wide a hard-worked spot has to be to count. `fill` is for a print that isn't solid: how thick its walls are, and how full its middle is.
+    pub fn new(
+        skin: &Mesh,
+        cell: f64,
+        stuff: Stuff,
+        pads: &[Pad],
+        fill: Option<(f64, f64)>,
+        spot: f64,
+    ) -> Result<Feel, String> {
+        let (volume, mid, _) = skin.bulk();
+        if !(volume > 0.0) {
+            return Err("The shape is empty, or its skin is inside out.".into());
+        }
+        let turn = frame(skin, stuff.grain.map(|g| g.way))?;
+        if stuff.grain.is_some() && fill.is_some() {
+            return Err("Something with a grain can't be hollow inside.".into());
+        }
+        // Wood is drawn `a` times as long along its grain. There it's about as stiff every way, and that's what gets cut into cubes: see `Wood::squeezed`. Everything else here is in real metres.
+        let law = match stuff.grain {
+            Some(g) => Some(
+                Wood::new(stuff.e, stuff.nu, g.soft, g.slide)
+                    .ok_or("Nothing with a grain can be as stiff and as soft as that.")?,
+            ),
+            None => None,
+        };
+        let mut own = Mesh {
+            v: skin.v.iter().map(|p| turn * (*p - mid)).collect(),
+            t: skin.t.clone(),
+        };
+        let (h, step, lo, n) = if let Some(g) = stuff.grain {
+            bricks(&own, cell, g.soft.powf(0.25))
+        } else {
+            let (h, lo, n) = fit(&own, cell, false, false);
+            (h, v3(h, h, h), lo, n)
+        };
+        let a = h / step.x;
+        let short = v3(lo.x * a, lo.y, lo.z);
+        let cuts = if law.is_some() {
+            sawn(&own, lo, step, n)
+        } else {
+            vec![]
+        };
+        if law.is_some() {
+            for v in &mut own.v {
+                v.x *= a;
+            }
+        }
+        if n.iter().map(|v| *v as f64).product::<f64>() > 8e6 {
+            return Err("The cubes are too small for a part this size.".into());
+        }
+        let mut there = share(&own, n, h, short, 3);
+        for v in &mut there {
+            if *v < 0.04 {
+                *v = 0.0;
+            }
+        }
+        whole(&mut there, n)?; // a lump hanging on by next to nothing is as good as loose
+        let deep = Field::of(&own, n.map(|v| v + 1), h, short, 2.5, true);
+        let (stiff, mut heavy) = match fill {
+            Some((wall, full)) if full < 0.995 => {
+                let deep = deep.sample(n, h, short);
+                let mix = |full: f32| {
+                    there
+                        .iter()
+                        .zip(&deep)
+                        .map(|(t, d)| {
+                            let w = ((wall as f32 + d) / h as f32 + 0.5).clamp(0.0, 1.0);
+                            t * (w + (1.0 - w) * full)
+                        })
+                        .collect::<Vec<f32>>()
+                };
+                (mix((full * full) as f32), mix(full as f32))
+            }
+            _ => (there.clone(), there.clone()),
+        };
+        let real = volume / (there.iter().map(|v| *v as f64).sum::<f64>() * step.x * h * h);
+        for v in &mut heavy {
+            *v *= real as f32;
+        }
+        let mut p = if let Some(w) = law {
+            Press::wood(n, h, w, a, stuff.e, &stiff)
+        } else {
+            Press::new(n, h, stuff.e, stuff.nu, &stiff)
+        };
+        p.there(&there);
+        let g = &p.ls[0];
+        let (sx, sy, from) = (g.sx, g.sy, g.at(0, 0, 0));
+        let place = |q: u32| {
+            let q = q as usize - from;
+            lo + v3(
+                (q % sy % sx) as f64 * step.x,
+                (q % sy / sx) as f64 * h,
+                (q / sy) as f64 * h,
+            )
+        };
+        let cs = g.corners();
+        // Its mass, shared out to the corners of every cube so that both its pull and its swing come out exactly.
+        let mut all: Vec<(f64, V3)> = vec![(0.0, V3::ZERO); g.len];
+        for k in 0..n[2] {
+            for j in 0..n[1] {
+                for i in 0..n[0] {
+                    let m = heavy[(k * n[1] + j) * n[0] + i] as f64;
+                    if m == 0.0 {
+                        continue;
+                    }
+                    let m = m * stuff.rho * step.x * h * h / 8.0;
+                    let c = lo
+                        + v3(
+                            (i as f64 + 0.5) * step.x,
+                            (j as f64 + 0.5) * h,
+                            (k as f64 + 0.5) * h,
+                        );
+                    let q = g.at(i, j, k);
+                    for (b, o) in cs.iter().enumerate() {
+                        let s = |a: usize| {
+                            if b >> a & 1 == 1 {
+                                step.at(a) / 6.0
+                            } else {
+                                -step.at(a) / 6.0
+                            }
+                        };
+                        let v = &mut all[q + o];
+                        v.0 += m;
+                        v.1 += (c + v3(s(0), s(1), s(2))) * m;
+                    }
+                }
+            }
+        }
+        let body = Spread::new(
+            V3::ZERO,
+            all.iter()
+                .enumerate()
+                .filter(|(_, v)| v.0 > 0.0)
+                .map(|(q, v)| (q as u32, v.0, v.1))
+                .collect(),
+            place,
+        )
+        .ok_or("There's nothing in the shape.")?;
+        let kg = body.to.iter().map(|t| t.1).sum();
+        let live: Vec<u32> = body.to.iter().map(|t| t.0).collect();
+        let feet = pads
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| p.foot.map(|m| (i, m)))
+            .collect();
+        let mut ties = vec![];
+        let pads: Vec<Spread> = pads
+            .iter()
+            .enumerate()
+            .map(|(i, q)| {
+                let (at, out, up) = (turn * (q.at - mid), (turn * q.out).unit(), turn * q.up);
+                let up = (up - out * up.dot(out)).unit();
+                reach(q, at, out, up, &there, n, step, lo, g)
+                    .and_then(|(to, area)| {
+                        if q.firm {
+                            ties.extend(firm(&to, stuff.stiff(q.out) * area / BED, place));
+                        }
+                        Spread::new(at, to, place)
+                    })
+                    .ok_or(format!("There's nothing solid where hold {} is.", i + 1))
+            })
+            .collect::<Result<_, _>>()?;
+        let long = 0.5 * live.iter().map(|q| place(*q).norm()).fold(h, f64::max);
+        let cubes = there.iter().filter(|v| **v > 0.0).count();
+        let round = p.body(&vec![]);
+        let ids: Vec<u32> = p.counts(&round).into_iter().map(|i| i as u32).collect();
+        let mut slot = vec![u32::MAX; round.len()];
+        for (s, i) in ids.iter().enumerate() {
+            slot[*i as usize] = s as u32;
+        }
+        let mut runs = vec![[0.0f32; 3]; round.len()];
+        for (a, s) in [1, sx, sy].into_iter().enumerate() {
+            for i in s..round.len() {
+                if round[i] > 0.0 {
+                    runs[i][a] = if round[i - s] > 0.0 {
+                        runs[i - s][a] + 1.0
+                    } else {
+                        0.0
+                    };
+                }
+            }
+            for i in (0..round.len() - s).rev() {
+                if round[i] > 0.0 && round[i + s] > 0.0 {
+                    runs[i][a] = runs[i + s][a];
+                }
+            }
+        }
+        let (mut skin, mut more) = (vec![], vec![]);
+        let far = [1, n[0] + 1, (n[0] + 1) * (n[1] + 1)];
+        for i in &ids {
+            let q = *i as usize - g.at(0, 0, 0);
+            let c = [q % sy % sx, q % sy / sx, q / sy];
+            let o = c[0] + c[1] * far[1] + c[2] * far[2];
+            let d = deep.v[o] as f64 / h;
+            let mut u = V3::ZERO;
+            for a in 0..3 {
+                let (a0, a1) = (
+                    if c[a] > 0 {
+                        deep.v[o - far[a]]
+                    } else {
+                        deep.v[o]
+                    },
+                    if c[a] < n[a] {
+                        deep.v[o + far[a]]
+                    } else {
+                        deep.v[o]
+                    },
+                );
+                u += V3::axis(a) * (a1 - a0) as f64;
+            }
+            let near = d.abs() < 1.0;
+            let (out, mut d, mut run) = (u.unit(), d, runs[*i as usize]);
+            let mut u = if near { out * -d } else { V3::ZERO };
+            if law.is_some() {
+                run[0] /= a as f32;
+                let k = 1.0 / v3(a * out.x, out.y, out.z).norm().max(1e-9);
+                u = v3(a * a * u.x, u.y, u.z) * (k * k);
+                d *= k;
+            } // the nearest skin in the short drawing, taken to where it's nearest in the real one
+            skin.push([u.x as f32, u.y as f32, u.z as f32]);
+            let t = run.iter().copied().fold(f32::INFINITY, f32::min).max(1.0);
+            more.push(if near && d < 0.0 {
+                1.0 + 2.0 * -d as f32 / t
+            } else {
+                1.0
+            });
+        }
+        let (round, runs) = (
+            ids.iter().map(|i| round[*i as usize]).collect(),
+            ids.iter().map(|i| runs[*i as usize]).collect(),
+        );
+        p.tie(ties);
+        Ok(Feel {
+            p,
+            stuff,
+            turn,
+            mid,
+            lo,
+            step,
+            pads,
+            body,
+            kg,
+            h,
+            rounds: 0,
+            cubes,
+            rough: vec![1.0; ids.len()],
+            live,
+            ids,
+            slot,
+            round,
+            runs,
+            cuts,
+            skin,
+            more,
+            had: vec![],
+            ways: vec![],
+            feet,
+            long,
+            spot,
+            tol: 1e-7,
+        })
+    }
+    /// The pushes on every point for a mix of pushes and twists on the pads and of ways to swing round (six numbers for each pad, then wx2, wy2, wz2, wx wy, wx wz, wy wz). Its own mass takes what's left over, so it all adds up to nothing.
+    fn load(&self, l: &[f64]) -> Vec<f64> {
+        let len = self.p.ls[0].len;
+        let mut b = vec![0.0f64; len * 3];
+        let (mut f, mut m) = (V3::ZERO, V3::ZERO);
+        let k = self.pads.len() * 6;
+        for (pad, v) in self.pads.iter().zip(l.chunks_exact(6)) {
+            if v.iter().any(|v| *v != 0.0) {
+                let (p, t) = (V3::from(v), V3::from(&v[3..]));
+                pad.give(pad.mix(p, t), &mut b, len);
+                f += p;
+                m += t + pad.at.cross(p);
+            }
+        }
+        let w = &l[k..];
+        if w.iter().any(|v| *v != 0.0) {
+            let all = w[0] + w[1] + w[2];
+            let a = M3(
+                v3(all - w[0], -w[3], -w[4]),
+                v3(-w[3], all - w[1], -w[5]),
+                v3(-w[4], -w[5], all - w[2]),
+            );
+            let g = &self.p.ls[0];
+            for (q, _, x) in &self.body.to {
+                let v = a * *x;
+                let q = *q as usize;
+                b[q] += v.x;
+                b[len + q] += v.y;
+                b[2 * len + q] += v.z;
+                f += v;
+                m += self.place(g, q).cross(v);
+            }
+        }
+        let (p, t) = self.body.mix(f, m);
+        self.body.give((-p, -t), &mut b, len);
+        b
+    }
+    fn place(&self, g: &Grid, q: usize) -> V3 {
+        let q = q - g.at(0, 0, 0);
+        self.lo
+            + v3(
+                (q % g.sy % g.sx) as f64 * self.step.x,
+                (q % g.sy / g.sx) as f64 * self.step.y,
+                (q / g.sy) as f64 * self.step.z,
+            )
+    }
+    /// Says each of these loads as a mix of answers, and works out as many more answers as that takes. Ten moments take ten answers at the most, however many holds there are, and a thousand no more than there are ways to push it.
+    /// Hardest to say first. One that's mostly new is solved as it stands, so a gentle moment never comes out as the small difference of two rough ones. Of one that's mostly old only what's new is solved.
+    fn mixes(&mut self, loads: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, String> {
+        let k = self.pads.len() * 6;
+        let arm = self.long;
+        let scale: Vec<f64> = (0..k + 6)
+            .map(|i| {
+                if i >= k {
+                    self.kg * arm
+                } else if i % 6 < 3 {
+                    1.0
+                } else {
+                    1.0 / arm
+                }
+            })
+            .collect();
+        let size = |v: &[f64]| v.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+        let all: Vec<Vec<f64>> = loads
+            .iter()
+            .map(|l| l.iter().zip(&scale).map(|(v, s)| v * s).collect())
+            .collect();
+        let sizes: Vec<f64> = all.iter().map(|l| size(l)).collect();
+        let mut left = all.clone();
+        let mut said = vec![vec![]; all.len()];
+        let mut n = 0;
+        loop {
+            for ((l, s), z) in left.iter_mut().zip(&mut said).zip(&sizes) {
+                if *z > 0.0 {
+                    for w in &self.ways[n..] {
+                        let c = dot(l, w);
+                        s.push(c);
+                        for (l, w) in l.iter_mut().zip(w) {
+                            *l -= c * w;
+                        }
+                    }
+                } else {
+                    s.resize(self.ways.len(), 0.0);
+                }
+            }
+            n = self.ways.len();
+            let new = |i: usize| {
+                if sizes[i] > 0.0 {
+                    size(&left[i]) / sizes[i]
+                } else {
+                    0.0
+                }
+            };
+            let Some(i) = (0..all.len())
+                .map(|i| (i, new(i)))
+                .fold(None, |m: Option<(usize, f64)>, x| {
+                    if x.1 > m.map_or(1e-7, |m| m.1 * 1.001) {
+                        Some(x)
+                    } else {
+                        m
+                    }
+                })
+                .map(|x| x.0)
+            else {
+                break;
+            };
+            let mut way = left[i].clone();
+            for w in &self.ways {
+                let c = dot(&way, w);
+                for (v, w) in way.iter_mut().zip(w) {
+                    *v -= c * w;
+                }
+            }
+            let z = size(&way);
+            for v in &mut way {
+                *v /= z;
+            }
+            let whole = new(i) > 0.3;
+            let l: Vec<f64> = if whole {
+                all[i].iter().map(|v| v / sizes[i]).collect()
+            } else {
+                way.clone()
+            };
+            let of: Vec<f64> = if whole {
+                self.ways.iter().chain([&way]).map(|w| dot(&l, w)).collect()
+            } else {
+                (0..n).map(|_| 0.0).chain([1.0]).collect()
+            };
+            let b = self.load(
+                &l.iter()
+                    .zip(&scale)
+                    .map(|(v, s)| v / s)
+                    .collect::<Vec<f64>>(),
+            );
+            let mut one = self.answer(&b)?;
+            one.of = of;
+            self.had.push(one);
+            self.ways.push(way);
+        }
+        Ok(said
+            .into_iter()
+            .map(|mut y| {
+                for i in (0..n).rev() {
+                    let of = &self.had[i].of;
+                    let c = y[i] / of[i];
+                    for (y, o) in y[..i].iter_mut().zip(of) {
+                        *y -= c * o;
+                    }
+                    y[i] = c;
+                }
+                y
+            })
+            .collect())
+    }
+    fn answer(&mut self, b: &[f64]) -> Result<One, String> {
+        let len = self.p.ls[0].len;
+        if self.run(b, self.tol, 300) > 1e-2 {
+            return Err("Some of it hangs by next to nothing.".into());
+        }
+        let s = self.p.stresses();
+        let n = self.ids.len();
+        let mut o = vec![0.0f32; n * 6];
+        let mut top = vec![0.0f32; n.div_ceil(LOT)];
+        let (k, up) = self.bond();
+        for (i, q) in self.ids.iter().enumerate() {
+            let v = &s[*q as usize];
+            for k in 0..6 {
+                o[k * n + i] = v[k];
+            }
+            let t = &mut top[i / LOT];
+            *t = t.max(
+                Press::across(v, k, up).max(Press::across(&v.map(|x| -x), k, up)) * self.more[i],
+            );
+        }
+        Ok(One {
+            s: o,
+            top,
+            x: (0..3)
+                .flat_map(|d| self.live.iter().map(move |q| d * len + *q as usize))
+                .map(|i| self.p.x[i] as f32)
+                .collect(),
+            pads: self.pads.iter().map(|p| p.moved(&self.p.x, len)).collect(),
+            behind: self.behind(b),
+            of: vec![],
+        })
+    }
+    /// Adds up what pushes on wood, from one side of it to the other. Sawn through between two rows, it has to hold on to just what's behind the cut.
+    fn behind(&self, b: &[f64]) -> Vec<(V3, V3)> {
+        if self.cuts.is_empty() {
+            return vec![];
+        }
+        let g = &self.p.ls[0];
+        let mut o = [0, 1, 2].map(|w| vec![(V3::ZERO, V3::ZERO); g.n[w] + 1]);
+        for q in &self.live {
+            let q = *q as usize;
+            let f = v3(b[q], b[g.len + q], b[2 * g.len + q]);
+            let m = self.place(g, q).cross(f);
+            let i = q - g.at(0, 0, 0);
+            for (o, i) in o
+                .iter_mut()
+                .zip([i % g.sy % g.sx, i % g.sy / g.sx, i / g.sy])
+            {
+                o[i].0 += f;
+                o[i].1 += m;
+            }
+        }
+        for o in &mut o {
+            for i in 1..o.len() {
+                let p = o[i - 1];
+                o[i].0 += p.0;
+                o[i].1 += p.1;
+            }
+        }
+        o.concat()
+    }
+    /// Works out how far every point goes when it's pushed like this, less whatever the whole part drifted and turned by, and tells what may still be missing. The solver counts pushes and moves along a grain its own way (`Press::wood`), and only in here.
+    fn run(&mut self, b: &[f64], tol: f64, most: usize) -> f64 {
+        let len = self.p.ls[0].len;
+        let a = self.p.wood.map(|w| w.1);
+        if let Some(a) = a {
+            let mut b = b.to_vec();
+            for v in &mut b[..len] {
+                *v *= a;
+            }
+            self.p.now(&b, None);
+        } else {
+            self.p.now(b, None);
+        }
+        let (n, left) = self.p.solve(tol, most);
+        self.rounds += n;
+        if let Some(a) = a {
+            for v in &mut self.p.x[..len] {
+                *v *= a;
+            }
+        }
+        self.steady();
+        left
+    }
+    /// Takes out whatever the whole part drifted and turned by.
+    fn steady(&mut self) {
+        let len = self.p.ls[0].len;
+        let m = self.body.moved(&self.p.x, len);
+        let (u, t) = (v3(m[0], m[1], m[2]), v3(m[3], m[4], m[5]));
+        for q in &self.live {
+            let q = *q as usize;
+            let r = u + t.cross(self.place(&self.p.ls[0], q));
+            for d in 0..3 {
+                self.p.x[d * len + q] -= r.at(d);
+            }
+        }
+    }
+    /// A moment as pushes and twists on the pads and ways to swing round, along the cubes' own directions.
+    fn parts(&self, c: &Case) -> Vec<f64> {
+        let mut o = vec![0.0f64; self.pads.len() * 6 + 6];
+        for (i, f, m) in &c.on {
+            let (f, m) = (self.turn * *f, self.turn * *m);
+            for k in 0..3 {
+                o[i * 6 + k] += f.at(k);
+                o[i * 6 + 3 + k] += m.at(k);
+            }
+        }
+        let w = self.turn * c.spin;
+        for (k, (a, b)) in [(0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2)]
+            .into_iter()
+            .enumerate()
+        {
+            o[self.pads.len() * 6 + k] += w.at(a) * w.at(b);
+        }
+        o
+    }
+    /// The same moments as mixes of answers, with what the floor pushes back put in.
+    fn said(&mut self, cases: &[Case]) -> Result<Vec<Vec<f64>>, String> {
+        let mut l: Vec<Vec<f64>> = cases.iter().map(|c| self.parts(c)).collect();
+        if !self.feet.is_empty() {
+            let up: Vec<V3> = cases
+                .iter()
+                .map(|c| self.turn * c.g.unit() * -1.0)
+                .collect();
+            let mut first = l.clone();
+            for (c, u) in cases.iter().zip(&up) {
+                if first.len() == cases.len() || c.g.unit() != cases[0].g.unit() {
+                    first.extend(self.lift(*u));
+                }
+            }
+            self.mixes(&first)?;
+            l = cases
+                .iter()
+                .map(|c| self.stand(c).map(|c| self.parts(&c)))
+                .collect::<Result<_, _>>()?;
+        }
+        self.mixes(&l)
+    }
+    /// A push straight up on each foot in turn.
+    fn lift(&self, up: V3) -> Vec<Vec<f64>> {
+        self.feet
+            .iter()
+            .map(|(i, _)| {
+                let mut l = vec![0.0; self.pads.len() * 6 + 6];
+                for k in 0..3 {
+                    l[i * 6 + k] = up.at(k);
+                }
+                l
+            })
+            .collect()
+    }
+    /// How far pad `i` moves and turns in a mix.
+    fn goes(&self, mix: &[f64], i: usize) -> [f64; 6] {
+        std::array::from_fn(|k| {
+            mix.iter()
+                .zip(&self.had)
+                .map(|(w, o)| w * o.pads[i][k])
+                .sum()
+        })
+    }
+    /// The hardest-worked spot in each of these moments.
+    pub fn worst(&mut self, cases: &[Case]) -> Result<Vec<Worst>, String> {
+        let l = self.said(cases)?;
+        let n = self.ids.len();
+        let mut look = Look {
+            v: vec![0.0; n],
+            when: vec![0; n.div_ceil(LOT)],
+            now: 0,
+        };
+        Ok(l.iter()
+            .zip(cases)
+            .map(|(l, c)| {
+                let mut w = self.sum(l, &mut look);
+                if c.long {
+                    w.share *= self.stuff.ok / self.stuff.long;
+                }
+                w
+            })
+            .collect())
+    }
+    /// Says where there are round holes. With few bricks across one, the wood round it looks slower to split than it is, and `gives` puts that right within a hole's width of its side, or a whole brick if that's further.
+    pub fn bored(&mut self, holes: &[Hole]) {
+        let l: Vec<(V3, V3, Hole)> = holes
+            .iter()
+            .map(|h| {
+                (
+                    self.turn * (h.at - self.mid),
+                    (self.turn * h.way).unit(),
+                    *h,
+                )
+            })
+            .collect();
+        self.rough = self
+            .ids
+            .iter()
+            .map(|i| {
+                let p = self.place(&self.p.ls[0], *i as usize);
+                l.iter()
+                    .filter(|(at, way, h)| {
+                        let r = p - *at;
+                        let t = r.dot(*way);
+                        let off = (r - *way * t.clamp(0.0, h.deep)).abs();
+                        let past =
+                            V3::from(&[0, 1, 2].map(|k| (off.at(k) - 0.5 * h.wide).max(0.0)));
+                        past.norm() < h.wide || (0..3).all(|k| past.at(k) < 1.001 * self.step.at(k))
+                    })
+                    .map(|(_, _, h)| (1.0 / shows(h.wide / self.h)) as f32)
+                    .fold(1.0, f32::max)
+            })
+            .collect();
+    }
+    /// How near wood is to giving way in each of these moments: to splitting along its grain, and to breaking across it. Each is what the wood in the test piece would have to feel, pulled evenly all through, to give way as easily (Pa), and where it's worst.
+    /// It gives way at its weakest spot, and more wood has more of those. So a small bit stands more than a big one, and what counts isn't the highest pull but its fifth power, added up over all the wood that's pulled. The edge of a hole has a high pull and next to no wood, and one sum weighs up the two.
+    /// Where pins push across the grain, German practice lets solid wood stand more by a fifth root too, just like glued beams, though of the area that's pulled (Aicher and Finn, Otto-Graf-Journal 16, 2005, equation 10). Here it's of how much wood that is, and 22 beams that were split with a pin bear it out: `pins_across_the_grain` in engine/tests/feel.rs. Small clear pieces that are pulled evenly gain less: Barrett found the 7.7th root (Wood and Fiber 6(2), 1974). By that one, this sum would have split the same 22 at 0.63 of what it took.
+    /// Along the grain the fifth power is ours, for a bit that bends by itself, like the prong of a fork. The code goes by how deep wood is there and not by how much there is (3.2).
+    /// Neither sum may be kinder than the code's own for wood that's pulled or bent evenly, right through a stick, where sawn wood gets nothing extra for being small: see `held`. Alone, they would be: `beams_that_bend_at_a_hole` and `sawn_wood_gets_nothing_extra` in engine/tests/feel.rs.
+    pub fn gives(&mut self, cases: &[Case], t: Tested) -> Result<Vec<[(f64, V3); 2]>, String> {
+        if self.stuff.grain.is_none() {
+            return Err("Only something with a grain splits along it.".into());
+        }
+        let l = self.said(cases)?;
+        let size = self.step.x * self.step.y * self.step.z / 8.0;
+        let slid = (t.slid * t.slid) as f32;
+        Ok(l.iter()
+            .map(|c| {
+                let (mut sum, mut top) = ([0.0f64; 2], [(0.0f32, 0usize); 2]);
+                for l in 0..self.ids.len().div_ceil(LOT) {
+                    let (m, s) = self.mixed(c, l);
+                    for i in 0..m {
+                        let j = l * LOT + i;
+                        for (k, v) in [
+                            torn(&std::array::from_fn(|k| s[k][i]), slid) * self.rough[j],
+                            s[0][i].max(0.0),
+                        ]
+                        .into_iter()
+                        .enumerate()
+                        {
+                            sum[k] += self.round[j] as f64 * (v as f64).powi(5);
+                            if v > top[k].0 {
+                                top[k] = (v, j);
+                            }
+                        }
+                    }
+                }
+                std::array::from_fn(|k| {
+                    (
+                        (sum[k] * size / [t.across, t.along][k]).powf(0.2),
+                        self.mid
+                            + self
+                                .turn
+                                .inv(self.place(&self.p.ls[0], self.ids[top[k].1] as usize)),
+                    )
+                })
+            })
+            .zip(&l)
+            .map(|(mut o, c): ([(f64, V3); 2], _)| {
+                for (o, held) in o.iter_mut().zip(self.held(c, t.pulled)) {
+                    if held.0 > o.0 {
+                        *o = held;
+                    }
+                }
+                o
+            })
+            .collect())
+    }
+    /// The hardest that any cut right through it has to hold on, by the code's own sums for a whole stick. First for cuts along the grain, where it would split: how hard a test piece would have to be pulled across its grain to be as near giving way (Pa), and where it's pulled most. Then for cuts across the grain, where it would break: how hard a test piece would have to be bent.
+    /// What counts is the wood that's left beside a hole (Eurocode 5, 5.2). Along the grain, wood that's pulled all through stands less than wood that's bent, and the two add up, each next to its own limit (6.2.3). Across it there's one limit for both, and sawn wood gets nothing extra for being small (6.4.3). Bending counts on whichever side it's worse, squeezed or pulled.
+    /// Being squashed isn't looked at here: the frame's own proof holds that to the same limit as bending. And a notch cut into the pulled edge itself is worse than this makes it. 22 timbers with one kept 0.78 of their strength, and this says 0.87.
+    fn held(&self, c: &[f64], pulled: f64) -> [(f64, V3); 2] {
+        let all: Vec<(V3, V3)> = (0..self.had.first().map_or(0, |o| o.behind.len()))
+            .map(|i| {
+                c.iter()
+                    .zip(&self.had)
+                    .fold((V3::ZERO, V3::ZERO), |s, (w, o)| {
+                        (s.0 + o.behind[i].0 * *w, s.1 + o.behind[i].1 * *w)
+                    })
+            })
+            .collect();
+        let mut top = [(0.0, self.mid); 2];
+        if all.is_empty() {
+            return top;
+        }
+        for s in &self.cuts {
+            let (f, m) = all[s.row];
+            let (f, m) = (led(f, s.way), led(m, s.way));
+            let m = s.at.cross(f) - m;
+            let [a, b, d] = s.bends;
+            let (y, z) = (b * m.y - a * m.z, d * m.y - b * m.z);
+            let (mut most, mut least, mut at) = (0.0f64, 0.0f64, [0.0; 2]);
+            for l in &s.line {
+                let v = y * l[0] + z * l[1];
+                least = least.min(v);
+                if v > most {
+                    most = v;
+                    at = *l;
+                }
+            }
+            let through = s.way == 0;
+            let v =
+                (-f.x).max(0.0) / s.area / if through { pulled } else { 1.0 } + most.max(-least);
+            let top = &mut top[through as usize];
+            if v > top.0 {
+                *top = (
+                    v,
+                    self.mid + self.turn.inv(led(s.at + v3(0.0, at[0], at[1]), 3 - s.way)),
+                );
+            }
+        }
+        top
+    }
+    /// The stress at every point of a lot in this moment, and how many points it has.
+    fn mixed(&self, c: &[f64], l: usize) -> (usize, [[f32; LOT]; 6]) {
+        let n = self.ids.len();
+        let (a, b) = (l * LOT, (l * LOT + LOT).min(n));
+        let mut s = [[0.0f32; LOT]; 6];
+        for (d, s) in s.iter_mut().enumerate() {
+            for (o, w) in self.had.iter().zip(c) {
+                if *w == 0.0 {
+                    continue;
+                }
+                let w = *w as f32;
+                for (s, v) in s[..b - a].iter_mut().zip(&o.s[d * n + a..d * n + b]) {
+                    *s += w * v;
+                }
+            }
+        }
+        (b - a, s)
+    }
+    fn bond(&self) -> (f32, [f32; 3]) {
+        let up = self.turn * self.stuff.up.unit();
+        if up == V3::ZERO {
+            (1.0, [0.0; 3])
+        } else {
+            (
+                (1.0 / self.stuff.across) as f32,
+                [up.x as f32, up.y as f32, up.z as f32],
+            )
+        }
+    }
+    /// How hard every point of a lot works in this moment, in pascals of plain pull that would be as bad.
+    fn lot(&self, c: &[f64], l: usize, look: &mut Look) {
+        if look.when[l] == look.now {
+            return;
+        }
+        look.when[l] = look.now;
+        let (m, s) = self.mixed(c, l);
+        let (k, up) = self.bond();
+        for (i, o) in look.v[l * LOT..l * LOT + m].iter_mut().enumerate() {
+            *o = Press::across(
+                &[s[0][i], s[1][i], s[2][i], s[3][i], s[4][i], s[5][i], 0.0],
+                k,
+                up,
+            );
+        }
+    }
+    /// A sharp inside corner reads higher the finer you look, for ever, so what counts is a spot about 2 mm wide. But a wall that bends works hardest right at its skin, and a plain average would hide that.
+    /// So a straight slope is laid through what's read in the spot, and what counts is where that slope stands at the part's skin, though never more than a plain bend could make of what the point reads.
+    fn sum(&self, c: &[f64], look: &mut Look) -> Worst {
+        look.now += 1;
+        let mut l: Vec<(f32, usize)> = (0..look.when.len())
+            .map(|l| {
+                (
+                    c.iter()
+                        .zip(&self.had)
+                        .map(|(w, o)| w.abs() as f32 * o.top[l])
+                        .sum(),
+                    l,
+                )
+            })
+            .collect();
+        l.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        let (mut best, mut at) = (0.0f32, 0usize);
+        let mut top = vec![];
+        for (most, l) in l {
+            if most <= best {
+                break;
+            }
+            self.lot(c, l, look);
+            top.clear();
+            top.extend(
+                (l * LOT..(l * LOT + LOT).min(self.ids.len()))
+                    .filter(|&i| look.v[i] * self.more[i] > best),
+            );
+            top.sort_unstable_by(|a, b| {
+                (look.v[*b] * self.more[*b])
+                    .total_cmp(&(look.v[*a] * self.more[*a]))
+                    .then(a.cmp(b))
+            });
+            for &i in &top {
+                if look.v[i] * self.more[i] <= best {
+                    break;
+                }
+                let m = self.spot(c, i, look);
+                if m > best {
+                    best = m;
+                    at = i;
+                }
+            }
+        }
+        if !(best > 0.0) {
+            return Worst {
+                at: self.mid,
+                ..Default::default()
+            };
+        }
+        let o = self.skin[at].map(|v| v as f64);
+        let p = self.mid
+            + self.turn.inv(
+                self.place(&self.p.ls[0], self.ids[at] as usize)
+                    + v3(o[0] * self.step.x, o[1] * self.step.y, o[2] * self.step.z),
+            );
+        let s = self.felt(c, at);
+        let layers = look.v[at] > 1.001 * Press::across(&s, 1.0, [0.0; 3]);
+        Worst {
+            share: best as f64 / self.stuff.ok,
+            stress: best as f64 * if layers { self.stuff.across } else { 1.0 },
+            at: p,
+            layers,
+        }
+    }
+    fn felt(&self, c: &[f64], i: usize) -> [f32; 7] {
+        let n = self.ids.len();
+        std::array::from_fn(|k| {
+            if k < 6 {
+                c.iter()
+                    .zip(&self.had)
+                    .map(|(w, o)| *w as f32 * o.s[k * n + i])
+                    .sum()
+            } else {
+                0.0
+            }
+        })
+    }
+    fn spot(&self, c: &[f64], i: usize, look: &mut Look) -> f32 {
+        let most = look.v[i] * self.more[i];
+        self.slope(i, self.skin[i].map(|v| v as f64), |j| {
+            self.lot(c, j / LOT, look);
+            look.v[j] as f64
+        })
+        .map_or(most, |v| (v as f32).clamp(0.0, most))
+    }
+    /// Lays a straight slope through what `read` says of the points in a spot round one of them, and tells where it stands `o` cubes away.
+    fn slope(&self, i: usize, o: [f64; 3], mut read: impl FnMut(usize) -> f64) -> Option<f64> {
+        let g = &self.p.ls[0];
+        let r: [f64; 3] = std::array::from_fn(|a| {
+            (self.spot / self.step.at(a) * 0.5)
+                .min(self.runs[i][a] as f64 / 4.0)
+                .max(0.5)
+        });
+        let n = r.map(|r| (r + 0.5).ceil() as isize - 1);
+        let e = |a: usize, k: isize| (r[a] + 0.5 - k.unsigned_abs() as f64).clamp(0.0, 1.0);
+        let q = self.ids[i] as isize;
+        let mut w = 0.0f64;
+        let (mut x, mut y, mut xx, mut xy) = ([0.0f64; 3], 0.0f64, [0.0f64; 9], [0.0f64; 3]);
+        let [along, wide, high] = g.room(q as usize, n);
+        for z in high {
+            for v in wide.clone() {
+                for u in along.clone() {
+                    let j = self.slot[(q + u + v * g.sx as isize + z * g.sy as isize) as usize]
+                        as usize;
+                    if j == u32::MAX as usize {
+                        continue;
+                    }
+                    let (k, t) = (e(0, u) * e(1, v) * e(2, z) * self.round[j] as f64, read(j));
+                    let o = [u as f64, v as f64, z as f64];
+                    w += k;
+                    y += k * t;
+                    for a in 0..3 {
+                        x[a] += k * o[a];
+                        xy[a] += k * o[a] * t;
+                        for b in 0..3 {
+                            xx[a * 3 + b] += k * o[a] * o[b];
+                        }
+                    }
+                }
+            }
+        }
+        if !(w > 0.0) {
+            return None;
+        }
+        let k = 1.0 / w;
+        let x = x.map(|v| v * k);
+        let y = y * k;
+        let mut a = [0.0f64; 9];
+        let mut d = [0.0f64; 3];
+        for p in 0..3 {
+            d[p] = xy[p] * k - x[p] * y;
+            for q in 0..3 {
+                a[p * 3 + q] = xx[p * 3 + q] * k - x[p] * x[q];
+            }
+            a[p * 4] += 1e-6;
+        }
+        let s = M3::from(&a);
+        let (p, q, r) = (s.1.cross(s.2), s.2.cross(s.0), s.0.cross(s.1));
+        let v = v3(d[0], d[1], d[2]);
+        let slope = (p * v.x + q * v.y + r * v.z) * (1.0 / s.0.dot(p));
+        Some(y + slope.dot(v3(o[0] - x[0], o[1] - x[1], o[2] - x[2])))
+    }
+    /// What the floor pushes back with at each foot: straight up and never down, shared out the way the part bends, and sideways only as far as it grips.
+    fn stand(&mut self, c: &Case) -> Result<Case, String> {
+        let mut c = c.clone();
+        if self.feet.is_empty() {
+            return Ok(c);
+        }
+        let feet = self.feet.clone();
+        let up = self.turn * c.g.unit() * -1.0;
+        if up == V3::ZERO {
+            return Ok(c);
+        }
+        let at: Vec<V3> = feet.iter().map(|f| self.pads[f.0].at).collect();
+        let (mut f, mut m) = (self.turn * c.g * self.kg, V3::ZERO);
+        for (i, p, t) in &c.on {
+            let p = self.turn * *p;
+            f += p;
+            m += self.turn * *t + self.pads[*i].at.cross(p);
+        }
+        if f.dot(up) >= 0.0 {
+            return Ok(c);
+        }
+        let mut l = self.lift(up);
+        l.push(self.parts(&c));
+        let l = self.mixes(&l)?;
+        let rise = |mix: &[f64], i: usize| V3::from(&self.goes(mix, i)).dot(up);
+        let give: Vec<Vec<f64>> = feet
+            .iter()
+            .map(|(i, _)| l[..feet.len()].iter().map(|l| rise(l, *i)).collect())
+            .collect();
+        let off: Vec<f64> = feet.iter().map(|(i, _)| rise(&l[feet.len()], *i)).collect();
+        for ((i, _), p) in feet.iter().zip(floor(
+            &at,
+            &feet.iter().map(|f| f.1).collect::<Vec<_>>(),
+            up,
+            f,
+            m,
+            &give,
+            &off,
+        )) {
+            if p != V3::ZERO {
+                c.on.push((*i, self.turn.inv(p), V3::ZERO));
+            }
+        }
+        Ok(c)
+    }
+    /// How far pad `b` moves against pad `a`, as somebody standing on `a` sees it, and how far it turns (radians). `at` is a place that rides on `b`, if it isn't its middle that matters.
+    pub fn far(
+        &mut self,
+        c: &Case,
+        a: usize,
+        b: usize,
+        at: Option<V3>,
+    ) -> Result<(V3, V3), String> {
+        let l = &self.said(std::slice::from_ref(c))?[0];
+        let m = [self.goes(l, a), self.goes(l, b)];
+        let p = at.map_or(self.pads[b].at, |p| self.turn * (p - self.mid));
+        let go = |m: &[f64; 6], i: usize| {
+            v3(m[0], m[1], m[2]) + v3(m[3], m[4], m[5]).cross(p - self.pads[i].at)
+        };
+        let t = |m: &[f64; 6]| v3(m[3], m[4], m[5]);
+        Ok((
+            self.turn.inv(go(&m[1], b) - go(&m[0], a)),
+            self.turn.inv(t(&m[1]) - t(&m[0])),
+        ))
+    }
+    /// How many times bigger the pushes of this moment could get before it bows out sideways (infinite if nothing in it is squashed), and where it would. The places that are pushed stay put but are free to turn.
+    /// Pulling on something makes it stiffer against moving sideways and squashing makes it softer. It gives way when some shape has no stiffness left. Each step pushes the last shape through both and keeps what's new in it (Lanczos), so the answer comes down from above.
+    pub fn bow(&mut self, c: &Case, tol: f64, most: usize) -> Result<(f64, V3, usize), String> {
+        self.bow_on(c, &Base::All, tol, most)
+    }
+    /// The same when it's said what holds the part. A weight on top of a post isn't held by anything but the post: it goes where the top goes, and the post gives way at a quarter of what it would take with its top kept in place.
+    pub fn bow_on(
+        &mut self,
+        c: &Case,
+        base: &Base,
+        tol: f64,
+        most: usize,
+    ) -> Result<(f64, V3, usize), String> {
+        let mix = self.said(std::slice::from_ref(c))?.remove(0);
+        let c = self.stand(c)?;
+        let (mut held, ways): (Vec<usize>, usize) = match base {
+            Base::All => (
+                c.on.iter()
+                    .filter(|o| o.1.norm() > 0.0)
+                    .map(|o| o.0)
+                    .collect(),
+                3,
+            ),
+            Base::Feet => (self.feet.iter().map(|f| f.0).collect(), 3),
+            Base::One(i) => (vec![*i], 6),
+        };
+        held.sort_unstable();
+        held.dedup();
+        if held.is_empty() && !matches!(base, Base::All) {
+            return Err("There's nothing there to hold it.".into());
+        }
+        // Held still for good means that it can't turn either. Turning counts as how far it goes at the end of the part.
+        let long = if ways == 6 {
+            self.long
+        } else {
+            held.iter()
+                .map(|i| self.pads[*i].at.norm())
+                .fold(1e-6, f64::max)
+        };
+        let far = move |u: usize| if u < 3 { 1.0 } else { long };
+        let kinds = self.pads.len() * 6 + 6;
+        let back = self.mixes(
+            &held
+                .iter()
+                .flat_map(|i| {
+                    (0..ways).map(move |k| {
+                        let mut l = vec![0.0; kinds];
+                        l[i * 6 + k] = far(k);
+                        l
+                    })
+                })
+                .collect::<Vec<_>>(),
+        )?;
+        let len = self.p.ls[0].len;
+        let n = self.live.len();
+        let where_: Vec<usize> = (0..3)
+            .flat_map(|d| self.live.iter().map(move |q| d * len + *q as usize))
+            .collect();
+        let mut x = vec![0.0f64; len * 3];
+        for (w, o) in mix.iter().zip(&self.had) {
+            for (i, v) in where_.iter().zip(&o.x) {
+                x[*i] += w * *v as f64;
+            }
+        }
+        self.p.x.copy_from_slice(&x);
+        self.p.ready();
+        let s = self.p.squash();
+        // How the held places answer to pushing back on them, and to the whole part shifting and turning.
+        let k = held.len() * ways;
+        let size = k + 6;
+        let mut a = vec![0.0; size * size];
+        let gives: Vec<Vec<[f64; 6]>> = back
+            .iter()
+            .map(|m| held.iter().map(|i| self.goes(m, *i)).collect())
+            .collect();
+        let soft = (0..k)
+            .map(|q| gives[q][q / ways][q % ways] * far(q % ways))
+            .fold(1e-300, f64::max);
+        for (p, i) in held.iter().enumerate() {
+            let at = self.pads[*i].at;
+            for u in 0..ways {
+                for q in 0..k {
+                    a[(p * ways + u) * size + q] = gives[q][p][u] * far(u) / soft;
+                }
+                let mut r = [0.0; 6];
+                r[u] = 1.0;
+                if u < 3 {
+                    for v in 0..3 {
+                        r[3 + v] = V3::axis(v).cross(at).at(u) / long;
+                    }
+                }
+                for v in 0..6 {
+                    a[(p * ways + u) * size + k + v] = r[v];
+                    a[(k + v) * size + p * ways + u] = r[v];
+                }
+            }
+        }
+        let solve = |me: &mut Feel, b: &mut Vec<f64>| -> Vec<f32> {
+            let (mut f, mut m) = (V3::ZERO, V3::ZERO);
+            for q in &me.live {
+                let q = *q as usize;
+                let v = v3(b[q], b[len + q], b[2 * len + q]);
+                f += v;
+                m += me.place(&me.p.ls[0], q).cross(v);
+            }
+            let (p, t) = me.body.mix(f, m);
+            me.body.give((-p, -t), b, len);
+            me.run(b, 1e-4, 100);
+            let mut r = vec![0.0; size];
+            for (p, i) in held.iter().enumerate() {
+                let d = me.pads[*i].moved(&me.p.x, len);
+                for u in 0..ways {
+                    r[p * ways + u] = -d[u] * far(u) / soft;
+                }
+            }
+            for u in 0..3 {
+                r[k + u] = -f.at(u);
+                r[k + 3 + u] = -m.at(u) / long;
+            }
+            let r = least(a.clone(), &r);
+            let mut o: Vec<f32> = where_.iter().map(|i| me.p.x[*i] as f32).collect();
+            for (i, a) in me.had.iter().enumerate() {
+                let w: f64 = back
+                    .iter()
+                    .zip(&r)
+                    .map(|(b, r)| b.get(i).copied().unwrap_or(0.0) * r)
+                    .sum();
+                if w != 0.0 {
+                    let w = w as f32;
+                    for (o, v) in o.iter_mut().zip(&a.x) {
+                        *o += w * v;
+                    }
+                }
+            }
+            let (u, t) = (
+                v3(r[k], r[k + 1], r[k + 2]) * soft,
+                v3(r[k + 3], r[k + 4], r[k + 5]) * (soft / long),
+            );
+            for (i, q) in me.live.iter().enumerate() {
+                let v = u + t.cross(me.place(&me.p.ls[0], *q as usize));
+                for d in 0..3 {
+                    o[d * n + i] += v.at(d) as f32;
+                }
+            }
+            o
+        };
+        let dot = |a: &[f32], b: &[f32]| -> f64 {
+            a.chunks(4096)
+                .zip(b.chunks(4096))
+                .map(|(a, b)| a.iter().zip(b).map(|(a, b)| a * b).sum::<f32>() as f64)
+                .sum()
+        };
+        let mut rng = Rng::new(7);
+        let mut b = vec![0.0f64; len * 3];
+        for i in &where_ {
+            b[*i] = rng.uni() - 0.5;
+        }
+        let first: Vec<f32> = where_.iter().map(|i| b[*i] as f32).collect();
+        let mut v = solve(self, &mut b);
+        let mut g = first;
+        let e = dot(&v, &g).max(1e-300).sqrt();
+        for (v, g) in v.iter_mut().zip(&mut g) {
+            *v /= e as f32;
+            *g /= e as f32;
+        }
+        let (mut vs, mut ks): (Vec<Vec<f32>>, Vec<Vec<f32>>) = (vec![v], vec![g]);
+        let (mut wide, mut out) = (vec![0.0f64; len * 3], vec![0.0f32; len * 3]);
+        let mut t: Vec<f64> = vec![];
+        let (mut top, mut calm, mut mix) = (0.0f64, 0, vec![1.0]);
+        let mut it = 0;
+        while it < most {
+            it += 1;
+            let m = vs.len();
+            for (i, v) in where_.iter().zip(&vs[m - 1]) {
+                wide[*i] = *v as f64;
+            }
+            self.p.ls[0].sway(&s, &wide, &mut out);
+            let g: Vec<f32> = where_.iter().map(|i| out[*i]).collect();
+            for i in &where_ {
+                b[*i] = out[*i] as f64;
+            }
+            let mut w = solve(self, &mut b);
+            let mut k = g.clone();
+            let mut row = vec![0.0; m];
+            for pass in 0..2 {
+                for (i, r) in row.iter_mut().enumerate() {
+                    let c = if pass == 0 {
+                        dot(&g, &vs[i])
+                    } else {
+                        dot(&w, &ks[i])
+                    };
+                    *r += c;
+                    for (w, v) in w.iter_mut().zip(&vs[i]) {
+                        *w -= c as f32 * v;
+                    }
+                    for (k, v) in k.iter_mut().zip(&ks[i]) {
+                        *k -= c as f32 * v;
+                    }
+                }
+            }
+            let mut a = vec![0.0; m * m];
+            for i in 0..m - 1 {
+                for j in 0..m - 1 {
+                    a[i * m + j] = t[i * (m - 1) + j];
+                }
+            }
+            for i in 0..m {
+                a[i * m + m - 1] = row[i];
+                a[(m - 1) * m + i] = row[i];
+            }
+            t = a;
+            let (val, vec) = engbench_numerics::sym::eigen(&t, m);
+            mix = (0..m).map(|i| vec[i * m + m - 1]).collect();
+            let new = val[m - 1];
+            calm = if (new - top).abs() < tol * new.abs() {
+                calm + 1
+            } else {
+                0
+            };
+            top = new;
+            let e = dot(&w, &k);
+            // Over 100 times is far enough. Stop there once the chance that it's really under five is less than one in a thousand: Kuczynski and Wozniakowski 1992, theorem 4.2, for a start picked at random.
+            let far = new < 0.01
+                && 1.648
+                    * ((3 * n) as f64).sqrt()
+                    * (-((0.2 - new) / (0.2 - val[0].min(0.0))).sqrt() * (2 * m - 1) as f64).exp()
+                    < 1e-3;
+            if calm > 1 || far || !(e > 1e-12 * new * new) {
+                break;
+            }
+            let e = 1.0 / e.sqrt() as f32;
+            for v in w.iter_mut().chain(&mut k) {
+                *v *= e;
+            }
+            vs.push(w);
+            ks.push(k);
+        }
+        let mut far = (0.0f64, 0usize);
+        for i in 0..n {
+            let d: f64 = (0..3)
+                .map(|d| {
+                    mix.iter()
+                        .zip(&vs)
+                        .map(|(m, v)| m * v[d * n + i] as f64)
+                        .sum::<f64>()
+                        .powi(2)
+                })
+                .sum();
+            if d > far.0 {
+                far = (d, i);
+            }
+        }
+        Ok((
+            if top > 1e-9 { 1.0 / top } else { f64::INFINITY },
+            self.mid
+                + self
+                    .turn
+                    .inv(self.place(&self.p.ls[0], self.live[far.1] as usize)),
+            it,
+        ))
+    }
+    /// What all the pushes on the part come to, its own mass included, next to how big they are: a push and a twist. For the tests.
+    pub fn over(&self, c: &Case) -> (f64, f64) {
+        let g = &self.p.ls[0];
+        let (mut f, mut m, mut fa, mut ma) = (V3::ZERO, V3::ZERO, 0.0, 0.0);
+        let mut b = vec![0.0f64; g.len * 3];
+        b.copy_from_slice(&self.load(&self.parts(c)));
+        for q in &self.live {
+            let q = *q as usize;
+            let v = v3(b[q], b[g.len + q], b[2 * g.len + q]);
+            let r = self.place(g, q);
+            f += v;
+            m += r.cross(v);
+            fa += v.norm();
+            ma += r.norm() * v.norm();
+        }
+        (f.norm() / fa, m.norm() / ma)
+    }
+    /// What a push and a twist on a pad come to once they're shared out over its points. For the tests.
+    pub fn lands(&self, i: usize, f: V3, m: V3) -> (V3, V3) {
+        let (len, p) = (self.p.ls[0].len, &self.pads[i]);
+        let mut b = vec![0.0f64; len * 3];
+        p.give(p.mix(self.turn * f, self.turn * m), &mut b, len);
+        let (mut f, mut m) = (V3::ZERO, V3::ZERO);
+        for (q, _, _) in &p.to {
+            let q = *q as usize;
+            let v = v3(b[q], b[len + q], b[2 * len + q]);
+            f += v;
+            m += (self.place(&self.p.ls[0], q) - p.at).cross(v);
+        }
+        (self.turn.inv(f), self.turn.inv(m))
+    }
+    /// The stress at a place, xx yy zz xy xz yz along the drawing's own directions, off a straight slope through the points round it. For the tests.
+    pub fn there(&mut self, c: &Case, at: V3) -> Result<[f64; 6], String> {
+        let l = self.said(std::slice::from_ref(c))?.remove(0);
+        let p = self.turn * (at - self.mid);
+        let off = |i: usize| {
+            let d = p - self.place(&self.p.ls[0], self.ids[i] as usize);
+            v3(d.x / self.step.x, d.y / self.step.y, d.z / self.step.z)
+        };
+        let i = (0..self.ids.len())
+            .min_by(|a, b| off(*a).norm().total_cmp(&off(*b).norm()))
+            .ok_or("There's nothing there.")?;
+        let o = off(i);
+        let s: [f64; 6] = std::array::from_fn(|k| {
+            self.slope(i, [o.x, o.y, o.z], |j| self.felt(&l, j)[k] as f64)
+                .unwrap_or(0.0)
+        });
+        let m = self.turn.t()
+            * M3(
+                v3(s[0], s[3], s[4]),
+                v3(s[3], s[1], s[5]),
+                v3(s[4], s[5], s[2]),
+            )
+            * self.turn;
+        Ok([m.0.x, m.1.y, m.2.z, m.0.y, m.0.z, m.1.z])
+    }
+    /// The same moment solved in one go. For the tests.
+    pub fn direct(&mut self, c: &Case) -> Result<Worst, String> {
+        let b = self.load(&self.parts(c));
+        let one = self.answer(&b)?;
+        let had = std::mem::replace(&mut self.had, vec![one]);
+        let n = self.ids.len();
+        let o = self.sum(
+            &[1.0],
+            &mut Look {
+                v: vec![0.0; n],
+                when: vec![0; n.div_ceil(LOT)],
+                now: 0,
+            },
+        );
+        self.had = had;
+        Ok(o)
+    }
+}
+impl Press {
+    /// Changes the pushes and where to start from, and keeps the grids.
+    pub(super) fn now(&mut self, b: &[f64], x: Option<&[f64]>) {
+        self.b.copy_from_slice(b);
+        match x {
+            Some(x) => self.x.copy_from_slice(x),
+            None => self.x.fill(0.0),
+        }
+        self.ready();
+        let g = &self.ls[0];
+        let mut s = 0.0;
+        for i in 0..g.len * 3 {
+            if g.inv[i] != 0.0 {
+                s += self.b[i] * self.b[i];
+            } else if !g.held[i] {
+                self.x[i] = 0.0;
+            }
+        }
+        self.size = s.sqrt();
+        self.seen.take();
+    }
+}
+
+/// What a floor gives back at each of these feet: straight up and never down, so that the part neither sinks nor tips, and sideways only as far as each foot grips. `f` and `m` are all the other pushes about nought, its weight among them.
+/// `give` is how far each foot rises for a push up on every one, and `off` how far the other pushes lift it.
+pub(super) fn floor(
+    at: &[V3],
+    grip: &[f64],
+    up: V3,
+    f: V3,
+    m: V3,
+    give: &[Vec<f64>],
+    off: &[f64],
+) -> Vec<V3> {
+    let press = -f.dot(up);
+    let feet = at.len();
+    if press <= 0.0 || feet == 0 {
+        return vec![V3::ZERO; feet];
+    }
+    let mid = at.iter().fold(V3::ZERO, |a, b| a + *b) * (1.0 / feet as f64);
+    let (x, y) = (up.side(), up.cross(up.side()));
+    let level = mid.dot(up);
+    let along = f + up * press; // what's left has to be stopped by rubbing
+    let m = m - (up * level).cross(along);
+    let want = [press, -m.dot(x), -m.dot(y)];
+    let size = give
+        .iter()
+        .enumerate()
+        .map(|(i, g)| g[i])
+        .fold(0.0, f64::max)
+        .max(1e-300);
+    let long = at.iter().map(|p| (*p - mid).norm()).fold(1e-6, f64::max);
+    let row = |i: usize| {
+        let r = at[i];
+        let t = r.cross(up);
+        [1.0, t.dot(x) / long, t.dot(y) / long]
+    };
+    let mut on: Vec<usize> = (0..feet).collect();
+    let mut n = vec![0.0; feet];
+    for _ in 0..4 * feet {
+        let k = on.len();
+        let s = k + 3;
+        let mut a = vec![0.0; s * s];
+        let mut b = vec![0.0; s];
+        for (p, &i) in on.iter().enumerate() {
+            for (q, &j) in on.iter().enumerate() {
+                a[p * s + q] = give[i][j] / size;
+            }
+            let r = row(i);
+            for q in 0..3 {
+                a[p * s + k + q] = r[q];
+                a[(k + q) * s + p] = r[q];
+            }
+            b[p] = -off[i] / size;
+        }
+        b[k] = want[0];
+        b[k + 1] = want[1] / long;
+        b[k + 2] = want[2] / long;
+        let o = least(a, &b);
+        n.fill(0.0);
+        for (p, &i) in on.iter().enumerate() {
+            n[i] = o[p];
+        }
+        let worst = on
+            .iter()
+            .copied()
+            .min_by(|a, b| n[*a].total_cmp(&n[*b]))
+            .unwrap();
+        if n[worst] < -1e-6 * press && on.len() > 1 {
+            on.retain(|i| *i != worst);
+            continue;
+        }
+        // A foot let go of too soon sinks into the floor. Then it's put back.
+        let gap = |i: usize| {
+            let r = row(i);
+            (off[i] + (0..feet).map(|j| give[i][j] * n[j]).sum::<f64>()) / size
+                + (0..3).map(|q| r[q] * o[k + q]).sum::<f64>()
+        };
+        let Some(back) = (0..feet)
+            .filter(|i| !on.contains(i) && gap(*i) < -1e-3 * press)
+            .min_by(|a, b| gap(*a).total_cmp(&gap(*b)))
+        else {
+            break;
+        };
+        on.push(back);
+        on.sort_unstable();
+    }
+    let n: Vec<f64> = n.iter().map(|v| v.max(0.0)).collect();
+    let sum: f64 = n.iter().sum::<f64>().max(1e-300);
+    let c0 = at
+        .iter()
+        .zip(&n)
+        .fold(V3::ZERO, |a, (p, n)| a + *p * (n / sum));
+    let turn: f64 = at
+        .iter()
+        .zip(&n)
+        .map(|(p, n)| {
+            let r = *p - c0;
+            n * (r - up * r.dot(up)).dot(r)
+        })
+        .sum();
+    let spin = -(m - (c0 - up * c0.dot(up)).cross(along)).dot(up) / turn.max(1e-300);
+    at.iter()
+        .zip(&n)
+        .zip(grip)
+        .map(|((p, n), grip)| {
+            if *n <= 0.0 {
+                return V3::ZERO;
+            }
+            let mut t = along * (-n / sum) + up.cross(*p - c0) * (spin * n);
+            let most = grip * n;
+            if t.norm() > most {
+                t = t * (most / t.norm());
+            }
+            up * *n + t
+        })
+        .collect()
+}
+/// What's left of wood where it's sawn through: which way it's cut (0 is across the grain), the last row of points behind the cut, its middle, how much there is, how it stands against bending (one over its second moments: yy, yz, zz) and its corners, from the middle. The cut's own x runs square to it.
+struct Cut {
+    way: usize,
+    row: usize,
+    at: V3,
+    area: f64,
+    bends: [f64; 3],
+    line: Vec<[f64; 2]>,
+}
+/// The same thing with its directions passed round, so that direction `way` leads.
+fn led(v: V3, way: usize) -> V3 {
+    v3(v.at(way % 3), v.at((way + 1) % 3), v.at((way + 2) % 3))
+}
+/// Saws wood through four times in every row of bricks, in all three directions. They're taken from the drawing itself, since a brick can be longer than the narrow place beside a small hole.
+fn sawn(m: &Mesh, lo: V3, step: V3, n: [usize; 3]) -> Vec<Cut> {
+    let mut first = 0;
+    (0..3)
+        .flat_map(|w| {
+            let turned = Mesh {
+                v: m.v.iter().map(|p| led(*p, w)).collect(),
+                t: m.t.clone(),
+            };
+            let was = first;
+            first += n[w] + 1;
+            slices(&turned, lo.at(w), step.at(w), n[w])
+                .into_iter()
+                .map(move |c| Cut {
+                    way: w,
+                    row: was + c.row,
+                    ..c
+                })
+        })
+        .collect()
+}
+fn slices(m: &Mesh, lo: f64, long: f64, rows: usize) -> Vec<Cut> {
+    const EACH: usize = 4;
+    let step = long / EACH as f64;
+    let at = |i: usize| lo + (i as f64 + 0.5) * step;
+    let mut edge: Vec<Vec<[[f64; 2]; 2]>> = vec![vec![]; rows * EACH];
+    for t in &m.t {
+        let p = t.map(|i| m.v[i as usize]);
+        let (a, b) = p.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |s, p| {
+            (s.0.min(p.x), s.1.max(p.x))
+        });
+        for i in ((a - lo) / step - 1.0).max(0.0) as usize..edge.len() {
+            let x = at(i);
+            if x >= b {
+                break;
+            }
+            if x < a {
+                continue;
+            }
+            let mut e = [[0.0; 2]; 2];
+            for k in 0..3 {
+                let (u, v) = (p[k], p[(k + 1) % 3]);
+                if (u.x > x) != (v.x > x) {
+                    let f = (x - u.x) / (v.x - u.x);
+                    e[(v.x > x) as usize] = [u.y + (v.y - u.y) * f, u.z + (v.z - u.z) * f];
+                }
+            }
+            edge[i].push(e);
+        }
+    }
+    // The size and the bending of what's inside, added up round its edge (Green).
+    edge.into_iter()
+        .enumerate()
+        .filter_map(|(i, l)| {
+            let mut s = [0.0f64; 6];
+            for [[a, b], [c, d]] in &l {
+                let k = 0.5 * (a * d - c * b);
+                for (s, v) in s.iter_mut().zip([
+                    1.0,
+                    (a + c) / 3.0,
+                    (b + d) / 3.0,
+                    (a * a + a * c + c * c) / 6.0,
+                    (a * d + 2.0 * a * b + 2.0 * c * d + c * b) / 12.0,
+                    (b * b + b * d + d * d) / 6.0,
+                ]) {
+                    *s += k * v;
+                }
+            }
+            let [area, y, z, yy, yz, zz] = s;
+            if !(area > 0.0) {
+                return None;
+            }
+            let (y, z) = (y / area, z / area);
+            let (yy, yz, zz) = (yy - area * y * y, yz - area * y * z, zz - area * z * z);
+            let all = yy * zz - yz * yz;
+            if !(yy > 0.0 && zz > 0.0 && all > 1e-9 * yy * zz) {
+                return None;
+            }
+            Some(Cut {
+                way: 0,
+                row: i / EACH,
+                at: v3(at(i), y, z),
+                area,
+                bends: [zz / all, -yz / all, yy / all],
+                line: l.iter().map(|e| [e[0][0] - y, e[0][1] - z]).collect(),
+            })
+        })
+        .collect()
+}
+/// What would split wood at a spot, Pa: the hardest pull across its grain, whichever way across that is, and the sliding along it, squares added (Norris). Sliding counts for as much less as wood stands more of it: `slid` is that share, squared. The grain runs along x.
+fn torn(s: &[f32; 6], slid: f32) -> f32 {
+    let (m, d) = (0.5 * (s[1] + s[2]), 0.5 * (s[1] - s[2]));
+    let pull = (m + (d * d + s[5] * s[5]).sqrt()).max(0.0);
+    (pull * pull + slid * (s[3] * s[3] + s[4] * s[4])).sqrt()
+}
+/// Ties a pad's points together, given how stiff all their springs are.
+pub(super) fn firm(to: &[(u32, f64, V3)], k: f64, place: impl Fn(u32) -> V3) -> Option<Tie> {
+    let all: f64 = to.iter().map(|t| t.1).sum();
+    Tie::new(
+        to.iter()
+            .map(|(q, w, _)| (*q, k * w / all, place(*q)))
+            .collect(),
+    )
+}
+/// The points behind a pad's outline and how much each gets, by trying spots half a cube apart or closer, and how much of the outline has the part behind it. If the part starts a little further back than the pad says, so do they.
+pub(super) fn reach(
+    p: &Pad,
+    at: V3,
+    out: V3,
+    up: V3,
+    there: &[f32],
+    n: [usize; 3],
+    step: V3,
+    lo: V3,
+    g: &Grid,
+) -> Option<(Vec<(u32, f64, V3)>, f64)> {
+    let h = step.y;
+    let cell = if step.x == h {
+        h
+    } else {
+        1.0 / v3(out.x / step.x, out.y / h, out.z / h).norm()
+    };
+    let to = v3(1.0 / step.x, 1.0 / h, 1.0 / h);
+    let right = up.cross(out);
+    let (mut a, mut b) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for q in &p.line {
+        for d in 0..2 {
+            a[d] = a[d].min(q[d]);
+            b[d] = b[d].max(q[d]);
+        }
+    }
+    if p.line.len() < 3 || !(b[0] > a[0] && b[1] > a[1]) {
+        return None;
+    }
+    let m: [usize; 2] =
+        std::array::from_fn(|d| (((b[d] - a[d]) / (0.5 * h)).ceil() as usize).clamp(6, 1200));
+    let inside = |x: f64, y: f64| {
+        let mut o = false;
+        let l = &p.line;
+        for i in 0..l.len() {
+            let (u, v) = (l[i], l[(i + 1) % l.len()]);
+            if (u[1] > y) != (v[1] > y) && x < u[0] + (v[0] - u[0]) * (y - u[1]) / (v[1] - u[1]) {
+                o = !o;
+            }
+        }
+        o
+    };
+    let cs = g.corners();
+    for back in [0.0, 0.5, 1.0, 2.0] {
+        let deep = p.deep.max(1e-6);
+        let nd = ((deep / (0.5 * h)).ceil() as usize).clamp(2, 40);
+        let mut got = std::collections::BTreeMap::<u32, (f64, V3)>::new();
+        for j in 0..m[1] {
+            for i in 0..m[0] {
+                let (u, v) = (
+                    a[0] + (b[0] - a[0]) * (i as f64 + 0.5) / m[0] as f64,
+                    a[1] + (b[1] - a[1]) * (j as f64 + 0.5) / m[1] as f64,
+                );
+                if !inside(u, v) {
+                    continue;
+                }
+                for k in 0..nd {
+                    let r = right * u + up * v
+                        - out * (back * cell + deep * (k as f64 + 0.5) / nd as f64);
+                    let c = at + r - lo;
+                    let c = v3(c.x * to.x, c.y * to.y, c.z * to.z);
+                    if c.x < 0.0 || c.y < 0.0 || c.z < 0.0 {
+                        continue;
+                    }
+                    let i = [c.x as usize, c.y as usize, c.z as usize];
+                    if (0..3).any(|d| i[d] >= n[d]) {
+                        continue;
+                    }
+                    let w = there[(i[2] * n[1] + i[1]) * n[0] + i[0]] as f64;
+                    if w == 0.0 {
+                        continue;
+                    }
+                    let q = g.at(i[0], i[1], i[2]);
+                    let f = [c.x.fract(), c.y.fract(), c.z.fract()];
+                    for (b, o) in cs.iter().enumerate() {
+                        let e: f64 = (0..3)
+                            .map(|d| if b >> d & 1 == 1 { f[d] } else { 1.0 - f[d] })
+                            .product::<f64>()
+                            * w;
+                        let t = got.entry((q + o) as u32).or_default();
+                        t.0 += e;
+                        t.1 += r * e;
+                    }
+                }
+            }
+        }
+        if !got.is_empty() {
+            let to: Vec<_> = got
+                .into_iter()
+                .filter(|t| t.1 .0 > 0.0)
+                .map(|(q, (w, x))| (q, w, x))
+                .collect();
+            let area =
+                to.iter().map(|t| t.1).sum::<f64>() / nd as f64 * (b[0] - a[0]) * (b[1] - a[1])
+                    / (m[0] * m[1]) as f64;
+            return Some((to, area));
+        }
+    }
+    None
+}
+/// Keeps the biggest lump of cubes that share faces, and drops crumbs. Two lumps worth having means the part is in pieces.
+fn whole(there: &mut [f32], n: [usize; 3]) -> Result<(), String> {
+    let mut lump = vec![0u32; there.len()];
+    let mut lots = vec![0.0f64];
+    let step = [1, n[0], n[0] * n[1]];
+    for i in 0..there.len() {
+        if there[i] == 0.0 || lump[i] != 0 {
+            continue;
+        }
+        let id = lots.len() as u32;
+        let mut v = 0.0;
+        let mut todo = vec![i];
+        lump[i] = id;
+        while let Some(q) = todo.pop() {
+            v += there[q] as f64;
+            let at = [q % n[0], q / n[0] % n[1], q / n[0] / n[1]];
+            for d in 0..3 {
+                if at[d] > 0 && there[q - step[d]] > 0.0 && lump[q - step[d]] == 0 {
+                    lump[q - step[d]] = id;
+                    todo.push(q - step[d]);
+                }
+                if at[d] + 1 < n[d] && there[q + step[d]] > 0.0 && lump[q + step[d]] == 0 {
+                    lump[q + step[d]] = id;
+                    todo.push(q + step[d]);
+                }
+            }
+        }
+        lots.push(v);
+    }
+    let all: f64 = lots.iter().sum();
+    let main = (1..lots.len())
+        .max_by(|a, b| lots[*a].total_cmp(&lots[*b]))
+        .ok_or("There's nothing in the shape.")?;
+    if all - lots[main] > 0.02 * all {
+        return Err("It's in pieces that don't touch each other.".into());
+    }
+    for (t, l) in there.iter_mut().zip(&lump) {
+        if *l != main as u32 {
+            *t = 0.0;
+        }
+    }
+    Ok(())
+}
+/// The directions to lay the cubes in, as rows: square to the part's flat faces, since a flat wall that lies askew comes out as stairs. The drawing's own directions, if they do as well.
+/// If it has a grain, that's the first of them, and it's no good if that leaves flat faces askew which needn't be.
+fn frame(m: &Mesh, grain: Option<V3>) -> Result<M3, String> {
+    let mut f: Vec<(V3, f64)> =
+        m.t.iter()
+            .map(|t| {
+                let [a, b, c] = t.map(|i| m.v[i as usize]);
+                let n = (b - a).cross(c - a);
+                (n.unit(), n.norm())
+            })
+            .filter(|f| f.1 > 0.0)
+            .collect();
+    f.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let mut lots: Vec<(V3, f64)> = vec![];
+    for (n, a) in f {
+        match lots.iter_mut().find(|l| l.0.dot(n).abs() > 0.99998) {
+            Some(l) => l.1 += a,
+            None => {
+                if lots.len() < 400 {
+                    lots.push((n, a));
+                }
+            }
+        }
+    }
+    lots.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let all: f64 = lots.iter().map(|l| l.1).sum();
+    let good = |r: &M3| {
+        lots.iter()
+            .map(|(n, a)| {
+                let c = [r.0, r.1, r.2]
+                    .iter()
+                    .map(|v| v.dot(*n).abs())
+                    .fold(0.0, f64::max);
+                a * if c > 0.99999 { 1.0 } else { 0.8 * c.powi(12) }
+            })
+            .sum::<f64>()
+            / all
+    };
+    let mut best = (M3::I, good(&M3::I) + 0.02);
+    // Something round has no flat sides, but all of them lie along its length, which is the way its faces point least.
+    let mut c = [0.0f64; 9];
+    for (n, a) in &lots {
+        for i in 0..3 {
+            for j in 0..3 {
+                c[i * 3 + j] += a * n.at(i) * n.at(j);
+            }
+        }
+    }
+    let (_, v) = engbench_numerics::sym::eigen(&c, 3);
+    let mut first: Vec<V3> = lots.iter().take(6).map(|l| l.0).collect();
+    for k in 0..3 {
+        first.push(v3(v[k], v[3 + k], v[6 + k]).unit());
+    }
+    let round = |z: V3| -> Vec<M3> {
+        let side = |v: V3| (v - z * v.dot(z)).unit();
+        let mut second: Vec<V3> = lots
+            .iter()
+            .filter(|l| l.0.dot(z).abs() < 0.01)
+            .take(3)
+            .map(|l| side(l.0))
+            .collect();
+        second.push(side(
+            (0..3)
+                .map(V3::axis)
+                .min_by(|a, b| a.dot(z).abs().total_cmp(&b.dot(z).abs()))
+                .unwrap(),
+        ));
+        second.into_iter().map(|x| M3(x, z.cross(x), z)).collect()
+    };
+    for z in first {
+        for r in round(z) {
+            let s = good(&r);
+            if s > best.1 + 1e-9 {
+                best = (r, s);
+            }
+        }
+    }
+    let Some(way) = grain else { return Ok(best.0) };
+    let way = way.unit();
+    if way == V3::ZERO {
+        return Err("Nobody has said which way its grain runs.".into());
+    }
+    let M3(x, y, z) = best.0;
+    let turned = [best.0, M3(y, z, x), M3(z, x, y)];
+    if let Some(r) = turned.iter().find(|r| r.0.dot(way).abs() > ASKEW) {
+        return Ok(*r);
+    }
+    // Something round lies as well one way as another.
+    let flat = |r: &M3| {
+        lots.iter()
+            .filter(|(n, _)| [r.0, r.1, r.2].iter().any(|v| v.dot(*n).abs() > 0.99999))
+            .map(|l| l.1)
+            .sum::<f64>()
+            / all
+    };
+    let own = round(way)
+        .into_iter()
+        .max_by(|a, b| good(a).total_cmp(&good(b)))
+        .unwrap();
+    if flat(&own) > flat(&best.0) - 5e-3 {
+        Ok(M3(own.2, own.0, own.1))
+    } else {
+        Err("Its grain runs at a slant to its flat faces. That can't be worked out here, only a grain that runs square to them or along them.".into())
+    }
+}
+/// Half a degree. A grain that's no further off than that is taken to lie along the cubes: it makes the wood 0.1% stiffer than it is.
+const ASKEW: f64 = 0.99996;
+/// How big to make the cubes and where to put them, so that the part's flat faces fall between cubes and don't cut through them. A wall two and a half cubes thick comes out far too stiff. They come out up to three tenths smaller than asked. When a part is still to be grown they're at most a tenth smaller, or the work gets out of hand, and if it's `printed` they start right on the bed, or the lowest ones would hang a little above it.
+pub(super) fn fit(m: &Mesh, cell: f64, grown: bool, printed: bool) -> (f64, V3, [usize; 3]) {
+    let (a, b) = m.size();
+    let mut flat: [Vec<(f64, f64)>; 3] = [vec![], vec![], vec![]];
+    for t in &m.t {
+        let [a, b, c] = t.map(|i| m.v[i as usize]);
+        let n = (b - a).cross(c - a);
+        let area = n.norm();
+        if area == 0.0 {
+            continue;
+        }
+        for d in 0..3 {
+            if n.at(d).abs() > 0.9999 * area {
+                flat[d].push(((a.at(d) + b.at(d) + c.at(d)) / 3.0, area));
+            }
+        }
+    }
+    for l in &mut flat {
+        l.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut o: Vec<(f64, f64)> = vec![];
+        for (p, a) in l.drain(..) {
+            match o.last_mut() {
+                Some(q) if p - q.0 < 1e-3 * cell => q.1 += a,
+                _ => o.push((p, a)),
+            }
+        }
+        o.sort_by(|a, b| b.1.total_cmp(&a.1));
+        o.truncate(24);
+        *l = o;
+    }
+    let all: f64 = flat.iter().flatten().map(|f| f.1).sum::<f64>().max(1e-300);
+    let off = |d: usize, h: f64, o: f64| {
+        flat[d]
+            .iter()
+            .map(|(p, a)| {
+                let x = (p - o) / h;
+                a * (x - x.round()).powi(2)
+            })
+            .sum::<f64>()
+    };
+    let miss = |d: usize, h: f64| -> (f64, f64) {
+        if printed && d == 2 {
+            return (off(d, h, a.z), a.z);
+        }
+        flat[d]
+            .iter()
+            .take(6)
+            .map(|o| (off(d, h, o.0), o.0))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .unwrap_or((0.0, 0.5 * (a.at(d) + b.at(d))))
+    };
+    let cost = |h: f64| {
+        (0..3).map(|d| miss(d, h).0).sum::<f64>() / all + 0.02 * ((cell / h).powi(3) - 1.0)
+    };
+    let h = (0..=if grown { 40 } else { 120 })
+        .map(|i| cell * (1.0 - 0.0025 * i as f64))
+        .map(|h| (h, cost(h)))
+        .fold(
+            (cell, f64::INFINITY),
+            |m, x| if x.1 < m.1 - 1e-9 { x } else { m },
+        )
+        .0;
+    // The faces it measured from may not have been the outermost ones.
+    let lo: [f64; 3] = std::array::from_fn(|d| {
+        let o = miss(d, h).1;
+        o - ((o - a.at(d)) / h - 1e-6).ceil().max(0.0) * h
+    });
+    let n = std::array::from_fn(|d| ((b.at(d) - lo[d]) / h - 1e-6).ceil().max(1.0) as usize);
+    (h, v3(lo[0], lo[1], lo[2]), n)
+}
+/// The same for wood, whose grain runs along x: bricks about `1 / a` times as long as they're wide, up to three tenths shorter so that the ends fall between them too. `fit` goes in steps, and a stick is many bricks long, so the last bit is a straight line through the ends: a whole number of bricks fits between two of them.
+fn bricks(m: &Mesh, cell: f64, a: f64) -> (f64, V3, V3, [usize; 3]) {
+    let square = |t: &[u32; 3]| {
+        let [a, b, c] = t.map(|i| m.v[i as usize]);
+        let n = (b - a).cross(c - a);
+        (n.x.abs() > 0.9999 * n.norm()).then(|| ((a.x + b.x + c.x) / 3.0, n.norm()))
+    };
+    let some = |ends: bool| Mesh {
+        v: m.v.clone(),
+        t: m.t
+            .iter()
+            .filter(|t| square(t).is_some() == ends)
+            .copied()
+            .collect(),
+    };
+    let (h, side, n) = fit(&some(false), cell, false, false);
+    let (mut long, end, _) = fit(&some(true), h / a, false, false);
+    let mut o = end.x;
+    let (mut w, mut k, mut x, mut kk, mut kx) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for (p, area) in m.t.iter().filter_map(square) {
+        let i = ((p - o) / long).round();
+        w += area;
+        k += area * i;
+        x += area * p;
+        kk += area * i * i;
+        kx += area * i * p;
+    }
+    let d = kk * w - k * k;
+    if d > 1e-6 * w * w {
+        long = (kx * w - k * x) / d;
+        o = (x - long * k) / w;
+    }
+    let (lo, hi) = m.size();
+    let x = o - ((o - lo.x) / long - 1e-6).ceil() * long;
+    (
+        h,
+        v3(long, h, h),
+        v3(x, side.y, side.z),
+        [
+            ((hi.x - x) / long - 1e-6).ceil().max(1.0) as usize,
+            n[1],
+            n[2],
+        ],
+    )
+}

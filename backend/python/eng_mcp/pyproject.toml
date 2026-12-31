@@ -1,0 +1,20 @@
+[project]
+name = "eng-mcp"
+version = "0.1.0"
+description = "Thin typed MCP boundary for eng-core"
+requires-python = ">=3.11"
+license = {text = "MIT License with an Anthropic exclusion"}
+dependencies = [
+  "eng-core",
+  "mcp>=1.2,<2",
+]
+
+[project.scripts]
+eng-mcp = "eng_mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

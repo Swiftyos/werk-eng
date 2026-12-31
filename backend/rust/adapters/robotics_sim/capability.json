@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "adapter": "robotics_sim",
+  "crate": "engbench-rust-robotics-sim",
+  "binary": "engbench-rust-robotics-sim",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Dynamics, walking, and sensing need owned native input/output boundaries and comparative robotics simulation evidence.",
+  "capabilities": [
+    {
+      "name": "rigid_body_dynamics",
+      "status": "not_ready",
+      "baseline_adapter": "robotics_sim",
+      "auto": true,
+      "description": "rigid body dynamics Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "walking_gait",
+      "status": "not_ready",
+      "baseline_adapter": "robotics_sim",
+      "auto": false,
+      "description": "walking gait Rust capability; disabled until comparative evidence passes."
+    },
+    {
+      "name": "sensor_simulation",
+      "status": "not_ready",
+      "baseline_adapter": "robotics_sim",
+      "auto": false,
+      "description": "sensor simulation Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

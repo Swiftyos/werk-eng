@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "adapter": "circuit_sim",
+  "crate": "engbench-rust-circuit-sim",
+  "binary": "engbench-rust-circuit-sim",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Signal routines are not a compatible circuit simulator; no circuit simulation boundary has been ported.",
+  "capabilities": []
+}

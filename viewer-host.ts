@@ -1,0 +1,975 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import type {HostModContext} from '../.types/werk.d.ts';
+
+const DEFAULT_FALLBACK_PATH =
+  '/Users/swifty/dev/eng-bench/.n8n-werk/tmp/mini-style-drone/B';
+
+interface DiscoveredModel {
+  id: string;
+  label: string;
+  gltfPath: string;
+  spinePath: string | null;
+  sizeBytes: number;
+  relativePath: string;
+  priority: number;
+}
+
+interface SpineParam {
+  key: string;
+  value: string;
+  unit?: string;
+}
+
+interface SpinePort {
+  id: string;
+  kind?: string;
+}
+
+interface SpinePartMeta {
+  id: string;
+  kind?: string;
+  description?: string;
+  partNumber?: string;
+  material?: string;
+  color?: string;
+  parameters?: SpineParam[];
+  ports?: SpinePort[];
+}
+
+interface ParsedSpine {
+  projectName?: string;
+  projectDescription?: string;
+  defaultLengthUnit?: string;
+  parts: Record<string, SpinePartMeta>;
+}
+
+interface CachedBuffer {
+  token: string;
+  gltfPath: string;
+  mtimeMs: number;
+  buffer: Buffer;
+  mimeType: string;
+  fileName: string;
+}
+
+const SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'runs',
+  'evidence',
+  '__pycache__',
+  '.venv',
+  'e2e-smoke',
+  'e2e-smoke-2',
+]);
+
+function findNearestSpine(startDir: string, stopRoot?: string): string | null {
+  let cur = path.resolve(startDir);
+  const rootLimit = stopRoot ? path.resolve(stopRoot) : path.parse(cur).root;
+  for (let i = 0; i < 5; i++) {
+    const candidate = path.join(cur, 'spine.yaml');
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+    if (cur === rootLimit) break;
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return null;
+}
+
+function makeModelLabel(relPath: string, spineName?: string): string {
+  const parts = relPath.split(path.sep);
+  const fileName = parts[parts.length - 1] ?? relPath;
+  if (relPath.startsWith(`cad${path.sep}artifacts${path.sep}latest${path.sep}`)) {
+    return spineName ? `${spineName} (Latest)` : `Latest (${fileName})`;
+  }
+  if (parts.includes('states')) {
+    const idx = parts.indexOf('states');
+    const stateName = parts[idx + 1] ?? 'state';
+    return `State: ${stateName} (${fileName})`;
+  }
+  if (relPath.startsWith(`detailed-D1${path.sep}`)) {
+    return `Detailed D1 (${fileName})`;
+  }
+  if (relPath.startsWith(`media${path.sep}`)) {
+    const sub = parts[1] ?? 'media';
+    return `Media: ${sub} (${fileName})`;
+  }
+  return relPath;
+}
+
+function scoreModel(relPath: string): number {
+  const stepPenalty = isStepFile(relPath) ? 20 : 0;
+  const baseName = path.basename(relPath).toLowerCase();
+  const isRootAssembly = baseName.startsWith('root.') || baseName.startsWith('asm-');
+  const partPenalty = isStepFile(relPath) && !isRootAssembly ? 5 : 0;
+  let base = 10;
+  if (relPath.startsWith(`cad${path.sep}artifacts${path.sep}latest${path.sep}`)) base = 1;
+  else if (relPath.startsWith(`detailed-D1${path.sep}cad${path.sep}artifacts${path.sep}latest${path.sep}`)) base = 2;
+  else if (relPath.includes(`${path.sep}states${path.sep}`) && relPath.includes(`${path.sep}latest${path.sep}`)) base = 3;
+  else if (relPath.includes(`${path.sep}latest${path.sep}`)) base = 4;
+  else if (relPath.startsWith(`media${path.sep}`)) base = 5;
+  return base + stepPenalty + partPenalty;
+}
+
+function discoverModels(inputPath: string): {rootPath: string; models: DiscoveredModel[]} {
+  const resolved = path.resolve(inputPath.trim());
+  if (!fs.existsSync(resolved)) {
+    throw new Error(`Path does not exist: ${resolved}`);
+  }
+  const stat = fs.statSync(resolved);
+
+  if (stat.isFile()) {
+    if (isSupportedModelFile(resolved)) {
+      const spinePath = findNearestSpine(path.dirname(resolved));
+      const fileName = path.basename(resolved);
+      return {
+        rootPath: path.dirname(resolved),
+        models: [
+          {
+            id: resolved,
+            label: fileName,
+            gltfPath: resolved,
+            spinePath,
+            sizeBytes: stat.size,
+            relativePath: fileName,
+            priority: 1,
+          },
+        ],
+      };
+    }
+    if (path.basename(resolved) === 'spine.yaml') {
+      return discoverModels(path.dirname(resolved));
+    }
+    throw new Error(`Unsupported file type: ${path.basename(resolved)}. Select a folder, spine.yaml, .gltf, .glb, or .step/.stp file.`);
+  }
+
+  const found: DiscoveredModel[] = [];
+  const walk = (dir: string, depth: number) => {
+    if (depth > 6) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, {withFileTypes: true});
+    } catch {
+      return;
+    }
+
+    // If inside an `artifacts/` folder that has a `latest/` dir, only scan `latest/`
+    const isArtifactsDir = path.basename(dir) === 'artifacts';
+    const hasLatest = isArtifactsDir && entries.some(e => e.isDirectory() && e.name === 'latest');
+
+    for (const entry of entries) {
+      if (entry.name.startsWith('.')) continue;
+      if (entry.isDirectory()) {
+        if (SKIP_DIRS.has(entry.name)) continue;
+        if (hasLatest && entry.name !== 'latest') continue;
+        walk(path.join(dir, entry.name), depth + 1);
+      } else if (entry.isFile()) {
+        if (!isSupportedModelFile(entry.name)) continue;
+        const fullPath = path.join(dir, entry.name);
+        const relPath = path.relative(resolved, fullPath);
+        const fstat = fs.statSync(fullPath);
+        const spinePath = findNearestSpine(dir, resolved);
+        found.push({
+          id: relPath,
+          label: makeModelLabel(relPath),
+          gltfPath: fullPath,
+          spinePath,
+          sizeBytes: fstat.size,
+          relativePath: relPath,
+          priority: scoreModel(relPath),
+        });
+      }
+    }
+  };
+
+  walk(resolved, 0);
+  found.sort((a, b) => a.priority - b.priority || a.relativePath.localeCompare(b.relativePath));
+  return {rootPath: resolved, models: found};
+}
+
+/**
+ * Lightweight parser for SolidCraft spine.yaml extracting project info and per-part
+ * material, color, part_number, and description without external YAML dependencies.
+ */
+function parseSpineYaml(spinePath: string): ParsedSpine {
+  const result: ParsedSpine = {parts: {}};
+  let raw: string;
+  try {
+    raw = fs.readFileSync(spinePath, 'utf8');
+  } catch {
+    return result;
+  }
+
+  const lines = raw.split(/\r?\n/);
+
+  // Extract project section
+  let inProject = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^project:\s*$/.test(line)) {
+      inProject = true;
+      continue;
+    }
+    if (inProject && /^\S/.test(line)) {
+      inProject = false;
+      break;
+    }
+    if (!inProject) continue;
+    const nameMatch = line.match(/^\s{2}name:\s*(.+)$/);
+    if (nameMatch) result.projectName = stripYamlQuotes(nameMatch[1]);
+    const unitMatch = line.match(/^\s{2}default_length_unit:\s*(.+)$/);
+    if (unitMatch) result.defaultLengthUnit = stripYamlQuotes(unitMatch[1]);
+    const descMatch = line.match(/^\s{2}description:\s*(.+)$/);
+    if (descMatch) {
+      let desc = stripYamlQuotes(descMatch[1]);
+      while (i + 1 < lines.length && /^\s{4}\S/.test(lines[i + 1])) {
+        i++;
+        desc += ' ' + lines[i].trim();
+      }
+      result.projectDescription = desc;
+    }
+  }
+
+  // Extract every node with `- id: <id>` and its sibling fields (kind, description, metadata.{material, color, part_number})
+  let current: SpinePartMeta | null = null;
+  let currentIndent = -1;
+  let section: 'none' | 'meta' | 'params' | 'ports' = 'none';
+  let sectionIndent = -1;
+  let pendingParamKey: string | null = null;
+  let pendingParamVal: string | null = null;
+  let pendingParamUnit: string | undefined = undefined;
+  const flushParam = () => {
+    if (current && pendingParamKey && pendingParamVal !== null) {
+      if (!current.parameters) current.parameters = [];
+      current.parameters.push({key: pendingParamKey, value: pendingParamVal, unit: pendingParamUnit});
+    }
+    pendingParamKey = null;
+    pendingParamVal = null;
+    pendingParamUnit = undefined;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+
+    const itemMatch = line.match(/^(\s*)-\s+id:\s*([A-Za-z0-9_.-]+)\s*$/);
+    if (itemMatch) {
+      const indent = itemMatch[1].length;
+      const id = itemMatch[2].trim();
+      // Only treat as part/assembly node if followed shortly by `kind:` (skip connections/requirements/ports)
+      let kind: string | undefined;
+      for (let j = i + 1; j < Math.min(i + 8, lines.length); j++) {
+        const nextLine = lines[j];
+        const kindMatch = nextLine.match(/^(\s+)kind:\s*([A-Za-z0-9_-]+)\s*$/);
+        if (kindMatch && kindMatch[1].length > indent) {
+          kind = kindMatch[2].trim();
+          break;
+        }
+        const nextIndent = nextLine.match(/^(\s*)/)?.[1].length ?? 0;
+        if (nextIndent <= indent && nextLine.trim()) break;
+      }
+      if (kind === 'part' || kind === 'assembly' || kind === 'subassembly') {
+        flushParam();
+        current = {id, kind};
+        result.parts[id] = current;
+        currentIndent = indent;
+        section = 'none';
+        sectionIndent = -1;
+      } else if (section === 'ports' && current && indent > sectionIndent) {
+        if (!current.ports) current.ports = [];
+        current.ports.push({id, kind});
+      } else if (current && indent <= currentIndent) {
+        flushParam();
+        current = null;
+        section = 'none';
+      }
+      continue;
+    }
+
+    if (!current) continue;
+    const indent = line.match(/^(\s*)/)?.[1].length ?? 0;
+    if (indent <= currentIndent) {
+      flushParam();
+      current = null;
+      section = 'none';
+      continue;
+    }
+
+    // Direct child of node (usually currentIndent + 2)
+    if (indent === currentIndent + 2) {
+      flushParam();
+      section = 'none';
+      const descMatch = line.match(/^\s+description:\s*(.+)$/);
+      if (descMatch && !current.description) {
+        let desc = stripYamlQuotes(descMatch[1]);
+        while (i + 1 < lines.length) {
+          const next = lines[i + 1];
+          const nextIndent = next.match(/^(\s*)/)?.[1].length ?? 0;
+          if (nextIndent > indent && next.trim() && !/^\s*[A-Za-z0-9_-]+:/.test(next)) {
+            i++;
+            desc += ' ' + next.trim();
+          } else {
+            break;
+          }
+        }
+        current.description = desc;
+      } else if (/^\s+metadata:\s*$/.test(line)) {
+        section = 'meta';
+        sectionIndent = indent;
+      } else if (/^\s+parameters:\s*$/.test(line)) {
+        section = 'params';
+        sectionIndent = indent;
+      } else if (/^\s+ports:\s*$/.test(line)) {
+        section = 'ports';
+        sectionIndent = indent;
+      }
+      continue;
+    }
+
+    if (section === 'meta' && indent > sectionIndent) {
+      const matMatch = line.match(/^\s+material:\s*(.+)$/);
+      if (matMatch) current.material = stripYamlQuotes(matMatch[1]);
+      const colorMatch = line.match(/^\s+color:\s*(.+)$/);
+      if (colorMatch) current.color = stripYamlQuotes(colorMatch[1]);
+      const pnMatch = line.match(/^\s+part_number:\s*(.+)$/);
+      if (pnMatch) current.partNumber = stripYamlQuotes(pnMatch[1]);
+    } else if (section === 'params' && indent > sectionIndent) {
+      if (indent === sectionIndent + 2) {
+        flushParam();
+        const kv = line.match(/^\s+([A-Za-z0-9_-]+):\s*(.*)$/);
+        if (kv) {
+          const key = kv[1];
+          const rest = kv[2].trim();
+          if (rest) {
+            if (!current.parameters) current.parameters = [];
+            current.parameters.push({key, value: stripYamlQuotes(rest)});
+          } else {
+            pendingParamKey = key;
+          }
+        }
+      } else if (pendingParamKey && indent > sectionIndent + 2) {
+        const valM = line.match(/^\s+value:\s*(.+)$/);
+        if (valM) pendingParamVal = stripYamlQuotes(valM[1]);
+        const unitM = line.match(/^\s+unit:\s*(.+)$/);
+        if (unitM) pendingParamUnit = stripYamlQuotes(unitM[1]);
+      }
+    }
+  }
+  flushParam();
+
+  return result;
+}
+
+function stripYamlQuotes(val: string): string {
+  const trimmed = val.trim();
+  if (
+    (trimmed.startsWith("'") && trimmed.endsWith("'")) ||
+    (trimmed.startsWith('"') && trimmed.endsWith('"'))
+  ) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
+/**
+ * Converts a self-contained .gltf with a single embedded base64 buffer into a binary .glb
+ * so transfer is ~25% smaller and Three.js GLTFLoader parses binary directly.
+ */
+function maybeConvertGltfToGlb(
+  rawBytes: Buffer,
+  fileName: string,
+): {buffer: Buffer; mimeType: string; fileName: string} {
+  if (!fileName.toLowerCase().endsWith('.gltf')) {
+    return {buffer: rawBytes, mimeType: 'model/gltf-binary', fileName};
+  }
+  try {
+    const json = JSON.parse(rawBytes.toString('utf8')) as {
+      buffers?: Array<{uri?: string; byteLength?: number}>;
+      images?: Array<{uri?: string}>;
+    };
+    const buffers = json.buffers;
+    if (!Array.isArray(buffers) || buffers.length !== 1) {
+      return {buffer: rawBytes, mimeType: 'model/gltf+json', fileName};
+    }
+    const uri = buffers[0]?.uri;
+    const prefix = 'data:application/octet-stream;base64,';
+    if (typeof uri !== 'string' || !uri.startsWith(prefix)) {
+      return {buffer: rawBytes, mimeType: 'model/gltf+json', fileName};
+    }
+    // Reject external image URIs
+    if (Array.isArray(json.images) && json.images.some(img => img?.uri && !img.uri.startsWith('data:'))) {
+      return {buffer: rawBytes, mimeType: 'model/gltf+json', fileName};
+    }
+
+    const binBuf = Buffer.from(uri.slice(prefix.length), 'base64');
+    delete buffers[0].uri;
+    buffers[0].byteLength = binBuf.length;
+
+    const jsonBuf = Buffer.from(JSON.stringify(json), 'utf8');
+    const jsonPad = (4 - (jsonBuf.length % 4)) % 4;
+    const binPad = (4 - (binBuf.length % 4)) % 4;
+    const jsonChunkLen = jsonBuf.length + jsonPad;
+    const binChunkLen = binBuf.length + binPad;
+    const totalLen = 12 + 8 + jsonChunkLen + 8 + binChunkLen;
+
+    const glb = Buffer.alloc(totalLen);
+    // Header: magic "glTF", version 2, totalLength
+    glb.writeUInt32LE(0x46546c67, 0);
+    glb.writeUInt32LE(2, 4);
+    glb.writeUInt32LE(totalLen, 8);
+
+    // JSON chunk
+    let offset = 12;
+    glb.writeUInt32LE(jsonChunkLen, offset);
+    glb.writeUInt32LE(0x4e4f534a, offset + 4);
+    offset += 8;
+    jsonBuf.copy(glb, offset);
+    offset += jsonBuf.length;
+    for (let i = 0; i < jsonPad; i++) glb[offset++] = 0x20;
+
+    // BIN chunk
+    glb.writeUInt32LE(binChunkLen, offset);
+    glb.writeUInt32LE(0x004e4942, offset + 4);
+    offset += 8;
+    binBuf.copy(glb, offset);
+    offset += binBuf.length;
+    for (let i = 0; i < binPad; i++) glb[offset++] = 0x00;
+
+    return {
+      buffer: glb,
+      mimeType: 'model/gltf-binary',
+      fileName: fileName.replace(/\.gltf$/i, '.glb'),
+    };
+  } catch {
+    return {buffer: rawBytes, mimeType: 'model/gltf+json', fileName};
+  }
+}
+
+
+let occtPromise: Promise<any> | null = null;
+function getOcct(): Promise<any> {
+  if (!occtPromise) {
+    const req = createRequire(import.meta.url);
+    const modPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor', 'occt', 'node_modules', 'occt-import-js');
+    const factory = req(modPath);
+    occtPromise = factory();
+  }
+  return occtPromise;
+}
+
+function isStepFile(filePath: string): boolean {
+  const ext = path.extname(filePath).toLowerCase();
+  return ext === '.step' || ext === '.stp';
+}
+
+function isSupportedModelFile(filePath: string): boolean {
+  const ext = path.extname(filePath).toLowerCase();
+  return ext === '.gltf' || ext === '.glb' || ext === '.step' || ext === '.stp';
+}
+
+interface OcctNode {
+  name?: string;
+  meshes?: number[];
+  children?: OcctNode[];
+}
+
+interface OcctMesh {
+  name?: string;
+  color?: [number, number, number];
+  attributes?: {
+    position?: {array: number[] | Float32Array};
+    normal?: {array: number[] | Float32Array};
+  };
+  index?: {array: number[] | Uint32Array};
+}
+
+/**
+ * Tessellates a STEP (.step / .stp) file via occt-import-js (OpenCASCADE WASM)
+ * and packs it into a glTF 2.0 binary (.glb) buffer in meters (Z-up) with
+ * per-part node names and AP214/AP242 colors preserved.
+ */
+async function convertStepToGlb(
+  rawBytes: Buffer,
+  fileName: string,
+): Promise<{buffer: Buffer; mimeType: string; fileName: string}> {
+  const occt = await getOcct();
+  const result = occt.ReadStepFile(new Uint8Array(rawBytes), {
+    linearUnit: 'meter',
+    linearDeflectionType: 'bounding_box_ratio',
+    linearDeflection: 0.002,
+    angularDeflection: 0.5,
+  }) as {success: boolean; meshes: OcctMesh[]; root?: OcctNode};
+
+  if (!result || !result.success || !Array.isArray(result.meshes) || result.meshes.length === 0) {
+    throw new Error(`Could not tessellate STEP file "${fileName}" (no valid solid/surface geometry found).`);
+  }
+
+  const baseName = fileName.replace(/\.(step|stp)$/i, '');
+  const parts: Array<{name: string; meshIndices: number[]}> = [];
+  const usedNames = new Map<string, number>();
+  const referencedMeshes = new Set<number>();
+
+  const uniqueName = (raw: string): string => {
+    const clean = (raw || baseName || 'part').trim() || 'part';
+    const count = usedNames.get(clean) ?? 0;
+    usedNames.set(clean, count + 1);
+    return count === 0 ? clean : `${clean}_${count + 1}`;
+  };
+
+  const collectLeafParts = (node: OcctNode | undefined, ancestorName: string) => {
+    if (!node) return;
+    const nodeName = (node.name || '').trim() || ancestorName;
+    const ownMeshes = Array.isArray(node.meshes) ? node.meshes : [];
+    const children = Array.isArray(node.children) ? node.children : [];
+
+    if (ownMeshes.length > 0) {
+      const valid = ownMeshes.filter(idx => idx >= 0 && idx < result.meshes.length);
+      if (valid.length > 0) {
+        valid.forEach(idx => referencedMeshes.add(idx));
+        parts.push({name: uniqueName(nodeName || baseName), meshIndices: valid});
+      }
+    }
+    for (const child of children) {
+      collectLeafParts(child, nodeName);
+    }
+  };
+
+  collectLeafParts(result.root, '');
+
+  for (let i = 0; i < result.meshes.length; i++) {
+    if (!referencedMeshes.has(i)) {
+      const m = result.meshes[i];
+      parts.push({
+        name: uniqueName(m?.name || (result.meshes.length === 1 ? baseName : `${baseName}_${i + 1}`)),
+        meshIndices: [i],
+      });
+    }
+  }
+
+  const binChunks: Buffer[] = [];
+  let binByteOffset = 0;
+
+  const bufferViews: Array<{buffer: number; byteOffset: number; byteLength: number; target?: number}> = [];
+  const accessors: Array<{
+    bufferView: number;
+    componentType: number;
+    count: number;
+    type: string;
+    min?: number[];
+    max?: number[];
+  }> = [];
+  const materials: Array<{
+    name: string;
+    pbrMetallicRoughness: {
+      baseColorFactor: [number, number, number, number];
+      metallicFactor: number;
+      roughnessFactor: number;
+    };
+  }> = [];
+  const materialKeyToIdx = new Map<string, number>();
+
+  const getMaterialIndex = (rgb?: [number, number, number]): number => {
+    const r = rgb && Number.isFinite(rgb[0]) ? Math.min(1, Math.max(0, rgb[0])) : 0.72;
+    const g = rgb && Number.isFinite(rgb[1]) ? Math.min(1, Math.max(0, rgb[1])) : 0.75;
+    const b = rgb && Number.isFinite(rgb[2]) ? Math.min(1, Math.max(0, rgb[2])) : 0.79;
+    const key = `${r.toFixed(3)},${g.toFixed(3)},${b.toFixed(3)}`;
+    const existing = materialKeyToIdx.get(key);
+    if (existing !== undefined) return existing;
+    const idx = materials.length;
+    materials.push({
+      name: `step_mat_${idx}`,
+      pbrMetallicRoughness: {
+        baseColorFactor: [r, g, b, 1],
+        metallicFactor: 0.15,
+        roughnessFactor: 0.52,
+      },
+    });
+    materialKeyToIdx.set(key, idx);
+    return idx;
+  };
+
+  const pushChunk = (buf: Buffer, target?: number): number => {
+    const pad = (4 - (binByteOffset % 4)) % 4;
+    if (pad > 0) {
+      binChunks.push(Buffer.alloc(pad));
+      binByteOffset += pad;
+    }
+    const viewIdx = bufferViews.length;
+    bufferViews.push({
+      buffer: 0,
+      byteOffset: binByteOffset,
+      byteLength: buf.length,
+      ...(target ? {target} : {}),
+    });
+    binChunks.push(buf);
+    binByteOffset += buf.length;
+    return viewIdx;
+  };
+
+  const gltfMeshes: Array<{name: string; primitives: Array<Record<string, unknown>>}> = [];
+  const gltfNodes: Array<{name: string; mesh: number; extras: {partId: string}}> = [];
+
+  for (const part of parts) {
+    const primitives: Array<Record<string, unknown>> = [];
+
+    for (const meshIdx of part.meshIndices) {
+      const m = result.meshes[meshIdx];
+      const posRaw = m?.attributes?.position?.array;
+      const idxRaw = m?.index?.array;
+      if (!posRaw || posRaw.length < 9 || !idxRaw || idxRaw.length < 3) continue;
+
+      const posArr = posRaw instanceof Float32Array ? posRaw : Float32Array.from(posRaw);
+      const vertCount = Math.floor(posArr.length / 3);
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      for (let i = 0; i < vertCount * 3; i += 3) {
+        const x = posArr[i], y = posArr[i + 1], z = posArr[i + 2];
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+
+      const posBuf = Buffer.from(posArr.buffer, posArr.byteOffset, vertCount * 3 * 4);
+      const posView = pushChunk(posBuf, 34962);
+      const posAccessor = accessors.length;
+      accessors.push({
+        bufferView: posView,
+        componentType: 5126,
+        count: vertCount,
+        type: 'VEC3',
+        min: [minX, minY, minZ],
+        max: [maxX, maxY, maxZ],
+      });
+
+      const attrs: Record<string, number> = {POSITION: posAccessor};
+
+      const normRaw = m?.attributes?.normal?.array;
+      if (normRaw && normRaw.length === vertCount * 3) {
+        const normArr = normRaw instanceof Float32Array ? normRaw : Float32Array.from(normRaw);
+        const normBuf = Buffer.from(normArr.buffer, normArr.byteOffset, vertCount * 3 * 4);
+        const normView = pushChunk(normBuf, 34962);
+        const normAccessor = accessors.length;
+        accessors.push({
+          bufferView: normView,
+          componentType: 5126,
+          count: vertCount,
+          type: 'VEC3',
+        });
+        attrs.NORMAL = normAccessor;
+      }
+
+      const idxArr = idxRaw instanceof Uint32Array ? idxRaw : Uint32Array.from(idxRaw);
+      const idxBuf = Buffer.from(idxArr.buffer, idxArr.byteOffset, idxArr.length * 4);
+      const idxView = pushChunk(idxBuf, 34963);
+      const idxAccessor = accessors.length;
+      accessors.push({
+        bufferView: idxView,
+        componentType: 5125,
+        count: idxArr.length,
+        type: 'SCALAR',
+      });
+
+      primitives.push({
+        attributes: attrs,
+        indices: idxAccessor,
+        material: getMaterialIndex(m.color),
+        mode: 4,
+      });
+    }
+
+    if (primitives.length === 0) continue;
+    const gltfMeshIdx = gltfMeshes.length;
+    gltfMeshes.push({name: part.name, primitives});
+    gltfNodes.push({
+      name: part.name,
+      mesh: gltfMeshIdx,
+      extras: {partId: part.name},
+    });
+  }
+
+  if (gltfNodes.length === 0) {
+    throw new Error(`STEP file "${fileName}" produced no renderable triangles.`);
+  }
+
+  const binBuf = Buffer.concat(binChunks);
+  const gltfJson = {
+    asset: {version: '2.0', generator: '3D Build STEP Importer (occt-import-js)'},
+    scene: 0,
+    scenes: [{name: baseName, nodes: gltfNodes.map((_, i) => i)}],
+    nodes: gltfNodes,
+    meshes: gltfMeshes,
+    materials,
+    accessors,
+    bufferViews,
+    buffers: [{byteLength: binBuf.length}],
+  };
+
+  const jsonBuf = Buffer.from(JSON.stringify(gltfJson), 'utf8');
+  const jsonPad = (4 - (jsonBuf.length % 4)) % 4;
+  const binPad = (4 - (binBuf.length % 4)) % 4;
+  const jsonChunkLen = jsonBuf.length + jsonPad;
+  const binChunkLen = binBuf.length + binPad;
+  const totalLen = 12 + 8 + jsonChunkLen + 8 + binChunkLen;
+
+  const glb = Buffer.alloc(totalLen);
+  glb.writeUInt32LE(0x46546c67, 0);
+  glb.writeUInt32LE(2, 4);
+  glb.writeUInt32LE(totalLen, 8);
+
+  let offset = 12;
+  glb.writeUInt32LE(jsonChunkLen, offset);
+  glb.writeUInt32LE(0x4e4f534a, offset + 4);
+  offset += 8;
+  jsonBuf.copy(glb, offset);
+  offset += jsonBuf.length;
+  for (let i = 0; i < jsonPad; i++) glb[offset++] = 0x20;
+
+  glb.writeUInt32LE(binChunkLen, offset);
+  glb.writeUInt32LE(0x004e4942, offset + 4);
+  offset += 8;
+  binBuf.copy(glb, offset);
+  offset += binBuf.length;
+  for (let i = 0; i < binPad; i++) glb[offset++] = 0x00;
+
+  return {
+    buffer: glb,
+    mimeType: 'model/gltf-binary',
+    fileName: `${baseName}.glb`,
+  };
+}
+
+export function registerViewerHost(ctx: HostModContext): () => void {
+  const bufferCache = new Map<string, CachedBuffer>();
+  const cacheByPath = new Map<string, CachedBuffer>();
+
+  const evictIfNeeded = () => {
+    if (bufferCache.size <= 3) return;
+    const oldestKey = bufferCache.keys().next().value;
+    if (!oldestKey) return;
+    const entry = bufferCache.get(oldestKey);
+    bufferCache.delete(oldestKey);
+    if (entry) cacheByPath.delete(entry.gltfPath);
+  };
+
+  ctx.ui.registerArtifact({
+    id: 'viewer',
+    title: '3D Build',
+    description:
+      'Interactive 3D CAD viewer for glTF, GLB, and STEP assemblies',
+    icon: 'box',
+    when: 'always',
+    filePatterns: ['.gltf', '.glb', '.step', '.stp', 'spine.yaml'],
+    htmlFile: 'viewer.html',
+  });
+
+  ctx.ui.registerCommand({
+    id: 'open-3d-build',
+    title: 'Open 3D Build',
+    subtitle: 'Inspect a glTF, GLB, or STEP assembly in a 3D Build artifact tab',
+    icon: 'box',
+    group: '3D Build',
+    run: async () => {
+      await ctx.ui.openArtifact('viewer', {
+        title: '3D Build',
+        split: true,
+      });
+    },
+  });
+
+  ctx.rpc.handle('open.viewer', async payload => {
+    const input = (payload && typeof payload === 'object' ? payload : {}) as {
+      path?: string;
+      filePath?: string;
+      title?: string;
+      split?: boolean;
+    };
+    const target = (input.filePath || input.path || '').trim();
+    const title =
+      (typeof input.title === 'string' && input.title.trim()) ||
+      (target ? `3D Build — ${path.basename(target)}` : '3D Build');
+    await ctx.ui.openArtifact('viewer', {
+      title,
+      split: input.split !== false,
+      ...(target ? {instanceKey: target, params: {filePath: target}} : {}),
+    });
+    return {ok: true};
+  });
+
+  ctx.rpc.handle('solidcraft.getPrefs', async () => {
+    return {
+      keptCube: Boolean(ctx.storage.get<boolean>('prefs:keptCube')),
+      savedViews: ctx.storage.get<unknown[]>('prefs:savedViews') ?? [],
+      floorGridStepMm: ctx.storage.get<number>('prefs:floorGridStepMm') ?? 100,
+      upAxis: ctx.storage.get<string>('prefs:upAxis') ?? 'Z',
+      units: ctx.storage.get<string>('prefs:units') ?? 'metric',
+      controlPreset: ctx.storage.get<string>('prefs:controlPreset') ?? 'default',
+    };
+  });
+
+  ctx.rpc.handle('solidcraft.savePrefs', async payload => {
+    const input = (payload && typeof payload === 'object' ? payload : {}) as {
+      keptCube?: boolean;
+      savedViews?: unknown[];
+      floorGridStepMm?: number;
+      upAxis?: string;
+      units?: string;
+      controlPreset?: string;
+    };
+    if (typeof input.keptCube === 'boolean') {
+      ctx.storage.set('prefs:keptCube', input.keptCube);
+    }
+    if (Array.isArray(input.savedViews)) {
+      ctx.storage.set('prefs:savedViews', input.savedViews.slice(0, 24));
+    }
+    if (typeof input.floorGridStepMm === 'number') {
+      ctx.storage.set('prefs:floorGridStepMm', input.floorGridStepMm);
+    }
+    if (input.upAxis === 'Y' || input.upAxis === 'Z') {
+      ctx.storage.set('prefs:upAxis', input.upAxis);
+    }
+    if (input.units === 'metric' || input.units === 'imperial') {
+      ctx.storage.set('prefs:units', input.units);
+    }
+    if (typeof input.controlPreset === 'string') {
+      ctx.storage.set('prefs:controlPreset', input.controlPreset);
+    }
+    return {ok: true};
+  });
+
+  ctx.rpc.handle('solidcraft.discover', async payload => {
+    const input = (payload && typeof payload === 'object' ? payload : {}) as {
+      path?: string;
+      workspacePath?: string;
+    };
+    const bundledExamples = path.join(ctx.folderPath, 'backend', 'examples');
+    const defaultPath =
+      ctx.settings.get<string>('defaultPath')?.trim() ||
+      (fs.existsSync(DEFAULT_FALLBACK_PATH) ? DEFAULT_FALLBACK_PATH : bundledExamples);
+    const savedPath = ctx.storage.get<string>('lastPath')?.trim();
+
+    let targetPath = input.path?.trim() || '';
+    if (!targetPath && input.workspacePath?.trim()) {
+      try {
+        const probe = discoverModels(input.workspacePath.trim());
+        if (probe.models.length > 0) {
+          targetPath = input.workspacePath.trim();
+        }
+      } catch {
+        // Workspace does not contain 3D Build models; fall through to saved/default path.
+      }
+    }
+    if (!targetPath) {
+      targetPath = savedPath || defaultPath;
+    }
+
+    const {rootPath, models} = discoverModels(targetPath);
+    if (input.path?.trim()) {
+      ctx.storage.set('lastPath', targetPath);
+    }
+
+    const lastModelId = ctx.storage.get<string>(`lastModel:${rootPath}`);
+    const selectedModelId =
+      models.find(m => m.id === lastModelId)?.id ?? models[0]?.id ?? null;
+
+    return {
+      inputPath: targetPath,
+      rootPath,
+      models,
+      selectedModelId,
+    };
+  });
+
+  ctx.rpc.handle('solidcraft.prepare', async payload => {
+    const input = (payload && typeof payload === 'object' ? payload : {}) as {
+      gltfPath?: string;
+      spinePath?: string | null;
+      rootPath?: string;
+      modelId?: string;
+    };
+    if (!input.gltfPath || typeof input.gltfPath !== 'string') {
+      throw new Error('Missing gltfPath');
+    }
+    const gltfPath = path.resolve(input.gltfPath);
+    if (!fs.existsSync(gltfPath)) {
+      throw new Error(`Model file not found: ${gltfPath}`);
+    }
+    if (input.rootPath && input.modelId) {
+      ctx.storage.set(`lastModel:${input.rootPath}`, input.modelId);
+    }
+
+    const stat = fs.statSync(gltfPath);
+    let cached = cacheByPath.get(gltfPath);
+    if (!cached || cached.mtimeMs !== stat.mtimeMs) {
+      const rawBytes = fs.readFileSync(gltfPath);
+      const baseName = path.basename(gltfPath);
+      const converted = isStepFile(gltfPath)
+        ? await convertStepToGlb(rawBytes, baseName)
+        : maybeConvertGltfToGlb(rawBytes, baseName);
+      const token = crypto.randomBytes(12).toString('hex');
+      if (cached) bufferCache.delete(cached.token);
+      cached = {
+        token,
+        gltfPath,
+        mtimeMs: stat.mtimeMs,
+        buffer: converted.buffer,
+        mimeType: converted.mimeType,
+        fileName: converted.fileName,
+      };
+      bufferCache.set(token, cached);
+      cacheByPath.set(gltfPath, cached);
+      evictIfNeeded();
+    }
+
+    const spinePath = input.spinePath || findNearestSpine(path.dirname(gltfPath));
+    const spine = spinePath ? parseSpineYaml(spinePath) : {parts: {}};
+
+    return {
+      token: cached.token,
+      byteLength: cached.buffer.length,
+      mimeType: cached.mimeType,
+      fileName: cached.fileName,
+      spinePath: spinePath ?? null,
+      spine,
+    };
+  });
+
+  ctx.rpc.handle('solidcraft.readChunk', async payload => {
+    const input = (payload && typeof payload === 'object' ? payload : {}) as {
+      token?: string;
+      offset?: number;
+      length?: number;
+    };
+    if (!input.token) throw new Error('Missing buffer token');
+    const cached = bufferCache.get(input.token);
+    if (!cached) throw new Error('Model buffer expired; reload model');
+
+    const offset = Math.max(0, Math.floor(input.offset ?? 0));
+    const length = Math.min(
+      8 * 1024 * 1024,
+      Math.max(64 * 1024, Math.floor(input.length ?? 4 * 1024 * 1024)),
+    );
+    const end = Math.min(cached.buffer.length, offset + length);
+    const slice = cached.buffer.subarray(offset, end);
+
+    return {
+      base64: slice.toString('base64'),
+      offset,
+      byteLength: slice.length,
+      totalBytes: cached.buffer.length,
+      done: end >= cached.buffer.length,
+    };
+  });
+
+  ctx.log.info('3D Build viewer registered');
+  return () => {
+    bufferCache.clear();
+    cacheByPath.clear();
+  };
+}

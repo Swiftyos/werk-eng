@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "adapter": "aerodynamics",
+  "crate": "engbench-rust-aerodynamics",
+  "binary": "engbench-rust-aerodynamics",
+  "version": "0.1.0",
+  "status": "not_ready",
+  "not_ready_reason": "Aerodynamic routines need native case/result boundaries and comparative aerodynamics evidence.",
+  "capabilities": [
+    {
+      "name": "aerodynamic_analysis",
+      "status": "not_ready",
+      "baseline_adapter": "aerodynamics",
+      "auto": true,
+      "description": "aerodynamic analysis Rust capability; disabled until comparative evidence passes."
+    }
+  ]
+}

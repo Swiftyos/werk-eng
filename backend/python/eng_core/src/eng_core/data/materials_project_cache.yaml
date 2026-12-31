@@ -1,0 +1,34 @@
+schema_version: 1
+id: repo-materials-project-cache
+storage: repo
+cache: permanent
+description: Permanent repo-stored Materials Project summary snapshots. Refresh this
+  file explicitly with eng-core refresh-materials; never store API credentials here.
+  Computed crystal data is not a bulk engineering allowable.
+snapshots:
+- requested_material_id: mp-149
+  material_id: mp-aaaaaaft
+  retrieved_at: '2026-12-28T11:24:34.893877+00:00'
+  api_version: 0.88.5
+  fields:
+  - material_id
+  - formula_pretty
+  - density
+  - volume
+  - band_gap
+  - bulk_modulus
+  - shear_modulus
+  summary:
+    bulk_modulus:
+      voigt: 88.916
+      reuss: 88.916
+      vrh: 88.916
+    shear_modulus:
+      voigt: 63.833
+      reuss: 61.057
+      vrh: 62.445
+    band_gap: 0.6102999999999996
+    formula_pretty: Si
+    volume: 40.32952684741405
+    density: 2.3128002565764314
+    material_id: mp-aaaaaaft
