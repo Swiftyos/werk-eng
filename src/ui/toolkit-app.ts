@@ -284,13 +284,19 @@
     $('connection-status').title = sidecar.error || state.bootstrapError || 'Local eng-bench sidecar status';
 
     const select = $('project-select');
+    const projectPicker = select?.closest('.project-picker') as HTMLElement | null;
     const projects = [...state.projects];
     if (state.selectedProject && !projects.some(project => project.path === state.selectedProject)) {
       projects.unshift({path: state.selectedProject, name: baseName(state.selectedProject)});
     }
+    const singleRootProject = projects.length === 1 && projects[0]?.relativePath === '.';
+    if (projectPicker) {
+      // 1 Werk Workspace = 1 Project: hide redundant sub-project dropdown when workspace has 0 or 1 root project
+      projectPicker.hidden = projects.length === 0 || singleRootProject;
+    }
     const pickerLabel = $('project-picker-label');
     if (pickerLabel) {
-      pickerLabel.textContent = projects.length ? `Project (${projects.length})` : 'Project';
+      pickerLabel.textContent = projects.length > 1 ? `Sub-project (${projects.length})` : 'Project';
     }
     select.innerHTML = projects.length
       ? projects.map(project => {
@@ -392,12 +398,39 @@
 
   function projectEmpty() {
     const wsName = state.workspace?.name || 'this workspace';
-    return emptyState(
-      'folder-open',
-      `No engineering projects found in ${wsName}`,
-      'Create a new engineering project above or add a folder containing spine.yaml to this workspace.',
-      '<button type="button" class="werk-btn" data-action="refresh-all">Refresh projects</button>',
-    );
+    const wsRoot = state.workspace?.dirs?.[0] || state.bootstrap?.workspacePath || '';
+    if (!wsRoot) {
+      return emptyState(
+        'folder-open',
+        `No engineering project in ${wsName}`,
+        'Open or create a Werk workspace with a folder to initialize an engineering project.',
+        '<button type="button" class="werk-btn" data-action="refresh-all">Refresh</button>',
+      );
+    }
+    return `<section class="card stack-sm" style="max-width:560px;margin:24px auto">
+      <div class="card-heading">
+        <div>
+          <h3>Initialize ${esc(wsName)} as an engineering project</h3>
+          <p>Each Werk workspace can be its own product. Initializing adds an engineering store at the workspace root.</p>
+        </div>
+        ${icon('box')}
+      </div>
+      <div class="mono small muted break-all">${esc(wsRoot)}</div>
+      <form id="init-workspace-form" class="stack-sm">
+        <label class="field">
+          <span>Project name</span>
+          <input id="init-workspace-name" class="werk-input" value="${esc(wsName)}" required />
+        </label>
+        <label class="field">
+          <span>Description (optional)</span>
+          <input id="init-workspace-description" class="werk-input" placeholder="Short description of this product" />
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="werk-btn werk-btn-primary">${icon('plus')}Initialize workspace project</button>
+          <button type="button" class="werk-btn werk-btn-ghost" data-action="refresh-all">${icon('refresh-cw')}Refresh</button>
+        </div>
+      </form>
+    </section>`;
   }
 
   function workspaceProjectsCard() {
@@ -1499,7 +1532,26 @@
     if (!(form instanceof HTMLFormElement)) return;
     event.preventDefault();
     try {
-      if (form.id === 'create-project-form') {
+      if (form.id === 'init-workspace-form') {
+        const wsRoot = state.workspace?.dirs?.[0] || state.bootstrap?.workspacePath || '';
+        const name = ($('init-workspace-name')?.value || '').trim();
+        const description = ($('init-workspace-description')?.value || '').trim();
+        if (!wsRoot || !name) throw new Error('Workspace directory and project name are required.');
+        const response = await rpc('project.initWorkspace', {
+          path: wsRoot,
+          name,
+          description: description || undefined,
+        });
+        if (response?.cancelled) return;
+        state.projects = asArray(response?.projects);
+        state.workshops = asArray(response?.workshops);
+        state.selectedProject = response?.selectedProject || wsRoot;
+        state.inspection = null;
+        state.inspectionError = '';
+        toast('Workspace initialized as an engineering project.', 'success');
+        render();
+        await inspectProject(true);
+      } else if (form.id === 'create-project-form') {
         const projectPath = $('create-project-path').value.trim();
         const name = $('create-project-name').value.trim();
         const description = $('create-project-description').value.trim();

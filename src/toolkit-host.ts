@@ -13,6 +13,7 @@ import type {
 } from './types/werk.d.ts';
 import {
   collectAllSidecarRoots,
+  detectProjectAt,
   existingDirectories,
   getWorkspaceProjectRoots,
   isPathWithin,
@@ -497,15 +498,42 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     }
   }
 
+  async function syncSidecarRoots(cfgRoot: string, neededRoots: string[]): Promise<boolean> {
+    if (!child || !baseUrl || sidecar.status !== 'ready') return false;
+    const roots = await collectAllSidecarRoots(ctx, {
+      backendRoot: cfgRoot,
+      extraRoots: neededRoots,
+    });
+    if (!roots.length) return false;
+    try {
+      await sidecarFetch('/roots', {
+        method: 'POST',
+        body: {roots},
+        signal: AbortSignal.timeout(5000),
+      });
+      activeSidecarRoots = new Set(roots);
+      return true;
+    } catch (error) {
+      ctx.log.warn('Live sidecar root sync failed, restarting sidecar:', message(error));
+      return false;
+    }
+  }
+
   async function ensureSidecar(scope?: WorkspaceScopeInput | string): Promise<void> {
     const cfg = configuration(scope);
     const neededRoots = await existingDirectories(cfg.projectRoots);
     const missingRoot = neededRoots.some(r => !activeSidecarRoots.has(r));
-    if (child && baseUrl && sidecar.status === 'ready' && !missingRoot) return;
+    if (child && baseUrl && sidecar.status === 'ready') {
+      if (!missingRoot) return;
+      if (await syncSidecarRoots(cfg.root, neededRoots)) return;
+    }
     if (startPromise) {
       await startPromise;
       const stillMissing = neededRoots.some(r => !activeSidecarRoots.has(r));
-      if (!stillMissing && child && baseUrl && sidecar.status === 'ready') return;
+      if (child && baseUrl && sidecar.status === 'ready') {
+        if (!stillMissing) return;
+        if (await syncSidecarRoots(cfg.root, neededRoots)) return;
+      }
     }
     startPromise = (async () => {
       await stopSidecar();
@@ -968,16 +996,92 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       const workspaceId = workspace.id || undefined;
       const selected = await confinedPath(body.path, 'path', {type: 'directory', scope});
       const canonical = await realpath(selected);
-      await stat(path.join(canonical, 'spine.yaml')).then(info => {
-        if (!info.isFile()) throw new Error('spine.yaml is not a file');
-      }).catch(() => {
-        throw new Error('Selected project does not contain spine.yaml');
-      });
+      const detection = await detectProjectAt(canonical);
+      if (!detection.initialized) {
+        throw new Error('Selected directory does not contain .engbench/project.db or spine.yaml');
+      }
       selectedStorage(workspaceId).set('selectedProject', canonical);
       const summary = await readSpineSummary(canonical);
-      const project = {path: canonical, name: summary.name, ...(summary.description ? {description: summary.description} : {})};
+      const project = {
+        path: canonical,
+        name: summary.name,
+        ...(summary.description ? {description: summary.description} : {}),
+        hasDb: detection.hasDb,
+        hasSpine: detection.hasSpine,
+        marker: detection.marker,
+      };
       ctx.emit('project-selected', {workspaceId: workspace.id, projectPath: canonical});
       return {project, selectedProject: canonical};
+    });
+
+    ctx.rpc.handle('project.initWorkspace', async payload => {
+      const body = payload && typeof payload === 'object' ? record(payload) : {};
+      const scope = scopeFromPayload(body);
+      const workspace = resolveWorkspaceScope(scope);
+      const workspaceId = workspace.id || undefined;
+      const rawTarget =
+        typeof body.path === 'string' && body.path.trim()
+          ? body.path.trim()
+          : workspace.dirs[0] || '';
+      if (!rawTarget) {
+        throw new Error('Active workspace has no directory to initialize.');
+      }
+      await ensureSidecar(scope);
+      const target = await confinedPath(rawTarget, 'path', {type: 'directory', scope});
+      const canonical = await realpath(target);
+      const detection = await detectProjectAt(canonical);
+      if (detection.initialized) {
+        selectedStorage(workspaceId).set('selectedProject', canonical);
+        const scan = await scanConfiguration(scope);
+        ctx.emit('project-selected', {workspaceId: workspace.id, projectPath: canonical});
+        return {alreadyInitialized: true, selectedProject: canonical, ...scan};
+      }
+      const projectName =
+        typeof body.name === 'string' && body.name.trim()
+          ? body.name.trim().slice(0, 200)
+          : workspace.name || path.basename(canonical);
+      const description =
+        typeof body.description === 'string' && body.description.trim()
+          ? body.description.trim().slice(0, 1000)
+          : undefined;
+      const params: Record<string, unknown> = {
+        project_path: canonical,
+        name: projectName,
+        ...(description ? {description} : {}),
+      };
+      await validateEngineering('eng_create_project', params, scope);
+      const actor = 'werk-local-user';
+      const reason = 'Initialize engineering project in Werk workspace ' + projectName;
+      const approved = await ctx.ui.confirm({
+        title: 'Initialize engineering project?',
+        message:
+          'Create an engineering project at this workspace root:\n\n' +
+          canonical +
+          '\n\nProject name: ' +
+          projectName +
+          (description ? '\nDescription: ' + description : ''),
+        confirmLabel: 'Initialize project',
+      });
+      if (!approved) return {cancelled: true};
+      await sidecarFetch('/approval', {
+        method: 'POST',
+        body: {method: 'eng_create_project', params, actor, reason, approved: true},
+        signal: AbortSignal.timeout(15000),
+      });
+      const response = await sidecarFetch('/engineering', {
+        method: 'POST',
+        body: {method: 'eng_create_project', params},
+        signal: AbortSignal.timeout(30000),
+      });
+      selectedStorage(workspaceId).set('selectedProject', canonical);
+      const scan = await scanConfiguration(scope);
+      ctx.emit('project-selected', {workspaceId: workspace.id, projectPath: canonical});
+      emitUpdate();
+      return {
+        result: response.result,
+        selectedProject: canonical,
+        ...scan,
+      };
     });
 
     ctx.rpc.handle('engineering.start', async payload => {
@@ -1098,7 +1202,18 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       const body = record(payload);
       const scope = scopeFromPayload(body);
       const projectPath = await confinedPath(body.path, 'path', {type: 'directory', scope});
-      await ctx.ui.openFile(path.join(projectPath, 'spine.yaml'));
+      const detection = await detectProjectAt(projectPath);
+      if (detection.hasSpine) {
+        await ctx.ui.openFile(path.join(projectPath, 'spine.yaml'));
+      } else if (detection.hasDb) {
+        ctx.ui.notify({
+          title: 'SQLite-backed engineering project',
+          detail: 'This workspace uses .engbench/project.db without an exported spine.yaml.',
+          tone: 'info',
+        });
+      } else {
+        throw new Error('This workspace is not initialized as an engineering project yet.');
+      }
       return {ok: true};
     });
   }
@@ -1136,18 +1251,48 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         };
       },
     });
-    const projectSchema = {
+    async function resolveToolProjectPath(input: Record<string, unknown>, context: ModToolRunContext): Promise<string> {
+      if (typeof input.projectPath === 'string' && input.projectPath.trim()) {
+        return text(input.projectPath, 'projectPath', 4096);
+      }
+      const scope: WorkspaceScopeInput = {
+        workspaceId: context.workspaceId,
+        workspaceDirs: context.workspaceDirs,
+      };
+      // Prefer the active thread's worktree/workspace dir if it is an initialized project, else stored selectedProject, else first discovered project
+      const firstDir = context.workspaceDirs?.[0]?.path;
+      if (firstDir) {
+        const canonical = await realpath(firstDir).catch(() => path.resolve(firstDir));
+        const detection = await detectProjectAt(canonical);
+        if (detection.initialized) return canonical;
+      }
+      const scan = await scanConfiguration(scope);
+      const stored = selectedStorage(scan.workspace.id || undefined).get<string>('selectedProject');
+      if (stored && scan.projects.some(p => p.path === stored)) return stored;
+      if (scan.projects[0]?.path) return scan.projects[0].path;
+      if (firstDir) return path.resolve(firstDir);
+      throw new Error('No engineering project found in the active workspace. Pass projectPath explicitly or initialize the workspace.');
+    }
+
+    const optionalProjectSchema = {
       type: 'object',
-      properties: {projectPath: {type: 'string', description: 'Absolute engineering project directory'}},
-      required: ['projectPath'],
+      properties: {
+        projectPath: {
+          type: 'string',
+          description: 'Optional absolute engineering project directory. Defaults to the current Werk workspace (or active git worktree).',
+        },
+      },
       additionalProperties: false,
     };
     ctx.tools.register({
       name: 'engbench_inspect',
-      description: 'Inspect an allowed eng-bench project, including its recursive spine, validation, runs, artifacts, and stale state. Read-only.',
-      inputSchema: projectSchema,
+      description: 'Inspect an engineering project (defaults to the current Werk workspace or worktree), including its recursive spine, validation, runs, artifacts, and stale state. Read-only.',
+      inputSchema: optionalProjectSchema,
       readOnly: true,
-      run: (input, context) => directEngineering('eng_inspect', {project_path: text(input.projectPath, 'projectPath', 4096)}, context),
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return directEngineering('eng_inspect', {project_path: projectPath}, context);
+      },
     });
     ctx.tools.register({
       name: 'engbench_list_adapters',
@@ -1175,21 +1320,27 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     });
     ctx.tools.register({
       name: 'engbench_get_run',
-      description: 'Read immutable eng-bench run evidence, hashes, metrics, artifacts, and requirement results. Read-only.',
+      description: 'Read immutable eng-bench run evidence, hashes, metrics, artifacts, and requirement results (defaults to the current Werk workspace or worktree). Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          projectPath: {type: 'string'},
+          projectPath: {
+            type: 'string',
+            description: 'Optional absolute engineering project directory. Defaults to the current Werk workspace (or active git worktree).',
+          },
           runId: {type: 'string'},
         },
-        required: ['projectPath', 'runId'],
+        required: ['runId'],
         additionalProperties: false,
       },
       readOnly: true,
-      run: (input, context) => directEngineering('eng_get_run', {
-        project_path: text(input.projectPath, 'projectPath', 4096),
-        run_id: text(input.runId, 'runId', 200),
-      }, context),
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return directEngineering('eng_get_run', {
+          project_path: projectPath,
+          run_id: text(input.runId, 'runId', 200),
+        }, context);
+      },
     });
   }
 
@@ -1288,8 +1439,12 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
   registerTools();
   registerUi();
 
-  ctx.settings.onChange(() => {
+  const stopSettingsWatch = ctx.settings.onChange(() => {
     void restartSidecar().catch(error => ctx.log.error('Engineering bridge restart failed:', message(error)));
+  });
+  const stopWorkspaceWatch = ctx.workspace.onEnabledChange(() => {
+    void ensureSidecar().catch(error => ctx.log.warn('Workspace root sync failed:', message(error)));
+    emitUpdate();
   });
 
   // Attempt sidecar startup non-fatally so fresh installs open cleanly to Settings
@@ -1298,6 +1453,8 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
   });
 
   return async () => {
+    stopSettingsWatch();
+    stopWorkspaceWatch();
     stopping = true;
     setupAborted = true;
     setupChild?.kill('SIGTERM');

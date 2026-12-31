@@ -545,7 +545,7 @@ async function routeRequest(
     });
     return;
   }
-  if (!["/approval", "/engineering", "/file"].includes(url.pathname)) {
+  if (!["/roots", "/approval", "/engineering", "/file"].includes(url.pathname)) {
     throw new HttpError(404, "not_found", "Not found");
   }
   if (req.method !== "POST") {
@@ -553,6 +553,35 @@ async function routeRequest(
     throw new HttpError(405, "method_not_allowed", "Method not allowed");
   }
   const body = requireRecord(await readJson(req), "Request body");
+
+  if (url.pathname === "/roots") {
+    requireExactKeys(body, new Set(["roots"]), "Request body");
+    if (!Array.isArray(body.roots) || body.roots.length === 0) {
+      throw new HttpError(400, "invalid_roots", "roots must be a nonempty array of absolute directories");
+    }
+    const nextRoots: string[] = [];
+    for (const entry of body.roots) {
+      if (typeof entry !== "string" || !entry.trim() || entry.includes("\0") || !path.isAbsolute(entry.trim())) {
+        throw new HttpError(400, "invalid_roots", "Every root must be an absolute path");
+      }
+      const normalized = path.resolve(entry.trim());
+      if (!nextRoots.includes(normalized)) nextRoots.push(normalized);
+    }
+    let nextRecords;
+    try {
+      nextRecords = await loadRootRecords(nextRoots);
+    } catch (error) {
+      throw new HttpError(
+        400,
+        "invalid_roots",
+        error instanceof Error ? error.message : "Failed to validate project roots",
+      );
+    }
+    context.projectRoots = nextRoots;
+    context.rootRecords = nextRecords;
+    sendJson(res, 200, { ok: true, projectRoots: context.projectRoots });
+    return;
+  }
 
   if (url.pathname === "/approval") {
     requireExactKeys(body, new Set(["method", "params", "actor", "reason", "approved"]), "Request body");

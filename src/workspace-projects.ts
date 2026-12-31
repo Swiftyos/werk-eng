@@ -10,6 +10,15 @@ export interface ResolvedWorkspace {
   allWorkspaces: ModWorkspaceInfo[];
 }
 
+export type ProjectMarker = 'sqlite' | 'spine' | 'none';
+
+export interface ProjectDetection {
+  initialized: boolean;
+  hasDb: boolean;
+  hasSpine: boolean;
+  marker: ProjectMarker;
+}
+
 export interface WorkspaceProjectInfo {
   path: string;
   relativePath: string;
@@ -17,6 +26,9 @@ export interface WorkspaceProjectInfo {
   name: string;
   description?: string;
   modelCount: number;
+  hasDb?: boolean;
+  hasSpine?: boolean;
+  marker?: ProjectMarker;
   selected?: boolean;
 }
 
@@ -31,6 +43,7 @@ const SKIPPED_SCAN_DIRS = new Set([
   '.hg',
   '.svn',
   '.venv',
+  '.engbench',
   'venv',
   '__pycache__',
   'node_modules',
@@ -245,6 +258,28 @@ function stripYamlQuotes(value: string): string {
   return trimmed;
 }
 
+async function isFile(filePath: string): Promise<boolean> {
+  try {
+    return (await stat(filePath)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+export async function detectProjectAt(directory: string): Promise<ProjectDetection> {
+  const [hasDb, hasSpine] = await Promise.all([
+    isFile(path.join(directory, '.engbench', 'project.db')),
+    isFile(path.join(directory, 'spine.yaml')),
+  ]);
+  const marker: ProjectMarker = hasDb ? 'sqlite' : hasSpine ? 'spine' : 'none';
+  return {
+    initialized: hasDb || hasSpine,
+    hasDb,
+    hasSpine,
+    marker,
+  };
+}
+
 export async function readSpineSummary(
   projectPath: string,
 ): Promise<{name: string; description?: string}> {
@@ -316,8 +351,8 @@ export async function scanWorkspaceProjects(
     } catch {
       return;
     }
-    const spine = entries.find(entry => entry.isFile() && entry.name === 'spine.yaml');
-    if (spine && !seenProjects.has(directory)) {
+    const detection = await detectProjectAt(directory);
+    if (detection.initialized && !seenProjects.has(directory)) {
       seenProjects.add(directory);
       const summary = await readSpineSummary(directory);
       const rel = path.relative(rootDir, directory) || '.';
@@ -329,6 +364,9 @@ export async function scanWorkspaceProjects(
         name: summary.name,
         ...(summary.description ? {description: summary.description} : {}),
         modelCount,
+        hasDb: detection.hasDb,
+        hasSpine: detection.hasSpine,
+        marker: detection.marker,
         ...(options.selectedProject ? {selected: directory === options.selectedProject} : {}),
       });
     }

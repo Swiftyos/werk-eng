@@ -23,8 +23,8 @@
     {
       "key": "projectRoots",
       "type": "string",
-      "label": "Allowed project roots",
-      "description": "One absolute directory per line. Leave blank to automatically scope to the active workspace directories.",
+      "label": "Extra project roots (optional)",
+      "description": "One absolute directory per line for standalone folders outside n8n Werk. Leave blank to use each Werk workspace as its own engineering project.",
       "default": ""
     },
     {
