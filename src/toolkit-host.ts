@@ -1413,7 +1413,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           const exported = await directEngineering('eng_cad_mcp_call_tool', {
             project_path: projectPath,
             tool_name: 'export',
-            arguments: {path: target, format: 'glb', quality, hierarchy: false},
+            arguments: {path: target, format: 'glb', quality, hierarchy: true},
           }, context);
           const measured = await directEngineering('eng_cad_mcp_call_tool', {
             project_path: projectPath,

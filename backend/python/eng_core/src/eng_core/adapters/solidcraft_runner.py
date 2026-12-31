@@ -579,7 +579,9 @@ class SolidCraftMcpSession:
             },
         )
 
-    async def export_glb(self, path: Path, quality: str = "finest") -> dict[str, Any]:
+    async def export_glb(
+        self, path: Path, quality: str = "finest", *, hierarchy: bool = True
+    ) -> dict[str, Any]:
         if quality not in {"standard", "fine", "finest"}:
             raise ValueError(f"Unsupported SolidCraft mesh quality: {quality!r}")
         return await self._object_tool(
@@ -588,7 +590,7 @@ class SolidCraftMcpSession:
                 "path": str(path.resolve()),
                 "format": "glb",
                 "quality": quality,
-                "hierarchy": False,
+                "hierarchy": hierarchy,
             },
         )
 
