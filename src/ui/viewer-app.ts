@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {CadViewport, type ViewportPart} from '../../vendor/viewport/viewport.js';
 import {createViewBar} from './viewbar.ts';
 
@@ -94,12 +95,32 @@ const el = {
   modebarPopover: document.getElementById('modebar-popover') as HTMLElement | null,
   modeToast: document.getElementById('mode-toast') as HTMLElement | null,
   modeView: document.getElementById('mode-view') as HTMLElement | null,
-  elecToggleBtn: document.getElementById('elec-toggle-btn') as HTMLButtonElement | null,
-  elecBadge: document.getElementById('elec-badge') as HTMLElement | null,
-  elecDrawer: document.getElementById('elec-drawer') as HTMLElement | null,
-  elecCloseBtn: document.getElementById('elec-close-btn') as HTMLButtonElement | null,
-  elecTabs: document.getElementById('elec-tabs') as HTMLElement | null,
-  elecBody: document.getElementById('elec-body') as HTMLElement | null,
+  simModeBtn: document.getElementById('sim-mode-btn') as HTMLButtonElement | null,
+  simCountBadge: document.getElementById('sim-count-badge') as HTMLElement | null,
+  simOverlay: document.getElementById('sim-overlay') as HTMLElement | null,
+  simCallouts: document.getElementById('sim-callouts') as HTMLElement | null,
+  simLeaders: document.getElementById('sim-leaders') as SVGSVGElement | null,
+  simPills: document.getElementById('sim-pills') as HTMLElement | null,
+  simHudWrap: document.getElementById('sim-hud-wrap') as HTMLElement | null,
+  simResultsToggle: document.getElementById('sim-results-toggle') as HTMLButtonElement | null,
+  simResultsCard: document.getElementById('sim-results-card') as HTMLElement | null,
+  simSfTitle: document.getElementById('sim-sf-title') as HTMLElement | null,
+  simSfSub: document.getElementById('sim-sf-sub') as HTMLElement | null,
+  simStatusBadge: document.getElementById('sim-status-badge') as HTMLElement | null,
+  simReqLabel: document.getElementById('sim-req-label') as HTMLElement | null,
+  simPeakLabel: document.getElementById('sim-peak-label') as HTMLElement | null,
+  simLimitLabel: document.getElementById('sim-limit-label') as HTMLElement | null,
+  simMarginBracket: document.getElementById('sim-margin-bracket') as HTMLElement | null,
+  simMarginMarker: document.getElementById('sim-margin-marker') as HTMLElement | null,
+  simStrengthPct: document.getElementById('sim-strength-pct') as HTMLElement | null,
+  simScaleMid: document.getElementById('sim-scale-mid') as HTMLElement | null,
+  simScaleMax: document.getElementById('sim-scale-max') as HTMLElement | null,
+  simFindWeakBtn: document.getElementById('sim-find-weak-btn') as HTMLButtonElement | null,
+  simBendToggle: document.getElementById('sim-bend-toggle') as HTMLInputElement | null,
+  simMultRow: document.getElementById('sim-mult-row') as HTMLElement | null,
+  simSummaryLine: document.getElementById('sim-summary-line') as HTMLElement | null,
+  simDetailsGrid: document.getElementById('sim-details-grid') as HTMLElement | null,
+  simEmpty: document.getElementById('sim-empty') as HTMLElement | null,
 };
 
 interface StudyMeta {
@@ -119,14 +140,13 @@ interface RevisionMeta {
   createdAt: string;
 }
 
-let activeMode: 'editor' | 'try' | 'build' | string = 'editor';
+let activeMode: 'editor' | 'simulation' | 'try' | 'build' | string = 'editor';
 let projectRevisionCount = 1;
 let projectRevisions: RevisionMeta[] = [];
 let projectStudies: StudyMeta[] = [];
 
 
 let activeElectronics: Record<string, any> | null = null;
-let activeElecTab: 'pcb' | 'diag' | 'wiring' | 'rf' = 'pcb';
 
 
 const state: ViewerState = {
@@ -492,7 +512,15 @@ async function loadModel(model: DiscoveredModel): Promise<void> {
     state.parts = viewport.getParts();
     updateHudDims();
     viewbar?.onModelLoaded();
-    updateElectronicsDrawer(prep.electronics || null, isKicad);
+    activeElectronics = prep.electronics || null;
+    renderModeBar();
+    renderModeView();
+    if (activeMode === 'simulation') {
+      applyCadGhosting(true);
+      if (activeSimField) {
+        buildSimulationScene(activeSimField);
+      }
+    }
     hideLoading();
   } catch (err) {
     if (seq !== state.loadSeq) return;
@@ -555,6 +583,7 @@ async function discoverAndLoad(options?: string | DiscoverOptions): Promise<void
       opt.value = '';
       opt.textContent = 'No 3D models found';
       el.modelSelect.appendChild(opt);
+      void refreshSimulationList();
       const scopeLabel = activeProj?.name
         ? `project "${activeProj.name}" (${res.rootPath})`
         : state.workspace?.name
@@ -575,6 +604,7 @@ async function discoverAndLoad(options?: string | DiscoverOptions): Promise<void
       state.models.find(m => m.id === res.selectedModelId) || state.models[0];
     el.modelSelect.value = preferred.id;
     await loadModel(preferred);
+    void refreshSimulationList();
   } catch (err) {
     showError(err instanceof Error ? err.message : String(err));
   }
@@ -620,6 +650,7 @@ mod.onEvent?.((eventName: string, payload: unknown) => {
     (proj && (activePath.startsWith(proj + '/') || state.rootPath === proj))
   ) {
     void loadModel(state.activeModel!);
+    void refreshSimulationList();
   }
 });
 
@@ -655,9 +686,12 @@ function closeModePopover() {
 
 function renderModeView() {
   if (!el.modeView) return;
-  if (activeMode === 'editor') {
+  if (activeMode === 'editor' || activeMode === 'simulation') {
+    exitRf3dMode();
     el.modeView.hidden = true;
+    el.modeView.classList.remove('is-fullstage');
     el.modeView.replaceChildren();
+    el.viewbar.hidden = false;
     return;
   }
   el.modeView.hidden = false;
@@ -716,29 +750,64 @@ function renderModeView() {
     return;
   }
 
-  // Study tab view
-  const study = projectStudies.find(st => st.id === activeMode);
-  if (study) {
-    const badgeClass = study.verificationStatus === 'pass' ? 'is-pass' : study.verificationStatus === 'fail' ? 'is-fail' : '';
-    const metricEntries = Object.entries(study.metrics || {}).slice(0, 12);
-    el.modeView.innerHTML = `
-      <div class="sc-mv-head">
-        <span class="sc-mv-title">${study.label}</span>
-        <span class="sc-mv-badge ${badgeClass}">${study.verificationStatus || study.status}</span>
-      </div>
-      <div class="sc-mv-section">
-        <div class="sc-mv-section-title">Metrics</div>
-        ${metricEntries.length
-          ? metricEntries.map(([k, v]) => {
-              const val = v && typeof v === 'object' && 'value' in (v as any)
-                ? `${(v as any).value} ${(v as any).unit || ''}`.trim()
-                : String(v);
-              return `<div class="sc-mv-row"><span class="sc-mv-label">${k.replace(/_/g, ' ')}</span><span class="sc-mv-val">${val}</span></div>`;
-            }).join('')
-          : '<div class="sc-mv-row"><span class="sc-mv-label">No metrics recorded</span></div>'}
-      </div>
-    `;
+  // Study / Simulation / Wiring / Electronics tab view
+  const allTabs = getVisibleStudyTabs();
+  const study = allTabs.find(st => st.id === activeMode);
+  if (!study) {
+    el.modeView.hidden = true;
+    el.modeView.classList.remove('is-fullstage');
+    el.viewbar.hidden = false;
+    return;
   }
+
+  const isRf3d = study.adapter === 'rf_network' || study.adapter === 'electromagnetics' || study.adapter === 'antenna_analysis';
+  if (isRf3d) {
+    el.modeView.hidden = true;
+    el.modeView.classList.remove('is-fullstage');
+    el.viewbar.hidden = false;
+    enterRf3dMode(study);
+    return;
+  }
+  exitRf3dMode();
+
+  const isCircuit = study.adapter === 'circuit_view';
+  el.modeView.classList.add('is-fullstage');
+  el.viewbar.hidden = true;
+
+  const badgeClass = study.verificationStatus === 'pass' ? 'is-pass' : study.verificationStatus === 'fail' ? 'is-fail' : '';
+  const badgeText = study.badgeLabel || study.verificationStatus || study.status || 'ready';
+  const bodyHtml = renderStudyBodyHtml(study);
+
+  el.modeView.innerHTML = `
+    <div class="sc-mv-head">
+      <span class="sc-mv-title">${escHtml(study.label)}</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="sc-mv-badge ${badgeClass}">${escHtml(badgeText)}</span>
+        <button type="button" class="sc-mv-close" id="mv-close-btn" title="Close">×</button>
+      </div>
+    </div>
+    ${bodyHtml}
+  `;
+
+  el.modeView.querySelector('#mv-close-btn')?.addEventListener('click', () => {
+    activeMode = 'editor';
+    renderModeBar();
+    renderModeView();
+  });
+  if (isCircuit) {
+    wireCircuitViewport(el.modeView);
+  }
+  el.modeView.querySelectorAll<HTMLElement>('[data-ref]').forEach(node => {
+    node.addEventListener('click', () => {
+      const ref = node.dataset.ref;
+      if (ref) {
+        activeMode = 'editor';
+        renderModeBar();
+        renderModeView();
+        focusPartByRef(ref);
+      }
+    });
+  });
 }
 
 function renderModeBar() {
@@ -763,14 +832,93 @@ function renderModeBar() {
   });
   if (el.studyTabs) {
     el.studyTabs.replaceChildren();
-    for (const st of projectStudies) {
+
+    // Curate at most 3 key FEA simulation tabs for the top bar (skipping convergence/test/superseded baseline runs)
+    const hasOptimized = simRuns.some(r => /optimized/i.test(r.caseLabel || ''));
+    const seenSimLabels = new Set<string>();
+    const primarySimRuns: SimulationRunSummary[] = [];
+    const fallbackSimRuns: SimulationRunSummary[] = [];
+    for (const run of simRuns) {
+      const rawLabel = (run.caseLabel || run.runId).trim();
+      const lower = rawLabel.toLowerCase();
+      if (seenSimLabels.has(lower)) continue;
+      seenSimLabels.add(lower);
+      const isDiagnostic = /convergence|refined|\btest\b/i.test(rawLabel);
+      const isSupersededBaseline = hasOptimized && /\bbaseline\b/i.test(rawLabel);
+      if (!isDiagnostic && !isSupersededBaseline) {
+        primarySimRuns.push(run);
+      } else {
+        fallbackSimRuns.push(run);
+      }
+    }
+    const visibleSimRuns = (primarySimRuns.length > 0 ? primarySimRuns : fallbackSimRuns).slice(0, 3);
+    if (
+      activeMode === 'simulation' &&
+      activeSimRunId &&
+      !visibleSimRuns.some(r => r.runId === activeSimRunId)
+    ) {
+      const activeRun = simRuns.find(r => r.runId === activeSimRunId);
+      if (activeRun) visibleSimRuns.push(activeRun);
+    }
+
+    const formatSimTabLabel = (label: string): string =>
+      label
+        .replace(/\s*\([^)]*\/side\)/gi, '')
+        .replace(/^Optimized\s+/i, '')
+        .trim() || label;
+
+    for (const run of visibleSimRuns) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isSelected = activeMode === 'simulation' && activeSimRunId === run.runId;
+      btn.className = `sc-study-tab${isSelected ? ' is-active' : ''}`;
+      const dotTone = run.passedMargin === true ? 'is-pass' : run.passedMargin === false ? 'is-fail' : 'is-warn';
+      const sfTip = typeof run.safetyFactor === 'number' ? ` · SF ${run.safetyFactor.toFixed(2)}` : '';
+      btn.title = `${run.caseLabel}${sfTip} (${run.runId})`;
+      btn.innerHTML = `<span>${escHtml(formatSimTabLabel(run.caseLabel))}</span><span class="sc-study-dot ${dotTone}"></span>`;
+      btn.addEventListener('click', () => {
+        if (activeMode === 'simulation' && activeSimRunId === run.runId) {
+          activeMode = 'editor';
+          exitSimulationMode();
+          closeModePopover();
+          renderModeBar();
+          renderModeView();
+          return;
+        }
+        const wasSim = activeMode === 'simulation';
+        activeMode = 'simulation';
+        closeModePopover();
+        renderModeView();
+        if (wasSim) {
+          void selectSimulationRun(run.runId);
+        } else {
+          void enterSimulationMode(run.runId);
+        }
+      });
+      el.studyTabs.appendChild(btn);
+    }
+
+    // Render non-FEA study tabs (or fallback Structural FEA tab when no fea-field.json runs exist yet)
+    for (const st of getVisibleStudyTabs()) {
+      const isStructural = st.adapter === 'structural_analysis' || /\bfea\b|structural/i.test(st.label);
+      if (isStructural && visibleSimRuns.length > 0) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sc-study-tab${activeMode === st.id ? ' is-active' : ''}`;
       const dotTone = st.verificationStatus === 'pass' ? 'is-pass' : st.verificationStatus === 'fail' ? 'is-fail' : 'is-warn';
-      btn.innerHTML = `<span>${st.label}</span><span class="sc-study-dot ${dotTone}"></span>`;
+      btn.innerHTML = `<span>${escHtml(st.label)}</span><span class="sc-study-dot ${dotTone}"></span>`;
       btn.addEventListener('click', () => {
+        const prevMode = activeMode;
+        if (isStructural) {
+          activeMode = 'simulation';
+          closeModePopover();
+          renderModeBar();
+          renderModeView();
+          void enterSimulationMode(st.id);
+          return;
+        }
         activeMode = activeMode === st.id ? 'editor' : st.id;
+        if (prevMode === 'simulation') exitSimulationMode();
         closeModePopover();
         renderModeBar();
         renderModeView();
@@ -787,10 +935,19 @@ el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn').forEach(btn => {
       showModeToast('Not implemented yet', btn);
       return;
     }
-    activeMode = (btn.dataset.mode as 'editor' | 'try' | 'build') || 'editor';
+    const nextMode = (btn.dataset.mode as 'editor' | 'simulation' | 'try' | 'build') || 'editor';
+    const prevMode = activeMode;
+    if (nextMode === prevMode) return;
+    activeMode = nextMode;
     closeModePopover();
+    if (prevMode === 'simulation' && nextMode !== 'simulation') {
+      exitSimulationMode();
+    }
     renderModeBar();
     renderModeView();
+    if (nextMode === 'simulation') {
+      void enterSimulationMode();
+    }
   });
 });
 
@@ -877,16 +1034,47 @@ el.studyAddBtn?.addEventListener('click', ev => {
   }
   el.modebarPopover.dataset.kind = 'add';
   el.modebarPopover.hidden = false;
+  const seenPopLabels = new Set<string>();
+  const allSimItems = simRuns.filter(r => {
+    const k = (r.caseLabel || r.runId).trim().toLowerCase();
+    if (seenPopLabels.has(k)) return false;
+    seenPopLabels.add(k);
+    return true;
+  });
+  const simSectionHtml = allSimItems.length
+    ? `<div class="sc-pop-title">All FEA Runs (${allSimItems.length})</div>` +
+      allSimItems
+        .map(r => {
+          const sf = typeof r.safetyFactor === 'number' ? `SF ${r.safetyFactor.toFixed(1)}` : r.analysisType;
+          return `<button type="button" class="sc-pop-item" data-open-sim="${escHtml(r.runId)}"><span>${escHtml(r.caseLabel)}</span><span class="sc-pop-sub">${escHtml(sf)}</span></button>`;
+        })
+        .join('')
+    : '';
   el.modebarPopover.innerHTML = `
+    ${simSectionHtml}
     <div class="sc-pop-title">Add Study / View</div>
     <button type="button" class="sc-pop-item" data-new-study="geometry_check"><span>Interference check</span><span class="sc-pop-sub">B-Rep</span></button>
     <button type="button" class="sc-pop-item" data-new-study="fdm_dfm"><span>FDM print DFM</span><span class="sc-pop-sub">PrusaSlicer</span></button>
     <button type="button" class="sc-pop-item" data-new-study="structural_analysis"><span>Structural FEA</span><span class="sc-pop-sub">CalculiX</span></button>
-    <button type="button" class="sc-pop-item" data-new-study="pcb_design"><span>KiCad ERC / DRC</span><span class="sc-pop-sub">KiCad</span></button>
     <button type="button" class="sc-pop-item" data-new-study="wiring_harness"><span>Wiring harness</span><span class="sc-pop-sub">Ampacity</span></button>
     <button type="button" class="sc-pop-item" data-new-study="circuit_sim"><span>SPICE circuit sim</span><span class="sc-pop-sub">ngspice</span></button>
     <button type="button" class="sc-pop-item" data-new-study="rf_network"><span>RF network</span><span class="sc-pop-sub">S-param</span></button>
   `;
+  el.modebarPopover.querySelectorAll<HTMLButtonElement>('[data-open-sim]').forEach(b => {
+    b.addEventListener('click', () => {
+      const rid = b.dataset.openSim;
+      closeModePopover();
+      if (!rid) return;
+      const wasSim = activeMode === 'simulation';
+      activeMode = 'simulation';
+      renderModeView();
+      if (wasSim) {
+        void selectSimulationRun(rid);
+      } else {
+        void enterSimulationMode(rid);
+      }
+    });
+  });
   el.modebarPopover.querySelectorAll<HTMLButtonElement>('[data-new-study]').forEach(b => {
     b.addEventListener('click', () => {
       mod.rpc('open.engineering', {}).catch(() => {});
@@ -923,166 +1111,1824 @@ function focusPartByRef(ref: string): void {
   }
 }
 
-function renderElectronicsTab(): void {
-  if (!el.elecBody || !activeElectronics) return;
+interface StudyTabEntry extends StudyMeta {
+  badgeLabel?: string;
+}
+
+let activeCircuitSubView: 'pcb' | 'schematic' = 'pcb';
+
+function getVisibleStudyTabs(): StudyTabEntry[] {
+  const tabs: StudyTabEntry[] = [];
+  const seenAdapters = new Set<string>();
+  const data = activeElectronics;
+
+  if (data?.circuit && (data.circuit.pcbSvg || data.circuit.schematicSvg)) {
+    tabs.push({
+      id: 'elec:circuit',
+      adapter: 'circuit_view',
+      label: 'Circuit',
+      status: 'succeeded',
+      verificationStatus: 'pass',
+      badgeLabel: data.pcb ? `${data.pcb.footprints?.length || 0} parts · ${data.pcb.nets?.length || 0} nets` : '2D',
+      createdAt: '',
+      metrics: {},
+    });
+  }
+
+  for (const st of projectStudies) {
+    // KiCad ERC/DRC belongs to agent self-correction, not user-facing tabs
+    if (st.adapter === 'pcb_design' || st.adapter === 'pcb_dfm') continue;
+    // Merge rf_network + electromagnetics into one unified RF / EM Field tab when both exist
+    if (st.adapter === 'rf_network' && projectStudies.some(x => x.adapter === 'electromagnetics')) continue;
+    seenAdapters.add(st.adapter);
+    let verificationStatus = st.verificationStatus;
+    let badgeLabel: string | undefined;
+    let label = st.label;
+    if (st.adapter === 'wiring_harness' && data?.wiring) {
+      verificationStatus = data.wiring.errors > 0 ? 'fail' : 'pass';
+      badgeLabel = data.wiring.errors > 0 ? `${data.wiring.errors} errors` : 'PASS';
+    } else if (st.adapter === 'electromagnetics' || st.adapter === 'rf_network') {
+      label = data?.farfield ? 'RF field (openEMS)' : st.label;
+      verificationStatus = st.status === 'succeeded' ? 'pass' : verificationStatus;
+      badgeLabel = st.status === 'succeeded' ? 'PASS' : undefined;
+    }
+    tabs.push({...st, label, verificationStatus, badgeLabel});
+  }
+
+  if (data?.wiring && !seenAdapters.has('wiring_harness')) {
+    tabs.push({
+      id: 'elec:wiring',
+      adapter: 'wiring_harness',
+      label: 'Wiring diagram',
+      status: 'succeeded',
+      verificationStatus: data.wiring.errors > 0 ? 'fail' : 'pass',
+      badgeLabel: data.wiring.errors > 0 ? `${data.wiring.errors} errors` : 'PASS',
+      createdAt: '',
+      metrics: {},
+    });
+  }
+  if (data?.rf && !seenAdapters.has('rf_network')) {
+    tabs.push({
+      id: 'elec:rf',
+      adapter: 'rf_network',
+      label: 'RF network',
+      status: 'succeeded',
+      verificationStatus: 'pass',
+      badgeLabel: 'PASS',
+      createdAt: '',
+      metrics: data.rf,
+    });
+  }
+  if (data?.antenna && !seenAdapters.has('antenna_analysis')) {
+    tabs.push({
+      id: 'elec:antenna',
+      adapter: 'antenna_analysis',
+      label: 'Antenna sim',
+      status: 'succeeded',
+      verificationStatus: 'pass',
+      badgeLabel: 'PASS',
+      createdAt: '',
+      metrics: data.antenna,
+    });
+  }
+  if (data?.spice && !seenAdapters.has('circuit_sim')) {
+    tabs.push({
+      id: 'elec:spice',
+      adapter: 'circuit_sim',
+      label: 'SPICE circuit sim',
+      status: 'succeeded',
+      verificationStatus: 'pass',
+      badgeLabel: 'PASS',
+      createdAt: '',
+      metrics: {},
+    });
+  }
+
+  return tabs;
+}
+
+function renderMetricsGridHtml(title: string, metrics: Record<string, any>): string {
+  const entries = Object.entries(metrics || {});
+  if (!entries.length) return '';
+  const cards = entries.map(([k, v]) => {
+    const rawVal = v && typeof v === 'object' && 'value' in v ? v.value : v;
+    const val = typeof rawVal === 'number' ? rawVal.toFixed(2) : String(rawVal);
+    const unit = v && typeof v === 'object' && v.unit && v.unit !== 'dimensionless' ? ' ' + v.unit : '';
+    return `<div class="sc-rf-hero-card"><div class="sc-rf-hero-label">${escHtml(k.replace(/_/g, ' '))}</div><div class="sc-rf-hero-val">${escHtml(val + unit)}</div></div>`;
+  });
+  return `<div class="sc-elec-section"><div class="sc-elec-section-title">${escHtml(title)}</div><div class="sc-rf-hero-grid">${cards.join('')}</div></div>`;
+}
+
+function renderPcbSummaryHtml(pcb: Record<string, any>): string {
+  const parts: string[] = [];
+  parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Board & Stackup</div><div class="sc-elec-pills">');
+  parts.push(`<span class="sc-elec-pill">${pcb.outlineMm.width.toFixed(1)} × ${pcb.outlineMm.height.toFixed(1)} × ${pcb.thicknessMm} mm</span>`);
+  parts.push(`<span class="sc-elec-pill">${pcb.copperLayers.length} layers (${escHtml(pcb.copperLayers.join(' / '))})</span>`);
+  parts.push(`<span class="sc-elec-pill">${pcb.nets.length} nets</span>`);
+  if (pcb.keepoutCount) parts.push(`<span class="sc-elec-pill is-warn">${pcb.keepoutCount} keep-out</span>`);
+  parts.push('</div></div>');
+  if (pcb.druRules && pcb.druRules.length) {
+    parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Design Rules (.kicad_dru)</div><div class="sc-elec-pills">');
+    for (const r of pcb.druRules) parts.push(`<span class="sc-elec-pill">${escHtml(r)}</span>`);
+    parts.push('</div></div>');
+  }
+  parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Components (click row to focus in 3D)</div>');
+  parts.push('<table class="sc-elec-table"><thead><tr><th>Ref</th><th>Value</th><th>Layer</th><th>Pos (mm)</th></tr></thead><tbody>');
+  for (const fp of pcb.footprints || []) {
+    parts.push(`<tr data-ref="${escHtml(fp.ref)}"><td><strong>${escHtml(fp.ref)}</strong></td><td>${escHtml(fp.value || fp.footprint)}</td><td>${escHtml(fp.layer)}</td><td>${fp.x}, ${fp.y}</td></tr>`);
+  }
+  parts.push('</tbody></table></div>');
+  return parts.join('');
+}
+
+function renderStudyBodyHtml(study: StudyTabEntry): string {
   const data = activeElectronics;
   const parts: string[] = [];
 
-  if (activeElecTab === 'pcb') {
+  if (study.adapter === 'circuit_view' && data?.circuit) {
+    const c = data.circuit;
+    if (activeCircuitSubView === 'schematic' && !c.schematicSvg) activeCircuitSubView = 'pcb';
+    if (activeCircuitSubView === 'pcb' && !c.pcbSvg) activeCircuitSubView = 'schematic';
+    const showSch = activeCircuitSubView === 'schematic';
+    const svgHtml = showSch ? c.schematicSvg || '' : c.pcbSvg || '';
     const pcb = data.pcb;
-    if (!pcb) {
-      parts.push('<div class="sc-elec-empty">No KiCad PCB metadata found. Open a .kicad_pcb file to inspect components, stackup, and rules.</div>');
-    } else {
-      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Board & Stackup</div><div class="sc-elec-pills">');
-      parts.push(`<span class="sc-elec-pill">${pcb.outlineMm.width.toFixed(1)} × ${pcb.outlineMm.height.toFixed(1)} × ${pcb.thicknessMm} mm</span>`);
-      parts.push(`<span class="sc-elec-pill">${pcb.copperLayers.length} layers (${escHtml(pcb.copperLayers.join(' / '))})</span>`);
-      parts.push(`<span class="sc-elec-pill">${pcb.nets.length} nets</span>`);
-      if (pcb.keepoutCount) parts.push(`<span class="sc-elec-pill is-warn">${pcb.keepoutCount} keep-out</span>`);
-      parts.push('</div></div>');
-
-      if (pcb.druRules && pcb.druRules.length) {
-        parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Design Rules (.kicad_dru)</div><div class="sc-elec-pills">');
-        for (const r of pcb.druRules) parts.push(`<span class="sc-elec-pill">${escHtml(r)}</span>`);
-        parts.push('</div></div>');
-      }
-
-      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Components (click row to focus in 3D)</div>');
-      parts.push('<table class="sc-elec-table"><thead><tr><th>Ref</th><th>Value</th><th>Layer</th><th>Pos (mm)</th></tr></thead><tbody>');
-      for (const fp of pcb.footprints || []) {
-        parts.push(`<tr data-ref="${escHtml(fp.ref)}"><td><strong>${escHtml(fp.ref)}</strong></td><td>${escHtml(fp.value || fp.footprint)}</td><td>${escHtml(fp.layer)}</td><td>${fp.x}, ${fp.y}</td></tr>`);
-      }
-      parts.push('</tbody></table></div>');
+    const pills: string[] = [];
+    if (pcb) {
+      pills.push(`<span class="sc-elec-pill">${pcb.outlineMm.width.toFixed(0)} × ${pcb.outlineMm.height.toFixed(0)} mm</span>`);
+      pills.push(`<span class="sc-elec-pill">${pcb.copperLayers.length} layers</span>`);
+      pills.push(`<span class="sc-elec-pill">${pcb.nets.length} nets</span>`);
     }
-  } else if (activeElecTab === 'diag') {
-    const diag = data.diagnostics;
-    if (!diag) {
-      parts.push('<div class="sc-elec-empty">No ERC/DRC runs found in runs/. Run pcb_design or pcb_dfm to populate diagnostics.</div>');
-    } else {
-      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">ERC / DRC Summary</div><div class="sc-elec-pills">');
-      parts.push(`<span class="sc-elec-pill ${diag.ercErrors ? 'is-err' : 'is-ok'}">ERC Errors: ${diag.ercErrors}</span>`);
-      parts.push(`<span class="sc-elec-pill ${diag.drcErrors ? 'is-err' : 'is-ok'}">DRC Errors: ${diag.drcErrors}</span>`);
-      parts.push(`<span class="sc-elec-pill ${diag.unconnected ? 'is-warn' : 'is-ok'}">Unconnected: ${diag.unconnected}</span>`);
-      parts.push(`<span class="sc-elec-pill">Total: ${diag.total}</span>`);
-      parts.push('</div></div>');
+    return `
+      <div class="sc-circuit-toolbar">
+        <div class="sc-circuit-seg">
+          ${c.pcbSvg ? `<button type="button" class="sc-circuit-seg-btn ${!showSch ? 'is-active' : ''}" data-circuit-view="pcb">2D PCB Layout</button>` : ''}
+          ${c.schematicSvg ? `<button type="button" class="sc-circuit-seg-btn ${showSch ? 'is-active' : ''}" data-circuit-view="schematic">Schematic</button>` : ''}
+        </div>
+        <div class="sc-elec-pills">${pills.join('')}</div>
+        <div class="sc-circuit-zoom">
+          <button type="button" class="sc-circuit-zoom-btn" data-cz="out">−</button>
+          <span id="circuit-zoom-label" style="font-size:11.5px;color:#aeb5bf;min-width:42px;text-align:center">100%</span>
+          <button type="button" class="sc-circuit-zoom-btn" data-cz="in">+</button>
+          <button type="button" class="sc-circuit-zoom-btn" data-cz="fit">Fit</button>
+        </div>
+      </div>
+      <div class="sc-circuit-canvas ${showSch ? 'is-schematic' : ''}" id="circuit-canvas">
+        <div class="sc-circuit-stage" id="circuit-stage">${svgHtml}</div>
+      </div>
+    `;
+  }
 
-      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Actionable Violations</div>');
-      for (const item of (diag.items || []).slice(0, 30)) {
-        const sevCls = item.severity === 'error' ? 'is-err' : 'is-warn';
-        const firstIt = item.items?.[0];
-        const refMatch = firstIt?.description?.match(/\bof\s+([A-Z]+[0-9]+)\b/);
-        const refAttr = refMatch ? ` data-ref="${escHtml(refMatch[1])}"` : '';
-        const metaBits: string[] = [item.source.toUpperCase(), item.type];
-        if (firstIt?.net) metaBits.push(`net:${firstIt.net}`);
-        if (firstIt?.layer) metaBits.push(firstIt.layer);
-        if (firstIt?.pos_mm) metaBits.push(`(${firstIt.pos_mm.x}, ${firstIt.pos_mm.y}) mm`);
-        parts.push(`<div class="sc-elec-diag-item ${sevCls}"${refAttr}><div><strong>${escHtml(item.description || item.type)}</strong></div><div class="sc-elec-diag-meta">${escHtml(metaBits.join(' · '))}</div></div>`);
-      }
-      parts.push('</div>');
-    }
-  } else if (activeElecTab === 'wiring') {
+  if (study.adapter === 'wiring_harness' && data?.wiring) {
     const w = data.wiring;
-    if (!w) {
-      parts.push('<div class="sc-elec-empty">No wiring harness runs found. Run wiring_harness to generate harness.svg and wiring.csv.</div>');
-    } else {
-      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Harness Status</div><div class="sc-elec-pills">');
-      parts.push(`<span class="sc-elec-pill ${w.errors ? 'is-err' : 'is-ok'}">${w.errors ? w.errors + ' Errors' : '0 Errors (PASS)'}</span>`);
-      parts.push(`<span class="sc-elec-pill">${w.wireCount} wires · ${w.connectorCount} connectors</span>`);
-      parts.push(`<span class="sc-elec-pill">Max V-drop: ${w.maxVoltageDropPct.toFixed(2)}%</span>`);
-      parts.push('</div></div>');
-      if (w.svg) {
-        parts.push(`<div class="sc-elec-section"><div class="sc-elec-section-title">Harness Diagram</div><div class="sc-elec-svg-box">${w.svg}</div></div>`);
+    const leftCol = `<div class="sc-fullstage-col">
+      <div class="sc-elec-pills">
+        <span class="sc-elec-pill ${w.errors ? 'is-err' : 'is-ok'}">${w.errors ? w.errors + ' Errors' : '0 Errors (PASS)'}</span>
+        <span class="sc-elec-pill">${w.wireCount} wires · ${w.connectorCount} connectors</span>
+        <span class="sc-elec-pill">Max V-drop: ${w.maxVoltageDropPct.toFixed(2)}%</span>
+      </div>
+      ${w.svg ? `<div class="sc-fullstage-svg">${w.svg}</div>` : '<div class="sc-elec-empty">No SVG diagram generated.</div>'}
+    </div>`;
+    const wireRows = (w.wires || []).map((wire: any) =>
+      `<tr><td><strong>${escHtml(wire.id)}</strong></td><td>${escHtml(wire.from_pin)} → ${escHtml(wire.to_pin)}</td><td>${wire.awg}</td><td>${Number(wire.voltage_drop_pct || 0).toFixed(2)}%</td></tr>`
+    ).join('');
+    const travelerHtml = data.traveler?.steps?.length
+      ? `<div class="sc-elec-section"><div class="sc-elec-section-title">Bench Traveler (${data.traveler.steps.length} checks)</div>${
+          data.traveler.steps.slice(0, 12).map((st: any) =>
+            `<div class="sc-elec-diag-item"><div><strong>${escHtml(st.step_id)} · ${escHtml(st.requirement_id)}</strong></div><div class="sc-elec-diag-meta">${escHtml(st.instrument_label)} — ${escHtml(st.description)}</div></div>`
+          ).join('')
+        }</div>`
+      : '';
+    const rightCol = `<div class="sc-fullstage-col">
+      <div class="sc-elec-section">
+        <div class="sc-elec-section-title">Wire Schedule</div>
+        <table class="sc-elec-table"><thead><tr><th>ID</th><th>From → To</th><th>AWG</th><th>V-Drop</th></tr></thead><tbody>${wireRows}</tbody></table>
+      </div>
+      ${travelerHtml}
+    </div>`;
+    return `<div class="sc-fullstage-grid">${leftCol}${rightCol}</div>`;
+  }
+
+  if (study.adapter === 'pcb_design') {
+    const diag = data?.diagnostics;
+    const leftParts: string[] = [];
+    if (diag) {
+      leftParts.push('<div class="sc-elec-pills">');
+      leftParts.push(`<span class="sc-elec-pill ${diag.ercErrors ? 'is-err' : 'is-ok'}">ERC Errors: ${diag.ercErrors}</span>`);
+      leftParts.push(`<span class="sc-elec-pill ${diag.drcErrors ? 'is-err' : 'is-ok'}">DRC Errors: ${diag.drcErrors}</span>`);
+      leftParts.push(`<span class="sc-elec-pill ${diag.unconnected ? 'is-warn' : 'is-ok'}">Unconnected: ${diag.unconnected}</span>`);
+      leftParts.push(`<span class="sc-elec-pill">Total: ${diag.total}</span>`);
+      leftParts.push('</div>');
+      if ((diag.items || []).length > 0) {
+        leftParts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Actionable Violations (click to focus in 3D)</div>');
+        for (const item of (diag.items || []).slice(0, 30)) {
+          const sevCls = item.severity === 'error' ? 'is-err' : 'is-warn';
+          const firstIt = item.items?.[0];
+          const refMatch = firstIt?.description?.match(/\bof\s+([A-Z]+[0-9]+)\b/);
+          const refAttr = refMatch ? ` data-ref="${escHtml(refMatch[1])}"` : '';
+          const metaBits: string[] = [item.source.toUpperCase(), item.type];
+          if (firstIt?.net) metaBits.push(`net:${firstIt.net}`);
+          if (firstIt?.layer) metaBits.push(firstIt.layer);
+          if (firstIt?.pos_mm) metaBits.push(`(${firstIt.pos_mm.x}, ${firstIt.pos_mm.y}) mm`);
+          leftParts.push(`<div class="sc-elec-diag-item ${sevCls}"${refAttr}><div><strong>${escHtml(item.description || item.type)}</strong></div><div class="sc-elec-diag-meta">${escHtml(metaBits.join(' · '))}</div></div>`);
+        }
+        leftParts.push('</div>');
       }
-      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Wire Table</div>');
-      parts.push('<table class="sc-elec-table"><thead><tr><th>ID</th><th>From → To</th><th>AWG</th><th>V-Drop</th></tr></thead><tbody>');
-      for (const wire of w.wires || []) {
-        parts.push(`<tr><td>${escHtml(wire.id)}</td><td>${escHtml(wire.from_pin)} → ${escHtml(wire.to_pin)}</td><td>${wire.awg}</td><td>${Number(wire.voltage_drop_pct || 0).toFixed(2)}%</td></tr>`);
-      }
-      parts.push('</tbody></table></div>');
     }
-    if (data.traveler?.steps?.length) {
-      parts.push(`<div class="sc-elec-section"><div class="sc-elec-section-title">Bench Traveler (${data.traveler.steps.length} checks)</div>`);
-      for (const st of data.traveler.steps.slice(0, 12)) {
-        parts.push(`<div class="sc-elec-diag-item"><div><strong>${escHtml(st.step_id)} · ${escHtml(st.requirement_id)}</strong></div><div class="sc-elec-diag-meta">${escHtml(st.instrument_label)} — ${escHtml(st.description)}</div></div>`);
-      }
-      parts.push('</div>');
+    const rightHtml = data?.pcb ? renderPcbSummaryHtml(data.pcb) : '';
+    if (leftParts.length && rightHtml) {
+      return `<div class="sc-fullstage-grid"><div class="sc-fullstage-col">${leftParts.join('')}</div><div class="sc-fullstage-col">${rightHtml}</div></div>`;
     }
-  } else if (activeElecTab === 'rf') {
-    const renderMetricsGrid = (title: string, metrics: Record<string, {value: number; unit: string}>) => {
-      parts.push(`<div class="sc-elec-section"><div class="sc-elec-section-title">${escHtml(title)}</div><div class="sc-elec-stat-grid">`);
-      for (const [k, v] of Object.entries(metrics)) {
-        const val = typeof v?.value === 'number' ? v.value.toFixed(2) : String(v);
-        const unit = v?.unit && v.unit !== 'dimensionless' ? ' ' + v.unit : '';
-        parts.push(`<div class="sc-elec-stat"><div class="sc-elec-stat-label">${escHtml(k.replace(/_/g, ' '))}</div><div class="sc-elec-stat-val">${escHtml(val + unit)}</div></div>`);
-      }
-      parts.push('</div></div>');
-    };
-    if (data.rf) renderMetricsGrid('RF Link Budget & Cascade', data.rf);
-    if (data.antenna) renderMetricsGrid('Antenna Analysis (NEC2)', data.antenna);
-    if (data.spice?.measurements && Object.keys(data.spice.measurements).length) {
-      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">SPICE Measurements</div><div class="sc-elec-stat-grid">');
-      for (const [k, v] of Object.entries(data.spice.measurements)) {
-        parts.push(`<div class="sc-elec-stat"><div class="sc-elec-stat-label">${escHtml(k)}</div><div class="sc-elec-stat-val">${Number(v).toPrecision(4)}</div></div>`);
-      }
-      parts.push('</div></div>');
-    }
-    if (!data.rf && !data.antenna && !data.spice) {
-      parts.push('<div class="sc-elec-empty">No RF, SPICE, or Antenna runs found in runs/.</div>');
+    if (leftParts.length || rightHtml) return leftParts.join('') + rightHtml;
+  }
+
+  if (study.adapter === 'pcb_bom' && data?.pcb) {
+    return renderPcbSummaryHtml(data.pcb);
+  }
+
+  if (study.adapter === 'rf_network') {
+    const rfMetrics = data?.rf || study.metrics;
+    if (rfMetrics && Object.keys(rfMetrics).length) {
+      return renderMetricsGridHtml('RF Link Budget & Receiver Cascade', rfMetrics);
     }
   }
 
-  el.elecBody.innerHTML = parts.join('');
-  el.elecBody.querySelectorAll<HTMLElement>('[data-ref]').forEach(node => {
-    node.addEventListener('click', () => {
-      const ref = node.dataset.ref;
-      if (ref) focusPartByRef(ref);
+  if (study.adapter === 'antenna_analysis') {
+    const antMetrics = data?.antenna || study.metrics;
+    if (antMetrics && Object.keys(antMetrics).length) {
+      return renderMetricsGridHtml('Antenna Analysis (NEC2)', antMetrics);
+    }
+  }
+
+  if (study.adapter === 'circuit_sim') {
+    if (data?.spice?.measurements && Object.keys(data.spice.measurements).length) {
+      return renderMetricsGridHtml('SPICE Measurements', data.spice.measurements);
+    }
+  }
+
+  const metricEntries = Object.entries(study.metrics || {}).slice(0, 12);
+  return `<div class="sc-mv-section"><div class="sc-mv-section-title">Metrics</div>${
+    metricEntries.length
+      ? metricEntries.map(([k, v]) => {
+          const val = v && typeof v === 'object' && 'value' in (v as any)
+            ? `${(v as any).value} ${(v as any).unit || ''}`.trim()
+            : String(v);
+          return `<div class="sc-mv-row"><span class="sc-mv-label">${escHtml(k.replace(/_/g, ' '))}</span><span class="sc-mv-val">${escHtml(val)}</span></div>`;
+        }).join('')
+      : '<div class="sc-mv-row"><span class="sc-mv-label">No metrics recorded</span></div>'
+  }</div>`;
+}
+
+function wireCircuitViewport(root: HTMLElement): void {
+  root.querySelectorAll<HTMLButtonElement>('[data-circuit-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.circuitView as 'pcb' | 'schematic' | undefined;
+      if (next && next !== activeCircuitSubView) {
+        activeCircuitSubView = next;
+        renderModeView();
+      }
     });
   });
-}
 
-function updateElectronicsDrawer(electronics: Record<string, any> | null, autoOpen: boolean): void {
-  activeElectronics = electronics;
-  if (!el.elecToggleBtn || !el.elecDrawer) return;
-  if (!electronics) {
-    el.elecToggleBtn.hidden = true;
-    el.elecDrawer.hidden = true;
-    return;
-  }
-  el.elecToggleBtn.hidden = false;
-  if (el.elecBadge) {
-    const errCount =
-      (electronics.diagnostics?.ercErrors || 0) +
-      (electronics.diagnostics?.drcErrors || 0) +
-      (electronics.wiring?.errors || 0);
-    el.elecBadge.hidden = false;
-    el.elecBadge.className = 'sc-elec-badge ' + (errCount > 0 ? 'is-err' : '');
-    el.elecBadge.textContent = errCount > 0 ? String(errCount) : 'OK';
-  }
-  if (autoOpen) el.elecDrawer.hidden = false;
-  el.elecToggleBtn.classList.toggle('is-active', !el.elecDrawer.hidden);
-  renderElectronicsTab();
-}
+  const canvas = root.querySelector<HTMLElement>('#circuit-canvas');
+  const stage = root.querySelector<HTMLElement>('#circuit-stage');
+  const label = root.querySelector<HTMLElement>('#circuit-zoom-label');
+  if (!canvas || !stage) return;
 
-el.elecToggleBtn?.addEventListener('click', () => {
-  if (!el.elecDrawer) return;
-  el.elecDrawer.hidden = !el.elecDrawer.hidden;
-  el.elecToggleBtn?.classList.toggle('is-active', !el.elecDrawer.hidden);
-  if (!el.elecDrawer.hidden) renderElectronicsTab();
-});
+  let scale = 1;
+  let tx = 0;
+  let ty = 0;
+  const apply = () => {
+    stage.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    if (label) label.textContent = `${Math.round(scale * 100)}%`;
+  };
 
-el.elecCloseBtn?.addEventListener('click', () => {
-  if (el.elecDrawer) el.elecDrawer.hidden = true;
-  el.elecToggleBtn?.classList.remove('is-active');
-});
-
-el.elecTabs?.querySelectorAll<HTMLButtonElement>('.sc-elec-tab').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const tab = btn.dataset.tab as 'pcb' | 'diag' | 'wiring' | 'rf' | undefined;
-    if (!tab) return;
-    activeElecTab = tab;
-    el.elecTabs?.querySelectorAll('.sc-elec-tab').forEach(b => b.classList.toggle('is-active', b === btn));
-    renderElectronicsTab();
+  root.querySelectorAll<HTMLButtonElement>('[data-cz]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.cz;
+      if (act === 'in') scale = Math.min(8, scale * 1.25);
+      else if (act === 'out') scale = Math.max(0.35, scale / 1.25);
+      else {
+        scale = 1;
+        tx = 0;
+        ty = 0;
+      }
+      apply();
+    });
   });
 
+  canvas.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    const factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
+    scale = Math.max(0.35, Math.min(8, scale * factor));
+    apply();
+  }, {passive: false});
+
+  let dragging = false;
+  let sx = 0;
+  let sy = 0;
+  canvas.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    dragging = true;
+    sx = ev.clientX - tx;
+    sy = ev.clientY - ty;
+    canvas.setPointerCapture(ev.pointerId);
+  });
+  canvas.addEventListener('pointermove', ev => {
+    if (!dragging) return;
+    tx = ev.clientX - sx;
+    ty = ev.clientY - sy;
+    apply();
+  });
+  canvas.addEventListener('pointerup', () => {
+    dragging = false;
+  });
+}
+
+/* ── 3D RF Radiation Pattern & Field Overlay ── */
+let rfGroup: THREE.Group | null = null;
+let rfWaveRings: Array<{mesh: THREE.Mesh; phase: number}> = [];
+let rfAnimRaf: number | null = null;
+let rfHudEl: HTMLElement | null = null;
+let rfShowLobe = true;
+let rfShowWaves = true;
+let rfAnimate = true;
+
+function exitRf3dMode(): void {
+  if (rfAnimRaf !== null) {
+    cancelAnimationFrame(rfAnimRaf);
+    rfAnimRaf = null;
+  }
+  rfWaveRings = [];
+  if (rfGroup) {
+    const vp = getInternalViewport();
+    vp.scene.remove(rfGroup);
+    disposeThreeGroup(rfGroup);
+    rfGroup = null;
+    vp.dirty = true;
+  }
+  if (rfHudEl) {
+    rfHudEl.hidden = true;
+  }
+}
+
+function findAntennaWorldAnchor(): {origin: THREE.Vector3; radius: number} {
+  const vp = getInternalViewport();
+  const antBox = new THREE.Box3();
+  let foundAnt = false;
+  vp.modelRoot.updateMatrixWorld(true);
+  vp.modelRoot.traverse(obj => {
+    if (obj instanceof THREE.Mesh && /ant|patch|radiat/i.test(obj.name || obj.parent?.name || '')) {
+      antBox.expandByObject(obj);
+      foundAnt = true;
+    }
+  });
+  const modelBox = new THREE.Box3().setFromObject(vp.modelRoot);
+  const refBox = foundAnt && !antBox.isEmpty() ? antBox : modelBox;
+  const center = refBox.getCenter(new THREE.Vector3());
+  const size = refBox.getSize(new THREE.Vector3());
+  const modelSize = modelBox.getSize(new THREE.Vector3());
+  const maxSpan = Math.max(size.x, size.y, size.z, modelSize.x * 0.45, 0.04);
+  // Anchor on top surface of the antenna/radome (+Y in Three.js world space)
+  // Viewport is Z-up: anchor right on the top face (+Z) of the patch antenna
+  const topZ = foundAnt ? antBox.max.z : modelBox.max.z;
+  return {
+    origin: new THREE.Vector3(center.x, center.y, topZ),
+    radius: maxSpan * 1.65,
+  };
+}
+
+interface SimulatedFarField {
+  solver: string;
+  frequency_ghz: number;
+  peak_gain_dbi: number;
+  directivity_dbi: number;
+  s11_min_db: number;
+  vswr_min: number;
+  radiation_efficiency: number;
+  theta_deg: number[];
+  phi_deg: number[];
+  gain_dbi: number[][];
+}
+
+function buildRfLobeFromSimulation(ff: SimulatedFarField, radius: number): THREE.Group {
+  const group = new THREE.Group();
+  const nTheta = ff.theta_deg.length;
+  const nPhi = ff.phi_deg.length;
+  if (nTheta < 2 || nPhi < 2) return group;
+
+  // Find simulated peak dB so we plot exact relative pattern across a 24 dB IEEE dynamic range
+  let maxDb = -Infinity;
+  for (let i = 0; i < nTheta; i++) {
+    const row = ff.gain_dbi[i] || [];
+    for (let j = 0; j < nPhi; j++) {
+      if (typeof row[j] === 'number' && row[j] > maxDb) maxDb = row[j];
+    }
+  }
+  if (!Number.isFinite(maxDb)) return group;
+  const dynRangeDb = 24;
+
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i < nTheta; i++) {
+    const theta = (ff.theta_deg[i] * Math.PI) / 180;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    const row = ff.gain_dbi[i] || [];
+    for (let j = 0; j < nPhi; j++) {
+      const phi = (ff.phi_deg[j] * Math.PI) / 180;
+      const relDb = (typeof row[j] === 'number' ? row[j] : maxDb - dynRangeDb) - maxDb;
+      const norm = Math.max(0, Math.min(1, (relDb + dynRangeDb) / dynRangeDb));
+      const r = radius * norm;
+      const x = r * sinT * Math.cos(phi);
+      const y = r * sinT * Math.sin(phi);
+      const z = r * cosT;
+      positions.push(x, y, z);
+      const [cr, cg, cb] = sampleStressRainbow(norm);
+      colors.push(cr, cg, cb);
+    }
+  }
+
+  for (let i = 0; i < nTheta - 1; i++) {
+    for (let j = 0; j < nPhi - 1; j++) {
+      const a = i * nPhi + j;
+      const b = a + nPhi;
+      indices.push(a, b, a + 1);
+      indices.push(b, b + 1, a + 1);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const solidMat = new THREE.MeshPhysicalMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.48,
+    roughness: 0.25,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const solidMesh = new THREE.Mesh(geo, solidMat);
+  solidMesh.name = 'rf_lobe_solid';
+  group.add(solidMesh);
+
+  const wireMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  });
+  const wireMesh = new THREE.Mesh(geo, wireMat);
+  wireMesh.name = 'rf_lobe_wire';
+  group.add(wireMesh);
+
+  // Principal-plane cuts directly from the simulated openEMS phi columns
+  const addSimulatedCut = (targetPhiDeg: number, hexColor: number) => {
+    let bestJ = 0;
+    let bestDiff = Infinity;
+    for (let j = 0; j < nPhi; j++) {
+      const d = Math.abs(ff.phi_deg[j] - targetPhiDeg);
+      if (d < bestDiff) {
+        bestDiff = d;
+        bestJ = j;
+      }
+    }
+    const phi = (ff.phi_deg[bestJ] * Math.PI) / 180;
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < nTheta; i++) {
+      const theta = (ff.theta_deg[i] * Math.PI) / 180;
+      const relDb = (ff.gain_dbi[i]?.[bestJ] ?? maxDb - dynRangeDb) - maxDb;
+      const norm = Math.max(0, Math.min(1, (relDb + dynRangeDb) / dynRangeDb));
+      const r = radius * norm * 1.006;
+      pts.push(new THREE.Vector3(r * Math.sin(theta) * Math.cos(phi), r * Math.sin(theta) * Math.sin(phi), r * Math.cos(theta)));
+    }
+    const cGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    const cMat = new THREE.LineBasicMaterial({color: hexColor, transparent: true, opacity: 0.92});
+    group.add(new THREE.Line(cGeo, cMat));
+  };
+  addSimulatedCut(0, 0xfef08a);   // E-plane cut (yellow)
+  addSimulatedCut(90, 0x38bdf8);  // H-plane cut (cyan)
+
+  return group;
+}
+
+function enterRf3dMode(study: StudyTabEntry): void {
+  exitRf3dMode();
+  const vp = getInternalViewport();
+  const {origin, radius} = findAntennaWorldAnchor();
+
+  rfGroup = new THREE.Group();
+  rfGroup.name = 'rf_field_overlay';
+  rfGroup.position.copy(origin);
+
+  const ff = activeElectronics?.farfield as SimulatedFarField | undefined;
+  const lobe = ff ? buildRfLobeFromSimulation(ff, radius) : null;
+  if (lobe) {
+    lobe.visible = rfShowLobe;
+    rfGroup.add(lobe);
+  }
+
+  // Propagating concentric E-field wavefront rings rising along boresight (+Z skyward)
+  rfWaveRings = [];
+  const waveCount = 5;
+  for (let i = 0; i < waveCount; i++) {
+    const ringGeo = new THREE.TorusGeometry(radius * 0.36, Math.max(radius * 0.009, 0.0006), 10, 48);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+    });
+    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    ringMesh.visible = rfShowWaves;
+    rfGroup.add(ringMesh);
+    rfWaveRings.push({mesh: ringMesh, phase: i / waveCount});
+  }
+
+  vp.scene.add(rfGroup);
+  vp.dirty = true;
+
+  // Render bottom-right floating RF strength HUD card
+  if (!rfHudEl) {
+    rfHudEl = document.createElement('div');
+    rfHudEl.className = 'sc-rf-hud';
+    rfHudEl.id = 'rf-hud';
+    document.getElementById('stage')?.appendChild(rfHudEl);
+  }
+  const metrics = activeElectronics?.rf || study.metrics || {};
+  const fmt = (key: string, fallback: string) => {
+    const entry = (metrics as Record<string, any>)[key];
+    if (!entry) return fallback;
+    const val = typeof entry === 'object' && 'value' in entry ? entry.value : entry;
+    const unit = typeof entry === 'object' && entry.unit && entry.unit !== 'dimensionless' ? ' ' + entry.unit : '';
+    return typeof val === 'number' ? `${val.toFixed(2)}${unit}` : String(val);
+  };
+  const marginEntry = (metrics as Record<string, any>).link_margin;
+  const marginVal = typeof marginEntry?.value === 'number' ? marginEntry.value : null;
+  const badgeText = marginVal !== null ? `${marginVal >= 0 ? '+' : ''}${marginVal.toFixed(1)} dB Margin` : 'RF Field';
+  const badgeClass = marginVal !== null ? (marginVal >= 3 ? 'is-pass' : 'is-fail') : 'is-pass';
+
+  rfHudEl.hidden = false;
+  rfHudEl.innerHTML = `
+    <div class="sc-mv-head">
+      <span class="sc-mv-title">RF Field & Signal Strength</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="sc-mv-badge ${badgeClass}">${escHtml(badgeText)}</span>
+        <button type="button" class="sc-mv-close" id="rf-hud-close" title="Close">×</button>
+      </div>
+    </div>
+    ${ff ? `<div>
+      <div class="sc-rf-colorbar"></div>
+      <div class="sc-rf-cbar-ticks"><span>${(ff.directivity_dbi - 24).toFixed(1)} dBi</span><span>${(ff.directivity_dbi - 12).toFixed(1)} dBi</span><span>${(ff.directivity_dbi - 6).toFixed(1)} dBi</span><span>+${ff.directivity_dbi.toFixed(2)} dBi</span></div>
+      <div style="font-size:10.5px;color:#94a3b8;margin-top:3px">${escHtml(ff.solver)} · ${ff.frequency_ghz.toFixed(3)} GHz · E-plane (yellow) / H-plane (cyan)</div>
+    </div>` : '<div style="font-size:11.5px;color:#fbbf24">No 3D far-field EM data yet. Run openEMS (electromagnetics) to compute the 3D lobe.</div>'}
+    <div class="sc-rf-mini-grid">
+      ${ff ? `<div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Directivity (FDTD)</div><div class="sc-rf-mini-val">+${ff.directivity_dbi.toFixed(2)} dBi</div></div>` : ''}
+      ${ff ? `<div class="sc-rf-mini-card"><div class="sc-rf-mini-label">S11 / VSWR</div><div class="sc-rf-mini-val">${ff.s11_min_db.toFixed(1)} dB · ${ff.vswr_min.toFixed(2)}</div></div>` : ''}
+      <div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Received Power</div><div class="sc-rf-mini-val">${escHtml(fmt('received_power', '—'))}</div></div>
+      <div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Link Margin</div><div class="sc-rf-mini-val">${escHtml(fmt('link_margin', '—'))}</div></div>
+      <div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Cascade Gain</div><div class="sc-rf-mini-val">${escHtml(fmt('cascade_gain', '—'))}</div></div>
+      <div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Noise Figure</div><div class="sc-rf-mini-val">${escHtml(fmt('cascade_noise_figure', '—'))}</div></div>
+    </div>
+    <div class="sc-rf-toggles">
+      <label><input type="checkbox" id="rf-tog-lobe" ${rfShowLobe ? 'checked' : ''} /> 3D Lobe</label>
+      <label><input type="checkbox" id="rf-tog-waves" ${rfShowWaves ? 'checked' : ''} /> Wavefronts</label>
+      <label><input type="checkbox" id="rf-tog-anim" ${rfAnimate ? 'checked' : ''} /> Pulse</label>
+    </div>
+  `;
+
+  rfHudEl.querySelector('#rf-hud-close')?.addEventListener('click', () => {
+    activeMode = 'editor';
+    renderModeBar();
+    renderModeView();
+  });
+  rfHudEl.querySelector<HTMLInputElement>('#rf-tog-lobe')?.addEventListener('change', ev => {
+    rfShowLobe = (ev.target as HTMLInputElement).checked;
+    if (lobe) lobe.visible = rfShowLobe;
+    vp.dirty = true;
+  });
+  rfHudEl.querySelector<HTMLInputElement>('#rf-tog-waves')?.addEventListener('change', ev => {
+    rfShowWaves = (ev.target as HTMLInputElement).checked;
+    for (const r of rfWaveRings) r.mesh.visible = rfShowWaves;
+    vp.dirty = true;
+  });
+  rfHudEl.querySelector<HTMLInputElement>('#rf-tog-anim')?.addEventListener('change', ev => {
+    rfAnimate = (ev.target as HTMLInputElement).checked;
+  });
+
+  // Animate propagating wavefronts smoothly
+  let lastTs = performance.now();
+  const tick = (now: number) => {
+    if (!rfGroup) return;
+    const dt = Math.min(0.05, (now - lastTs) / 1000);
+    lastTs = now;
+    if (rfAnimate && rfShowWaves) {
+      for (const w of rfWaveRings) {
+        w.phase = (w.phase + dt * 0.42) % 1;
+        const p = w.phase;
+        w.mesh.position.z = p * radius * 1.35;
+        const s = 0.25 + p * 1.35;
+        w.mesh.scale.set(s, s, s);
+        const mat = w.mesh.material as THREE.MeshBasicMaterial;
+        mat.opacity = Math.sin(p * Math.PI) * 0.65;
+        const [cr, cg, cb] = sampleStressRainbow(1 - p * 0.85);
+        mat.color.setRGB(cr, cg, cb);
+      }
+      vp.dirty = true;
+    }
+    rfAnimRaf = requestAnimationFrame(tick);
+  };
+  rfAnimRaf = requestAnimationFrame(tick);
+}
+
+/* ── Simulation Mode (CalculiX FEA 3D Visualization) ── */
+interface SimulationRunSummary {
+  runId: string;
+  caseLabel: string;
+  analysisType: 'static' | 'buckling';
+  safetyFactor: number | null;
+  requiredSafetyFactor: number | null;
+  passedMargin: boolean | null;
+  peakStressMpa: number | null;
+  maxDisplacementMm: number | null;
+  createdAt: string;
+  fieldPath: string;
+}
+
+interface FeaLoadAnnotation {
+  node_set?: string;
+  label?: string;
+  position_mm: [number, number, number];
+  force_n?: [number, number, number];
+  magnitude_n?: number;
+  mass_kg?: number;
+  direction?: [number, number, number];
+  surface_node_indices?: number[];
+}
+
+interface FeaConstraintAnnotation {
+  node_set?: string;
+  label?: string;
+  position_mm: [number, number, number];
+  dofs?: number[];
+  node_count?: number;
+  surface_node_indices?: number[];
+}
+
+interface FeaPeakAnnotation {
+  label?: string;
+  position_mm: [number, number, number];
+  von_mises_mpa?: number;
+  safety_factor?: number;
+}
+
+interface FeaSummary {
+  case_label?: string;
+  analysis_type?: 'static' | 'buckling';
+  material_name?: string;
+  yield_strength_mpa?: number;
+  peak_stress_mpa?: number;
+  p99_stress_mpa?: number;
+  safety_factor?: number;
+  safety_factor_p99?: number;
+  required_safety_factor?: number;
+  passed_margin?: boolean;
+  strength_used_pct?: number;
+  max_displacement_mm?: number;
+  peak_stress_location_mm?: [number, number, number];
+  max_displacement_location_mm?: [number, number, number];
+  applied_force_n?: [number, number, number];
+  reaction_force_n?: [number, number, number];
+  equilibrium_error_pct?: number;
+  node_count?: number;
+  solid_element_count?: number;
+  mesh_bbox_mm?: {x?: [number, number]; y?: [number, number]; z?: [number, number]};
+}
+
+interface FeaFieldData {
+  schema_version?: number;
+  case_label?: string;
+  summary?: FeaSummary;
+  mesh?: {
+    vertices_mm?: number[];
+    triangles?: number[];
+    surface_node_count?: number;
+    surface_triangle_count?: number;
+    total_node_count?: number;
+    solid_element_count?: number;
+  };
+  fields?: {
+    displacements_mm?: number[];
+    von_mises_mpa?: number[];
+  };
+  annotations?: {
+    loads?: FeaLoadAnnotation[];
+    constraints?: FeaConstraintAnnotation[];
+    peak?: FeaPeakAnnotation;
+    top_hotspots?: Array<{
+      node_id?: number;
+      location_mm?: [number, number, number];
+      von_mises_mpa?: number;
+      safety_factor?: number;
+    }>;
+  };
+}
+
+interface InternalViewport {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  controls: {
+    target: THREE.Vector3;
+    update(): void;
+  };
+  renderer: THREE.WebGLRenderer;
+  modelRoot: THREE.Group;
+  worldToMm: number;
+  dirty: boolean;
+  parts: Map<string, unknown>;
+}
+
+interface SimCalloutItem {
+  id: string;
+  kind: 'clamp' | 'load' | 'peak';
+  label: string;
+  anchorWorld: THREE.Vector3;
+  pillEl: HTMLButtonElement;
+}
+
+const STRESS_RAMP: Array<[number, number, number, number]> = [
+  [0.0, 0x25 / 255, 0x63 / 255, 0xeb / 255],
+  [0.22, 0x06 / 255, 0xb6 / 255, 0xd4 / 255],
+  [0.45, 0x22 / 255, 0xc5 / 255, 0x5e / 255],
+  [0.68, 0xea / 255, 0xb3 / 255, 0x08 / 255],
+  [0.85, 0xf9 / 255, 0x73 / 255, 0x16 / 255],
+  [1.0, 0xef / 255, 0x44 / 255, 0x44 / 255],
+];
+
+function sampleStressRainbow(tRaw: number): [number, number, number] {
+  const t = Math.max(0, Math.min(1, Number.isFinite(tRaw) ? tRaw : 0));
+  for (let i = 0; i < STRESS_RAMP.length - 1; i++) {
+    const a = STRESS_RAMP[i];
+    const b = STRESS_RAMP[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      const f = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0;
+      return [
+        a[1] + (b[1] - a[1]) * f,
+        a[2] + (b[2] - a[2]) * f,
+        a[3] + (b[3] - a[3]) * f,
+      ];
+    }
+  }
+  const last = STRESS_RAMP[STRESS_RAMP.length - 1];
+  return [last[1], last[2], last[3]];
+}
+
+function getInternalViewport(): InternalViewport {
+  return viewport as unknown as InternalViewport;
+}
+
+function getActiveProjectPath(): string {
+  return state.selectedProjectPath || state.rootPath || '';
+}
+
+function getMmToWorldScale(): number {
+  const vp = getInternalViewport();
+  if (vp.parts && vp.parts.size > 0) {
+    return 1 / (vp.worldToMm || 1);
+  }
+  return 0.001;
+}
+
+let simRuns: SimulationRunSummary[] = [];
+let simListProjectPath = '';
+let activeSimRunId: string | null = null;
+let activeSimField: FeaFieldData | null = null;
+let simLoadSeq = 0;
+
+let simGroup: THREE.Group | null = null;
+let simFeaGeometry: THREE.BufferGeometry | null = null;
+let simBasePositions: Float32Array | null = null;
+let simDispWorld: Float32Array | null = null;
+let simClampSyncGeoms: Array<{geom: THREE.BufferGeometry; nodeIndices: Uint32Array}> = [];
+let simMeshCenterWorld = new THREE.Vector3();
+let simMeshRadiusWorld = 0.5;
+let simAutoMult = 20;
+
+let simBendingEnabled = true;
+let simBendingMult: 'auto' | number = 'auto';
+let simFieldMode: 'stress' | 'deflection' = 'stress';
+let simUnitSystem: 'metric' | 'imperial' = 'metric';
+let simWeakSpotlight = false;
+let simResultsOpen = true;
+let simSavedTranslucent: boolean | null = null;
+let simSavedTheme: 'dark' | 'light' | null = null;
+let simHasFramedCamera = false;
+let simCalloutItems: SimCalloutItem[] = [];
+let simCalloutRaf: number | null = null;
+let simLastCalloutSig = '';
+let simCameraAnimRaf: number | null = null;
+
+function disposeThreeGroup(group: THREE.Group): void {
+  const disposedGeos = new Set<THREE.BufferGeometry>();
+  const disposedMats = new Set<THREE.Material>();
+  group.traverse(obj => {
+    if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments || obj instanceof THREE.Points) {
+      if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        disposedGeos.add(obj.geometry);
+        obj.geometry.dispose();
+      }
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m && !disposedMats.has(m)) {
+          disposedMats.add(m);
+          m.dispose();
+        }
+      }
+    }
+  });
+  group.clear();
+}
+
+function clearSimulationThreeScene(): void {
+  const vp = getInternalViewport();
+  if (simGroup) {
+    vp.scene.remove(simGroup);
+    disposeThreeGroup(simGroup);
+    simGroup = null;
+  }
+  simFeaGeometry = null;
+  simBasePositions = null;
+  simDispWorld = null;
+  simClampSyncGeoms = [];
+  clearSimCallouts();
+  vp.dirty = true;
+}
+
+function clearSimCallouts(): void {
+  simCalloutItems = [];
+  simLastCalloutSig = '';
+  if (el.simPills) el.simPills.replaceChildren();
+  if (el.simLeaders) el.simLeaders.replaceChildren();
+}
+
+function stopSimLoops(): void {
+  if (simCalloutRaf !== null) {
+    cancelAnimationFrame(simCalloutRaf);
+    simCalloutRaf = null;
+  }
+  if (simCameraAnimRaf !== null) {
+    cancelAnimationFrame(simCameraAnimRaf);
+    simCameraAnimRaf = null;
+  }
+}
+
+function applyCadGhosting(enable: boolean): void {
+  if (enable) {
+    if (simSavedTranslucent === null) {
+      simSavedTranslucent = Boolean(viewport.style?.translucent);
+    }
+    viewport.setStyle({translucent: true});
+  } else if (simSavedTranslucent !== null) {
+    const prev = simSavedTranslucent;
+    simSavedTranslucent = null;
+    viewport.setStyle({translucent: prev});
+  }
+}
+
+function getEffectiveBendMultiplier(): number {
+  if (!simBendingEnabled) return 0;
+  return simBendingMult === 'auto' ? simAutoMult : simBendingMult;
+}
+
+function applySimulationDeformation(): void {
+  if (!simFeaGeometry || !simBasePositions || !simDispWorld) return;
+  const posAttr = simFeaGeometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+  if (!posAttr) return;
+  const arr = posAttr.array as Float32Array;
+  const mult = getEffectiveBendMultiplier();
+  for (let i = 0; i < simBasePositions.length; i++) {
+    arr[i] = simBasePositions[i] + simDispWorld[i] * mult;
+  }
+  posAttr.needsUpdate = true;
+  simFeaGeometry.computeVertexNormals();
+
+  for (const item of simClampSyncGeoms) {
+    const cPos = item.geom.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (!cPos) continue;
+    const cArr = cPos.array as Float32Array;
+    const indices = item.nodeIndices;
+    for (let k = 0; k < indices.length; k++) {
+      const ni = indices[k] * 3;
+      cArr[k * 3] = arr[ni];
+      cArr[k * 3 + 1] = arr[ni + 1];
+      cArr[k * 3 + 2] = arr[ni + 2];
+    }
+    cPos.needsUpdate = true;
+  }
+
+  getInternalViewport().dirty = true;
+}
+
+function createForceArrowMesh(
+  tipWorld: THREE.Vector3,
+  dirVec: THREE.Vector3,
+  arrowLength: number,
+): THREE.Group {
+  const dir = dirVec.clone();
+  if (dir.lengthSq() < 1e-12) dir.set(0, 0, -1);
+  dir.normalize();
+
+  const headLen = arrowLength * 0.3;
+  const shaftLen = Math.max(arrowLength - headLen, arrowLength * 0.2);
+  const shaftRadius = Math.max(arrowLength * 0.042, 0.002);
+  const headRadius = Math.max(arrowLength * 0.115, 0.005);
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xc855d8,
+    emissive: 0x6b21a8,
+    emissiveIntensity: 0.38,
+    roughness: 0.34,
+    metalness: 0.14,
+  });
+
+  const group = new THREE.Group();
+
+  const shaftGeo = new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLen, 14);
+  const shaftMesh = new THREE.Mesh(shaftGeo, mat);
+  shaftMesh.position.y = shaftLen * 0.5;
+  group.add(shaftMesh);
+
+  const headGeo = new THREE.ConeGeometry(headRadius, headLen, 16);
+  const headMesh = new THREE.Mesh(headGeo, mat);
+  headMesh.position.y = shaftLen + headLen * 0.5;
+  group.add(headMesh);
+
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  group.quaternion.copy(q);
+  group.position.copy(tipWorld).addScaledVector(dir, -arrowLength);
+  return group;
+}
+
+function buildSimulationScene(field: FeaFieldData): void {
+  clearSimulationThreeScene();
+  const vp = getInternalViewport();
+  const scale = getMmToWorldScale();
+
+  const vertsMm = field.mesh?.vertices_mm;
+  const tris = field.mesh?.triangles;
+  if (!Array.isArray(vertsMm) || vertsMm.length < 9 || !Array.isArray(tris) || tris.length < 3) {
+    return;
+  }
+
+  const nodeCount = Math.floor(vertsMm.length / 3);
+  const basePos = new Float32Array(nodeCount * 3);
+  const livePos = new Float32Array(nodeCount * 3);
+  const dispWorld = new Float32Array(nodeCount * 3);
+  const colors = new Float32Array(nodeCount * 3);
+
+  const dispMm = field.fields?.displacements_mm || [];
+  const vmArr = field.fields?.von_mises_mpa || [];
+
+  let peakVm = typeof field.summary?.peak_stress_mpa === 'number' && field.summary.peak_stress_mpa > 0
+    ? field.summary.peak_stress_mpa
+    : 0;
+  if (peakVm <= 0) {
+    for (let i = 0; i < vmArr.length; i++) {
+      if (vmArr[i] > peakVm) peakVm = vmArr[i];
+    }
+  }
+  const vmDenom = Math.max(peakVm, 1e-3);
+
+  const box = new THREE.Box3();
+  const tmpV = new THREE.Vector3();
+  let maxDispMm = typeof field.summary?.max_displacement_mm === 'number' ? field.summary.max_displacement_mm : 0;
+
+  for (let i = 0; i < nodeCount; i++) {
+    const i3 = i * 3;
+    const x = (vertsMm[i3] || 0) * scale;
+    const y = (vertsMm[i3 + 1] || 0) * scale;
+    const z = (vertsMm[i3 + 2] || 0) * scale;
+    basePos[i3] = x;
+    basePos[i3 + 1] = y;
+    basePos[i3 + 2] = z;
+    livePos[i3] = x;
+    livePos[i3 + 1] = y;
+    livePos[i3 + 2] = z;
+    tmpV.set(x, y, z);
+    box.expandByPoint(tmpV);
+
+    const dxMm = dispMm[i3] || 0;
+    const dyMm = dispMm[i3 + 1] || 0;
+    const dzMm = dispMm[i3 + 2] || 0;
+    dispWorld[i3] = dxMm * scale;
+    dispWorld[i3 + 1] = dyMm * scale;
+    dispWorld[i3 + 2] = dzMm * scale;
+    const magMm = Math.hypot(dxMm, dyMm, dzMm);
+    if (magMm > maxDispMm) maxDispMm = magMm;
+
+    const normVal =
+      simFieldMode === 'deflection'
+        ? (maxDispMm > 1e-9 ? magMm / maxDispMm : 0)
+        : (vmArr[i] || 0) / vmDenom;
+    const [r, g, b] = sampleStressRainbow(normVal);
+    colors[i3] = r;
+    colors[i3 + 1] = g;
+    colors[i3 + 2] = b;
+  }
+
+  const sphere = new THREE.Sphere();
+  box.getBoundingSphere(sphere);
+  simMeshCenterWorld.copy(sphere.center);
+  simMeshRadiusWorld = Math.max(sphere.radius, 0.05);
+
+  const diagMm = (simMeshRadiusWorld * 2) / scale;
+  simAutoMult = maxDispMm > 1e-6
+    ? Math.max(1, Math.min(500, Math.round((diagMm * 0.06) / maxDispMm)))
+    : 1;
+
+  const group = new THREE.Group();
+  group.name = 'fea-simulation-group';
+  group.rotation.x = vp.modelRoot.rotation.x;
+
+  // 1) FEA Surface Mesh with per-vertex rainbow von Mises stress colors
+  const feaGeo = new THREE.BufferGeometry();
+  feaGeo.setAttribute('position', new THREE.BufferAttribute(livePos, 3));
+  feaGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const indexArr = nodeCount > 65535 ? new Uint32Array(tris) : new Uint16Array(tris);
+  feaGeo.setIndex(new THREE.BufferAttribute(indexArr, 1));
+  feaGeo.computeVertexNormals();
+
+  const feaMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.5,
+    metalness: 0.06,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const feaMesh = new THREE.Mesh(feaGeo, feaMat);
+  feaMesh.renderOrder = 2;
+  group.add(feaMesh);
+
+  simFeaGeometry = feaGeo;
+  simBasePositions = basePos;
+  simDispWorld = dispWorld;
+
+  // 2) Clamped Surface Highlight (white wireframe + subtle face tint)
+  const constraints = field.annotations?.constraints || [];
+  for (const c of constraints) {
+    const idxList = Array.isArray(c.surface_node_indices) ? c.surface_node_indices : [];
+    if (idxList.length === 0) continue;
+    const nodeSet = new Set<number>(idxList);
+
+    const triMatches: number[] = [];
+    for (let t = 0; t < tris.length; t += 3) {
+      const a = tris[t];
+      const b = tris[t + 1];
+      const d = tris[t + 2];
+      const hits = (nodeSet.has(a) ? 1 : 0) + (nodeSet.has(b) ? 1 : 0) + (nodeSet.has(d) ? 1 : 0);
+      if (hits >= 2) triMatches.push(a, b, d);
+    }
+    if (triMatches.length === 0) {
+      for (let t = 0; t < tris.length; t += 3) {
+        const a = tris[t];
+        const b = tris[t + 1];
+        const d = tris[t + 2];
+        if (nodeSet.has(a) || nodeSet.has(b) || nodeSet.has(d)) triMatches.push(a, b, d);
+      }
+    }
+
+    if (triMatches.length > 0) {
+      const edgeIndices: number[] = [];
+      for (let t = 0; t < triMatches.length; t += 3) {
+        const a = triMatches[t];
+        const b = triMatches[t + 1];
+        const d = triMatches[t + 2];
+        edgeIndices.push(a, b, b, d, d, a);
+      }
+      const linePositions = new Float32Array(edgeIndices.length * 3);
+      const lineNodes = new Uint32Array(edgeIndices);
+      for (let k = 0; k < lineNodes.length; k++) {
+        const ni = lineNodes[k] * 3;
+        linePositions[k * 3] = livePos[ni];
+        linePositions[k * 3 + 1] = livePos[ni + 1];
+        linePositions[k * 3 + 2] = livePos[ni + 2];
+      }
+      const lineGeo = new THREE.BufferGeometry();
+      lineGeo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
+      const lineMat = new THREE.LineBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.9,
+      });
+      const lines = new THREE.LineSegments(lineGeo, lineMat);
+      lines.renderOrder = 4;
+      group.add(lines);
+      simClampSyncGeoms.push({geom: lineGeo, nodeIndices: lineNodes});
+
+      const facePositions = new Float32Array(triMatches.length * 3);
+      const faceNodes = new Uint32Array(triMatches);
+      for (let k = 0; k < faceNodes.length; k++) {
+        const ni = faceNodes[k] * 3;
+        facePositions[k * 3] = livePos[ni];
+        facePositions[k * 3 + 1] = livePos[ni + 1];
+        facePositions[k * 3 + 2] = livePos[ni + 2];
+      }
+      const faceGeo = new THREE.BufferGeometry();
+      faceGeo.setAttribute('position', new THREE.BufferAttribute(facePositions, 3));
+      const faceMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
+      const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+      faceMesh.renderOrder = 3;
+      group.add(faceMesh);
+      simClampSyncGeoms.push({geom: faceGeo, nodeIndices: faceNodes});
+    }
+  }
+
+  // 3) 3D Purple Force Arrows
+  const loads = field.annotations?.loads || [];
+  const arrowLen = THREE.MathUtils.clamp(simMeshRadiusWorld * 0.28, simMeshRadiusWorld * 0.14, simMeshRadiusWorld * 0.45);
+  for (const load of loads) {
+    if (!Array.isArray(load.position_mm) || load.position_mm.length < 3) continue;
+    const tip = new THREE.Vector3(
+      load.position_mm[0] * scale,
+      load.position_mm[1] * scale,
+      load.position_mm[2] * scale,
+    );
+    const dirArr = Array.isArray(load.direction) && load.direction.length >= 3
+      ? load.direction
+      : Array.isArray(load.force_n) && load.force_n.length >= 3
+        ? load.force_n
+        : [0, 0, -1];
+    const arrow = createForceArrowMesh(tip, new THREE.Vector3(dirArr[0], dirArr[1], dirArr[2]), arrowLen);
+    arrow.renderOrder = 5;
+    group.add(arrow);
+  }
+
+  simGroup = group;
+  vp.scene.add(group);
+
+  if (simBendingEnabled) {
+    applySimulationDeformation();
+  }
+
+  if (!simHasFramedCamera || !vp.parts || vp.parts.size === 0) {
+    simHasFramedCamera = true;
+    const dir = new THREE.Vector3(1, -1, 0.65).normalize();
+    const dist = (simMeshRadiusWorld / Math.sin(THREE.MathUtils.degToRad(vp.camera.fov * 0.5))) * 1.25;
+    vp.camera.up.set(0, 0, 1);
+    vp.controls.target.copy(simMeshCenterWorld);
+    vp.camera.position.copy(simMeshCenterWorld).addScaledVector(dir, dist);
+    vp.controls.update();
+  }
+
+  buildSimCallouts(field, scale);
+  startSimCalloutLoop();
+  vp.dirty = true;
+}
+
+function buildSimCallouts(field: FeaFieldData, scale: number): void {
+  clearSimCallouts();
+  if (!el.simPills) return;
+
+  const vp = getInternalViewport();
+  const rotX = vp.modelRoot.rotation.x;
+  const toWorld = (posMm: [number, number, number]): THREE.Vector3 => {
+    const v = new THREE.Vector3(posMm[0] * scale, posMm[1] * scale, posMm[2] * scale);
+    if (rotX !== 0) v.applyAxisAngle(new THREE.Vector3(1, 0, 0), rotX);
+    return v;
+  };
+
+  const addPill = (id: string, kind: 'clamp' | 'load' | 'peak', label: string, anchorWorld: THREE.Vector3) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sc-sim-pill sc-sim-pill--' + kind;
+    if (kind === 'peak') {
+      btn.innerHTML = '<span class="sc-sim-pill-dot"></span><span>' + escHtml(label) + '</span>';
+      btn.title = 'Focus camera on peak stress location';
+      btn.addEventListener('click', () => focusWeakPoint());
+    } else if (kind === 'load') {
+      btn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg><span>' + escHtml(label) + '</span>';
+      btn.title = 'Focus camera on applied load';
+      btn.addEventListener('click', () => animateCameraToPoint(anchorWorld, simMeshRadiusWorld * 0.7));
+    } else {
+      btn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M6 16h12"/><path d="M9 12h6"/></svg><span>' + escHtml(label) + '</span>';
+      btn.title = 'Focus camera on fixed constraint';
+      btn.addEventListener('click', () => animateCameraToPoint(anchorWorld, simMeshRadiusWorld * 0.7));
+    }
+    el.simPills!.appendChild(btn);
+    simCalloutItems.push({id, kind, label, anchorWorld, pillEl: btn});
+  };
+
+  const constraints = field.annotations?.constraints || [];
+  constraints.forEach((c, idx) => {
+    if (!Array.isArray(c.position_mm) || c.position_mm.length < 3) return;
+    const label = c.label || c.node_set || ('Fixed ' + (idx + 1));
+    addPill('clamp-' + idx, 'clamp', label, toWorld(c.position_mm));
+  });
+
+  const loads = field.annotations?.loads || [];
+  loads.forEach((ld, idx) => {
+    if (!Array.isArray(ld.position_mm) || ld.position_mm.length < 3) return;
+    const fallbackLabel =
+      typeof ld.mass_kg === 'number'
+        ? ld.mass_kg.toFixed(0) + ' kg'
+        : typeof ld.magnitude_n === 'number'
+          ? ld.magnitude_n.toFixed(0) + ' N'
+          : ld.node_set || ('Load ' + (idx + 1));
+    addPill('load-' + idx, 'load', ld.label || fallbackLabel, toWorld(ld.position_mm));
+  });
+
+  const s = field.summary || {};
+  if (simFieldMode === 'deflection') {
+    const dispPos =
+      Array.isArray(s.max_displacement_location_mm) && s.max_displacement_location_mm.length >= 3
+        ? s.max_displacement_location_mm
+        : field.annotations?.peak?.position_mm || null;
+    if (dispPos) {
+      const dispMmVal = typeof s.max_displacement_mm === 'number' ? s.max_displacement_mm : 0;
+      const dispStr =
+        simUnitSystem === 'imperial'
+          ? (dispMmVal / 25.4).toFixed(4) + ' in'
+          : dispMmVal.toFixed(3) + ' mm';
+      addPill('peak-0', 'peak', 'Peak ' + dispStr, toWorld(dispPos));
+    }
+  } else {
+    const peak = field.annotations?.peak;
+    const peakPos =
+      (peak && Array.isArray(peak.position_mm) && peak.position_mm.length >= 3 ? peak.position_mm : null) ||
+      (Array.isArray(s.peak_stress_location_mm) && s.peak_stress_location_mm.length >= 3
+        ? s.peak_stress_location_mm
+        : null);
+    if (peakPos) {
+      const yieldMpaVal = typeof s.yield_strength_mpa === 'number' && s.yield_strength_mpa > 0 ? s.yield_strength_mpa : 250;
+      const peakMpa = peak?.von_mises_mpa ?? s.peak_stress_mpa;
+      const pct =
+        typeof s.strength_used_pct === 'number'
+          ? s.strength_used_pct
+          : typeof peakMpa === 'number'
+            ? (peakMpa / yieldMpaVal) * 100
+            : null;
+      const label =
+        pct !== null
+          ? 'Peak ' + pct.toFixed(2) + '% of strength'
+          : peak?.label || 'Peak stress';
+      addPill('peak-0', 'peak', label, toWorld(peakPos));
+    }
+  }
+
+  simLastCalloutSig = '';
+  updateSimCallouts(true);
+}
+
+function updateSimCallouts(force = false): void {
+  if (activeMode !== 'simulation' || !el.simCallouts || !el.simLeaders || simCalloutItems.length === 0) return;
+  const vp = getInternalViewport();
+  const rect = el.viewportHost.getBoundingClientRect();
+  const w = rect.width;
+  const h = rect.height;
+  if (w < 10 || h < 10) return;
+
+  const cam = vp.camera;
+  const sig = [
+    w.toFixed(0),
+    h.toFixed(0),
+    cam.position.x.toFixed(4),
+    cam.position.y.toFixed(4),
+    cam.position.z.toFixed(4),
+    vp.controls.target.x.toFixed(4),
+    vp.controls.target.y.toFixed(4),
+    vp.controls.target.z.toFixed(4),
+    simResultsOpen ? 1 : 0,
+  ].join(',');
+  if (!force && sig === simLastCalloutSig) return;
+  simLastCalloutSig = sig;
+
+  const centerProj = simMeshCenterWorld.clone().project(cam);
+  const centerX = (centerProj.x * 0.5 + 0.5) * w;
+  const centerY = (-centerProj.y * 0.5 + 0.5) * h;
+
+  const rightMargin = simResultsOpen ? 352 : 24;
+  const minX = 14;
+  const maxX = Math.max(minX + 80, w - rightMargin);
+  const minY = 56;
+  const maxY = Math.max(minY + 40, h - 46);
+
+  interface PlacedCallout {
+    item: SimCalloutItem;
+    ax: number;
+    ay: number;
+    px: number;
+    py: number;
+    pw: number;
+    ph: number;
+  }
+
+  const placed: PlacedCallout[] = [];
+  const proj = new THREE.Vector3();
+
+  for (const item of simCalloutItems) {
+    proj.copy(item.anchorWorld).project(cam);
+    if (proj.z > 1 || proj.z < -1) {
+      item.pillEl.style.display = 'none';
+      continue;
+    }
+    item.pillEl.style.display = '';
+    const ax = (proj.x * 0.5 + 0.5) * w;
+    const ay = (-proj.y * 0.5 + 0.5) * h;
+    const pw = item.pillEl.offsetWidth || 110;
+    const ph = item.pillEl.offsetHeight || 26;
+
+    let dx = ax - centerX;
+    let dy = ay - centerY;
+    const dLen = Math.hypot(dx, dy);
+    if (dLen < 8) {
+      dx = item.kind === 'peak' ? -1 : 1;
+      dy = item.kind === 'load' ? -0.7 : 0.4;
+    } else {
+      dx /= dLen;
+      dy /= dLen;
+    }
+    const offsetDist = 46;
+    let px = ax + dx * offsetDist - pw * 0.5;
+    let py = ay + dy * offsetDist - ph * 0.5;
+    px = Math.max(minX, Math.min(maxX - pw, px));
+    py = Math.max(minY, Math.min(maxY - ph, py));
+
+    placed.push({item, ax, ay, px, py, pw, ph});
+  }
+
+  placed.sort((a, b) => a.py - b.py);
+  for (let i = 1; i < placed.length; i++) {
+    const prev = placed[i - 1];
+    const cur = placed[i];
+    const overlapX = cur.px < prev.px + prev.pw + 8 && cur.px + cur.pw + 8 > prev.px;
+    if (overlapX && cur.py < prev.py + prev.ph + 6) {
+      cur.py = Math.min(maxY - cur.ph, prev.py + prev.ph + 6);
+    }
+  }
+
+  const svgParts: string[] = [];
+  for (const p of placed) {
+    p.item.pillEl.style.transform = 'translate3d(' + Math.round(p.px) + 'px, ' + Math.round(p.py) + 'px, 0)';
+    const cx = Math.max(p.px, Math.min(p.px + p.pw, p.ax));
+    const cy = Math.max(p.py, Math.min(p.py + p.ph, p.ay));
+    const stroke =
+      p.item.kind === 'load'
+        ? 'rgba(216, 112, 232, 0.85)'
+        : p.item.kind === 'peak'
+          ? 'rgba(249, 115, 22, 0.85)'
+          : 'rgba(255, 255, 255, 0.78)';
+    const dotFill =
+      p.item.kind === 'load'
+        ? '#e879f9'
+        : p.item.kind === 'peak'
+          ? '#ef4444'
+          : '#ffffff';
+    if (p.item.kind === 'peak' && simWeakSpotlight) {
+      svgParts.push(
+        '<circle cx="' + p.ax.toFixed(1) + '" cy="' + p.ay.toFixed(1) + '" r="22" fill="none" stroke="rgba(0,0,0,0.65)" stroke-width="5"/>',
+        '<circle cx="' + p.ax.toFixed(1) + '" cy="' + p.ay.toFixed(1) + '" r="22" fill="none" stroke="#ffffff" stroke-width="2.2"/>',
+      );
+    }
+    svgParts.push(
+      '<line x1="' + p.ax.toFixed(1) + '" y1="' + p.ay.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + cy.toFixed(1) + '" stroke="' + stroke + '" stroke-width="1.4" stroke-linecap="round"/>',
+      '<circle cx="' + p.ax.toFixed(1) + '" cy="' + p.ay.toFixed(1) + '" r="3.4" fill="' + dotFill + '" stroke="rgba(0,0,0,0.55)" stroke-width="1"/>',
+    );
+  }
+  el.simLeaders.innerHTML = svgParts.join('');
+}
+
+function startSimCalloutLoop(): void {
+  if (simCalloutRaf !== null) cancelAnimationFrame(simCalloutRaf);
+  const loop = () => {
+    if (activeMode !== 'simulation') {
+      simCalloutRaf = null;
+      return;
+    }
+    updateSimCallouts(false);
+    simCalloutRaf = requestAnimationFrame(loop);
+  };
+  simCalloutRaf = requestAnimationFrame(loop);
+}
+
+function animateCameraToPoint(targetWorld: THREE.Vector3, desiredDistance: number): void {
+  if (simCameraAnimRaf !== null) {
+    cancelAnimationFrame(simCameraAnimRaf);
+    simCameraAnimRaf = null;
+  }
+  const vp = getInternalViewport();
+  const startTarget = vp.controls.target.clone();
+  const startPos = vp.camera.position.clone();
+  const dir = startPos.clone().sub(startTarget);
+  if (dir.lengthSq() < 1e-8) dir.set(1, -1, 0.7);
+  dir.normalize();
+  const endPos = targetWorld.clone().addScaledVector(dir, Math.max(desiredDistance, 0.04));
+
+  const startTime = performance.now();
+  const durationMs = 420;
+  const step = (now: number) => {
+    const t = Math.min(1, (now - startTime) / durationMs);
+    const ease = 1 - Math.pow(1 - t, 3);
+    vp.controls.target.lerpVectors(startTarget, targetWorld, ease);
+    vp.camera.position.lerpVectors(startPos, endPos, ease);
+    vp.controls.update();
+    vp.dirty = true;
+    if (t < 1) {
+      simCameraAnimRaf = requestAnimationFrame(step);
+    } else {
+      simCameraAnimRaf = null;
+    }
+  };
+  simCameraAnimRaf = requestAnimationFrame(step);
+}
+
+function focusWeakPoint(): void {
+  if (!activeSimField) return;
+  const locMm =
+    activeSimField.summary?.peak_stress_location_mm ||
+    activeSimField.annotations?.peak?.position_mm;
+  if (!Array.isArray(locMm) || locMm.length < 3) return;
+  const scale = getMmToWorldScale();
+  const vp = getInternalViewport();
+  const pt = new THREE.Vector3(locMm[0] * scale, locMm[1] * scale, locMm[2] * scale);
+  if (vp.modelRoot.rotation.x !== 0) {
+    pt.applyAxisAngle(new THREE.Vector3(1, 0, 0), vp.modelRoot.rotation.x);
+  }
+  animateCameraToPoint(pt, simMeshRadiusWorld * 0.55);
+}
+
+function renderSimulationHud(field: FeaFieldData, runId: string): void {
+  const s = field.summary || {};
+  const isBuckling = s.analysis_type === 'buckling';
+  const sf = typeof s.safety_factor === 'number' && Number.isFinite(s.safety_factor) ? s.safety_factor : null;
+  const reqSf = typeof s.required_safety_factor === 'number' && Number.isFinite(s.required_safety_factor) ? s.required_safety_factor : null;
+  const yieldMpa = typeof s.yield_strength_mpa === 'number' && Number.isFinite(s.yield_strength_mpa) ? s.yield_strength_mpa : null;
+  const peakMpa = typeof s.peak_stress_mpa === 'number' && Number.isFinite(s.peak_stress_mpa) ? s.peak_stress_mpa : null;
+  const usedPct =
+    typeof s.strength_used_pct === 'number' && Number.isFinite(s.strength_used_pct)
+      ? s.strength_used_pct
+      : yieldMpa && peakMpa !== null && yieldMpa > 0
+        ? (peakMpa / yieldMpa) * 100
+        : null;
+
+  const loadsList = field.annotations?.loads || [];
+  const totalAppliedKg = loadsList.reduce((acc, l) => acc + (typeof l.mass_kg === 'number' ? l.mass_kg : 0), 0);
+  const kgFactor = simUnitSystem === 'imperial' ? 2.20462 : 1;
+  const massUnit = simUnitSystem === 'imperial' ? 'lb' : 'kg';
+  const fmtMass = (kg: number) => {
+    const v = kg * kgFactor;
+    return (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1)) + ' ' + massUnit;
+  };
+  const fmtDisp = (mm: number) =>
+    simUnitSystem === 'imperial' ? (mm / 25.4).toFixed(4) + ' in' : mm.toFixed(3) + ' mm';
+
+  if (el.simSfTitle) {
+    const prefix = isBuckling ? 'Buckling factor' : 'Safety factor';
+    el.simSfTitle.textContent =
+      sf !== null ? prefix + ' ' + (sf >= 10 ? sf.toFixed(0) : sf.toFixed(1)) : prefix + ' —';
+  }
+  if (el.simSfSub) {
+    el.simSfSub.textContent = isBuckling ? 'Would buckle before it breaks' : 'Breaking load ÷ applied load';
+  }
+  const headEl = document.getElementById('sim-card-head');
+  if (headEl) {
+    headEl.classList.toggle('is-pass', s.passed_margin === true);
+    headEl.classList.toggle('is-fail', s.passed_margin === false);
+  }
+  if (el.simStatusBadge) {
+    el.simStatusBadge.classList.remove('is-pass', 'is-fail');
+    if (s.passed_margin === true) {
+      el.simStatusBadge.textContent = 'Estimated pass';
+      el.simStatusBadge.classList.add('is-pass');
+    } else if (s.passed_margin === false) {
+      el.simStatusBadge.textContent = 'Fails margin';
+      el.simStatusBadge.classList.add('is-fail');
+    } else {
+      el.simStatusBadge.textContent = 'Review';
+    }
+  }
+  if (el.simReqLabel) {
+    el.simReqLabel.textContent = reqSf !== null ? 'Required ' + reqSf.toFixed(1) : 'Required —';
+  }
+  const peakKicker = document.getElementById('sim-peak-kicker');
+  const limitKicker = document.getElementById('sim-limit-kicker');
+  const breakingKg = totalAppliedKg > 0 && sf !== null ? totalAppliedKg * sf : null;
+  if (totalAppliedKg > 0 && breakingKg !== null) {
+    if (peakKicker) peakKicker.textContent = 'Applied load';
+    if (limitKicker) limitKicker.textContent = isBuckling ? 'Buckling load' : 'Breaking load';
+    if (el.simPeakLabel) el.simPeakLabel.textContent = fmtMass(totalAppliedKg);
+    if (el.simLimitLabel) el.simLimitLabel.textContent = fmtMass(breakingKg);
+  } else {
+    if (peakKicker) peakKicker.textContent = 'Peak stress';
+    if (limitKicker) limitKicker.textContent = 'Material limit';
+    if (el.simPeakLabel) el.simPeakLabel.textContent = peakMpa !== null ? peakMpa.toFixed(1) + ' MPa' : '— MPa';
+    if (el.simLimitLabel) el.simLimitLabel.textContent = yieldMpa !== null ? yieldMpa.toFixed(0) + ' MPa' : '— MPa';
+  }
+
+  const markerPct = usedPct !== null ? Math.max(6, Math.min(96, usedPct)) : 6;
+  const marginStartPct =
+    reqSf !== null && reqSf > 1
+      ? Math.max(markerPct, Math.min(92, 100 / reqSf))
+      : Math.max(markerPct, 50);
+  const fillEl = document.getElementById('sim-margin-fill');
+  if (fillEl) {
+    fillEl.style.width = markerPct.toFixed(1) + '%';
+  }
+  if (el.simMarginMarker) {
+    el.simMarginMarker.style.left = markerPct.toFixed(1) + '%';
+  }
+  const marginCaption = document.getElementById('sim-margin-caption');
+  if (el.simMarginBracket) {
+    if (marginStartPct < 94) {
+      el.simMarginBracket.hidden = false;
+      el.simMarginBracket.style.left = marginStartPct.toFixed(1) + '%';
+      if (marginCaption) marginCaption.hidden = false;
+    } else {
+      el.simMarginBracket.hidden = true;
+      if (marginCaption) marginCaption.hidden = true;
+    }
+  }
+
+  const scaleTitle = document.getElementById('sim-scale-title');
+  const maxDispMmVal = typeof s.max_displacement_mm === 'number' ? s.max_displacement_mm : 0;
+  if (simFieldMode === 'deflection') {
+    if (scaleTitle) scaleTitle.textContent = 'Deflection';
+    const dMax = simUnitSystem === 'imperial' ? maxDispMmVal / 25.4 : maxDispMmVal;
+    const dUnit = simUnitSystem === 'imperial' ? ' in' : ' mm';
+    if (el.simScaleMid) el.simScaleMid.textContent = (dMax * 0.5).toFixed(3);
+    if (el.simScaleMax) el.simScaleMax.textContent = dMax.toFixed(3) + dUnit;
+  } else {
+    if (scaleTitle) scaleTitle.textContent = 'Strength used';
+    if (el.simStrengthPct) el.simStrengthPct.textContent = usedPct !== null ? usedPct.toFixed(2) + '%' : '—%';
+    if (el.simScaleMid) el.simScaleMid.textContent = usedPct !== null ? (usedPct * 0.5).toFixed(2) : '50';
+    if (el.simScaleMax) el.simScaleMax.textContent = usedPct !== null ? usedPct.toFixed(2) + '%' : '100%';
+  }
+  const multPill = document.getElementById('sim-mult-pill');
+  if (multPill) {
+    const eff = simBendingMult === 'auto' ? simAutoMult : simBendingMult;
+    multPill.textContent = '×' + eff;
+    multPill.hidden = !simBendingEnabled;
+  }
+  document.querySelectorAll<HTMLButtonElement>('.sc-sim-field-tab').forEach(tab => {
+    const isAct = tab.dataset.fieldMode === simFieldMode;
+    tab.classList.toggle('is-active', isAct);
+    tab.setAttribute('aria-selected', String(isAct));
+  });
+
+  if (el.simSummaryLine) {
+    const matName = s.material_name || 'Structural material';
+    const clampCount = field.annotations?.constraints?.length || 0;
+    const heldText = clampCount > 0 ? `Held at ${clampCount} ${clampCount === 1 ? 'place' : 'places'}.` : 'Constrained at base.';
+    const nodeCount = s.node_count ?? field.mesh?.total_node_count ?? field.mesh?.surface_node_count ?? 0;
+    el.simSummaryLine.innerHTML = `<div>Covers only this part. ${escHtml(heldText)}</div><div>${escHtml(matName)}${nodeCount > 0 ? ` · ${nodeCount.toLocaleString()} nodes` : ''}</div>`;
+  }
+
+  if (el.simDetailsGrid) {
+    const maxWithMarginKg = breakingKg !== null && reqSf && reqSf > 0 ? breakingKg / reqSf : null;
+    const peakLoc = s.peak_stress_location_mm;
+    const weakLabel =
+      Array.isArray(peakLoc) && peakLoc.length >= 3
+        ? peakLoc[2] > 1200
+          ? 'Squat hook junction'
+          : peakLoc[2] > 700
+            ? 'Spotter bar span'
+            : 'Base upright'
+        : 'Peak node';
+    const rows: Array<[string, string, boolean?]> = [
+      ['Units', simUnitSystem === 'imperial' ? 'Imperial ▾' : 'Metric ▾', true],
+      ['Applied load', totalAppliedKg > 0 ? fmtMass(totalAppliedKg) : '—'],
+      ['Max load with margin', maxWithMarginKg !== null ? fmtMass(maxWithMarginKg) : '—'],
+      ['Deflection', typeof s.max_displacement_mm === 'number' ? fmtDisp(s.max_displacement_mm) : '—'],
+      ['Peak stress', peakMpa !== null ? peakMpa.toFixed(1) + ' MPa' : '—'],
+      ['Weakest point', weakLabel],
+    ];
+    el.simDetailsGrid.innerHTML = rows
+      .map(([k, v, clickable]) =>
+        clickable
+          ? '<div class="sc-sim-kv-row"><span class="sc-sim-kv-key">' + escHtml(k) + '</span><button type="button" class="sc-sim-kv-btn" id="sim-units-toggle">' + escHtml(v) + '</button></div>'
+          : '<div class="sc-sim-kv-row"><span class="sc-sim-kv-key">' + escHtml(k) + '</span><span class="sc-sim-kv-val">' + escHtml(v) + '</span></div>',
+      )
+      .join('');
+    document.getElementById('sim-units-toggle')?.addEventListener('click', () => {
+      simUnitSystem = simUnitSystem === 'metric' ? 'imperial' : 'metric';
+      if (activeSimField && activeSimRunId) {
+        renderSimulationHud(activeSimField, activeSimRunId);
+        buildSimCallouts(activeSimField, getMmToWorldScale());
+      }
+    });
+  }
+}
+
+function updateSimBadge(): void {
+  if (!el.simCountBadge) return;
+  if (simRuns.length > 0) {
+    el.simCountBadge.textContent = String(simRuns.length);
+    el.simCountBadge.hidden = false;
+  } else {
+    el.simCountBadge.hidden = true;
+  }
+}
+
+async function refreshSimulationList(): Promise<void> {
+  const projectPath = getActiveProjectPath();
+  if (!projectPath) {
+    simRuns = [];
+    simListProjectPath = '';
+    updateSimBadge();
+    if (activeMode === 'simulation') {
+      renderModeBar();
+      showSimulationEmpty(true);
+    }
+    return;
+  }
+  try {
+    const res = await mod.rpc<{projectPath: string; simulations: SimulationRunSummary[]}>('viewer.listSimulations', {
+      projectPath,
+    });
+    simListProjectPath = res?.projectPath || projectPath;
+    simRuns = Array.isArray(res?.simulations) ? res.simulations : [];
+    updateSimBadge();
+    renderModeBar();
+    if (activeMode === 'simulation') {
+      renderModeBar();
+      if (simRuns.length === 0) {
+        activeSimRunId = null;
+        activeSimField = null;
+        clearSimulationThreeScene();
+        showSimulationEmpty(true);
+      } else {
+        showSimulationEmpty(false);
+        const stillExists = simRuns.some(r => r.runId === activeSimRunId);
+        const targetId = stillExists && activeSimRunId ? activeSimRunId : simRuns[0].runId;
+        await selectSimulationRun(targetId);
+      }
+    }
+  } catch {
+    simRuns = [];
+    updateSimBadge();
+    if (activeMode === 'simulation') {
+      renderModeBar();
+      showSimulationEmpty(true);
+    }
+  }
+}
+
+function showSimulationEmpty(isEmpty: boolean): void {
+  if (el.simEmpty) el.simEmpty.hidden = !isEmpty;
+  if (el.simHudWrap) el.simHudWrap.hidden = isEmpty;
+  if (el.simCallouts) el.simCallouts.hidden = isEmpty;
+}
+
+async function selectSimulationRun(runId: string): Promise<void> {
+  const projectPath = simListProjectPath || getActiveProjectPath();
+  if (!projectPath || !runId) return;
+  const seq = ++simLoadSeq;
+  activeSimRunId = runId;
+  renderModeBar();
+  try {
+    const field = await mod.rpc<FeaFieldData>('viewer.loadSimulationField', {
+      projectPath,
+      runId,
+    });
+    if (seq !== simLoadSeq || activeMode !== 'simulation') return;
+    activeSimField = field;
+    el.errorOverlay.hidden = true;
+    showSimulationEmpty(false);
+    renderSimulationHud(field, runId);
+    buildSimulationScene(field);
+  } catch (err) {
+    if (seq !== simLoadSeq) return;
+    showModeToast(err instanceof Error ? err.message : 'Could not load simulation field');
+  }
+}
+
+async function enterSimulationMode(preferredRunId?: string): Promise<void> {
+  if (preferredRunId) {
+    activeSimRunId = preferredRunId;
+  }
+  simHasFramedCamera = false;
+  const shell = document.querySelector('.sc-shell');
+  shell?.classList.add('is-sim-mode');
+  if (simSavedTheme === null) {
+    simSavedTheme = document.documentElement.dataset.colorMode === 'light' ? 'light' : 'dark';
+  }
+  viewport.setTheme('dark');
+  if (el.simBendToggle) {
+    el.simBendToggle.checked = simBendingEnabled;
+  }
+  if (el.simOverlay) el.simOverlay.hidden = false;
+  if (el.modeView) el.modeView.hidden = true;
+  const vbar = el.viewbar?.querySelector('.v-bar');
+  if (vbar && el.simResultsToggle && el.simResultsToggle.parentElement !== vbar) {
+    el.simResultsToggle.classList.add('is-docked');
+    vbar.appendChild(el.simResultsToggle);
+  }
+  applyCadGhosting(true);
+  await refreshSimulationList();
+}
+
+function exitSimulationMode(): void {
+  simLoadSeq++;
+  simHasFramedCamera = false;
+  stopSimLoops();
+  clearSimulationThreeScene();
+  applyCadGhosting(false);
+  document.querySelector('.sc-shell')?.classList.remove('is-sim-mode');
+  if (el.simResultsToggle && el.simHudWrap && el.simResultsToggle.parentElement !== el.simHudWrap) {
+    el.simResultsToggle.classList.remove('is-docked');
+    el.simHudWrap.prepend(el.simResultsToggle);
+  }
+  if (simSavedTheme !== null) {
+    viewport.setTheme(simSavedTheme);
+    simSavedTheme = null;
+  }
+  if (el.simOverlay) el.simOverlay.hidden = true;
+}
+
+el.simResultsToggle?.addEventListener('click', () => {
+  simResultsOpen = !simResultsOpen;
+  if (el.simResultsCard) el.simResultsCard.hidden = !simResultsOpen;
+  el.simResultsToggle?.classList.toggle('is-open', simResultsOpen);
+  el.simResultsToggle?.setAttribute('aria-expanded', String(simResultsOpen));
+  updateSimCallouts(true);
+});
+
+el.simFindWeakBtn?.addEventListener('click', () => {
+  simWeakSpotlight = !simWeakSpotlight;
+  el.simFindWeakBtn?.classList.toggle('is-active', simWeakSpotlight);
+  focusWeakPoint();
+  updateSimCallouts(true);
+});
+
+document.querySelectorAll<HTMLButtonElement>('.sc-sim-field-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const mode = tab.dataset.fieldMode === 'deflection' ? 'deflection' : 'stress';
+    if (mode === simFieldMode) return;
+    simFieldMode = mode;
+    if (activeSimField && activeSimRunId) {
+      renderSimulationHud(activeSimField, activeSimRunId);
+      buildSimulationScene(activeSimField);
+    }
+  });
+});
+
+document.getElementById('sim-explain-btn')?.addEventListener('click', () => {
+  const s = activeSimField?.summary;
+  const label = activeSimField?.case_label || activeSimRunId || 'this FEA simulation';
+  const sf = typeof s?.safety_factor === 'number' ? s.safety_factor.toFixed(1) : '—';
+  const peak = typeof s?.peak_stress_mpa === 'number' ? s.peak_stress_mpa.toFixed(1) : '—';
+  const lim = typeof s?.yield_strength_mpa === 'number' ? s.yield_strength_mpa.toFixed(0) : '—';
+  const text = `Explain the "${label}" FEA result (Safety factor ${sf}, peak von Mises stress ${peak} MPa vs ${lim} MPa material limit) and whether any design changes are needed.`;
+  mod.rpc('agent.draft', {text}).catch(() => {});
+  showModeToast('Drafted explanation prompt in chat');
+});
+
+const SIM_MULT_STEPS: Array<'auto' | number> = ['auto', 1, 5, 20, 50, 100];
+document.getElementById('sim-mult-pill')?.addEventListener('click', () => {
+  const idx = SIM_MULT_STEPS.indexOf(simBendingMult);
+  simBendingMult = SIM_MULT_STEPS[(idx + 1) % SIM_MULT_STEPS.length];
+  const pill = document.getElementById('sim-mult-pill');
+  if (pill) {
+    const eff = simBendingMult === 'auto' ? simAutoMult : simBendingMult;
+    pill.textContent = '×' + eff;
+  }
+  if (simBendingEnabled) {
+    applySimulationDeformation();
+  }
+});
+
+el.simBendToggle?.addEventListener('change', () => {
+  simBendingEnabled = Boolean(el.simBendToggle?.checked);
+  const pill = document.getElementById('sim-mult-pill');
+  if (pill) pill.hidden = !simBendingEnabled;
+  if (el.simMultRow) el.simMultRow.hidden = !simBendingEnabled;
+  applySimulationDeformation();
+});
+
+el.simMultRow?.querySelectorAll<HTMLButtonElement>('.sc-sim-mult-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const raw = btn.dataset.mult;
+    simBendingMult = raw === 'auto' ? 'auto' : Number(raw) || 1;
+    el.simMultRow?.querySelectorAll('.sc-sim-mult-btn').forEach(b => b.classList.toggle('is-active', b === btn));
+    applySimulationDeformation();
+  });
 });
 
 /* ── Boot ── */
