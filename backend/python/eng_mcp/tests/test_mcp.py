@@ -46,6 +46,15 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                     "eng_rollback",
                     "eng_export_yaml",
                     "eng_import_yaml",
+                    "eng_write_project_file",
+                    "eng_eda_inspect",
+                    "eng_eda_search_library",
+                    "eng_eda_get_footprint",
+                    "eng_eda_edit",
+                    "eng_eda_route",
+                    "eng_eda_check_3d",
+                    "eng_eda_render_preview",
+                    "eng_build_electronics",
                 }
                 assert expected <= names
                 assert len(tools.tools) == len(expected)
@@ -69,6 +78,10 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                     "eng_cad_mcp_list_tools",
                     "eng_history",
                     "eng_diff",
+                    "eng_eda_inspect",
+                    "eng_eda_search_library",
+                    "eng_eda_get_footprint",
+                    "eng_eda_check_3d",
                 } == read_only_tools
                 run_tool = next(tool for tool in tools.tools if tool.name == "eng_run")
                 force_build = run_tool.inputSchema["properties"]["force_build"]
@@ -229,6 +242,7 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                     "pcb_design",
                     "pcb_dfm",
                     "circuit_sim",
+                    "wiring_harness",
                     "rf_network",
                     "electromagnetics",
                     "antenna_analysis",
@@ -242,7 +256,7 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                 )
                 assert not probed.isError
                 assert probed.structuredContent is not None
-                assert len(probed.structuredContent["adapters"]) == 21
+                assert len(probed.structuredContent["adapters"]) == 22
 
                 ws = await session.call_tool(
                     "eng_validate_workshop",
@@ -325,3 +339,82 @@ def test_mcp_error_formatting_is_concise_and_actionable(tmp_path: Path) -> None:
         eng_get_run(str(project), "does-not-exist")
     with pytest.raises(ValueError, match="available nodes: root"):
         eng_update_node(str(project), "missing_node", {"description": "hi"})
+
+
+def test_mcp_electronics_and_wiring_tools(tmp_path: Path) -> None:
+    from eng_mcp.server import (
+        eng_build_electronics,
+        eng_create_project,
+        eng_eda_check_3d,
+        eng_eda_edit,
+        eng_eda_inspect,
+        eng_eda_route,
+        eng_inspect,
+        eng_run,
+        eng_write_project_file,
+    )
+
+    project = tmp_path / "mcp-elec"
+    eng_create_project(str(project), "MCP Electronics")
+    spec = """name: demo_board
+board:
+  width_mm: 50
+  height_mm: 30
+  layers: 4
+components:
+  - { ref: J1, value: JST-XH-2, lib_id: Connector:Conn_01x02, pins: ["1", "2"], x_mm: 10, y_mm: 15 }
+  - { ref: J2, value: JST-XH-2, lib_id: Connector:Conn_01x02, pins: ["1", "2"], x_mm: 40, y_mm: 15 }
+nets:
+  5V: ["J1.1", "J2.1"]
+  GND: ["J1.2", "J2.2"]
+"""
+    written = eng_write_project_file(str(project), "electronics/demo.yaml", spec)
+    assert written["created"] is True
+
+    built = eng_build_electronics(str(project), "electronics/demo.yaml")
+    assert built["component_count"] == 2
+
+    inspected = eng_eda_inspect(
+        str(project),
+        schematic="electronics/demo_board.kicad_sch",
+        pcb="electronics/demo_board.kicad_pcb",
+    )
+    assert inspected["schematic"]["connectors"]["J1"]["pins"]["1"] == "5V"
+    assert inspected["pcb"]["outline_mm"]["width_mm"] == 50.0
+
+    edited = eng_eda_edit(
+        str(project),
+        "electronics/demo_board.kicad_pcb",
+        [{"op": "set_board_outline", "width_mm": 55, "height_mm": 35}],
+    )
+    assert edited["summary"]["outline_mm"]["width_mm"] == 55.0
+
+    harness_res = eng_run(
+        str(project),
+        adapter="wiring_harness",
+        parameters={
+            "schematic": "electronics/demo_board.kicad_sch",
+            "harness_content": {
+                "connectors": {
+                    "J1": {"type": "JST-XH", "pincount": 2, "pinlabels": ["5V", "GND"]},
+                    "J2": {"type": "JST-XH", "pincount": 2, "pinlabels": ["5V", "GND"]},
+                },
+                "cables": {
+                    "W1": {"gauge": "22 AWG", "length": "0.25 m", "current_a": 1.0, "voltage_v": 5.0}
+                },
+                "connections": [[{"J1": ["1-2"]}, {"W1": ["1-2"]}, {"J2": ["1-2"]}]],
+            },
+        },
+    )
+    assert harness_res["status"] == "succeeded"
+    assert harness_res["metrics"]["harness_errors"]["value"] == 0
+
+    routed = eng_eda_route(str(project), "electronics/demo_board.kicad_pcb", verify=False)
+    assert routed["segment_count"] >= 2
+    assert "In1.Cu" in routed["pour_layers"]
+
+    sanity = eng_eda_check_3d(str(project), "electronics/demo_board.kicad_pcb")
+    assert sanity["ok"] is True
+
+    snap = eng_inspect(str(project), section="electronics")
+    assert "pcb" in snap and "wiring" in snap and "sanity_3d" in snap

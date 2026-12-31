@@ -455,13 +455,57 @@ def _replace_edge_cuts(root: list[Any], op: dict[str, Any]) -> str:
     return f"set_board_outline ({len(pts)} edges)"
 
 
+def _resolve_edge_placement(
+    edge: str,
+    width_mm: float,
+    height_mm: float,
+    origin_x: float,
+    origin_y: float,
+    offset_mm: float | None = None,
+) -> tuple[float, float, float]:
+    e = edge.strip().lower()
+    if e == "left":
+        return (origin_x, origin_y + (offset_mm if offset_mm is not None else height_mm / 2.0), 180.0)
+    if e == "right":
+        return (origin_x + width_mm, origin_y + (offset_mm if offset_mm is not None else height_mm / 2.0), 0.0)
+    if e == "top":
+        return (origin_x + (offset_mm if offset_mm is not None else width_mm / 2.0), origin_y, 90.0)
+    if e == "bottom":
+        return (origin_x + (offset_mm if offset_mm is not None else width_mm / 2.0), origin_y + height_mm, 270.0)
+    raise ValueError(f"Unsupported edge constraint {edge!r}; expected left, right, top, or bottom")
+
+
+def _board_outline_from_root(root: list[Any]) -> tuple[float, float, float, float]:
+    xs: list[float] = []
+    ys: list[float] = []
+    for tag in ("gr_line", "gr_rect"):
+        for item in _children(root, tag):
+            lyr = _first_child(item, "layer")
+            if lyr and len(lyr) >= 2 and str(lyr[1]) == "Edge.Cuts":
+                for pt_tag in ("start", "end"):
+                    pt = _first_child(item, pt_tag)
+                    if pt and len(pt) >= 3:
+                        xs.append(float(pt[1]))
+                        ys.append(float(pt[2]))
+    if not xs or not ys:
+        return (0.0, 0.0, 50.0, 40.0)
+    return (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+
+
 def _place_footprint(root: list[Any], op: dict[str, Any]) -> str:
     ref = str(op.get("ref", "")).strip()
     if not ref:
         raise ValueError("place_footprint requires 'ref'")
-    x = float(op["x_mm"])
-    y = float(op["y_mm"])
-    rot = float(op.get("rotation_deg", 0.0))
+    if "edge" in op and op["edge"]:
+        ox, oy, bw, bh = _board_outline_from_root(root)
+        off = float(op["edge_offset_mm"]) if op.get("edge_offset_mm") is not None else None
+        x, y, rot = _resolve_edge_placement(str(op["edge"]), bw, bh, ox, oy, off)
+        if "rotation_deg" in op:
+            rot = float(op["rotation_deg"])
+    else:
+        x = float(op["x_mm"])
+        y = float(op["y_mm"])
+        rot = float(op.get("rotation_deg", 90.0 if op.get("shunt") else 0.0))
     layer = op.get("layer")
 
     for fp in _children(root, "footprint"):
@@ -883,6 +927,9 @@ def build_electronics(
     for ko in board_spec.get("keepout_zones", []):
         _add_keepout_zone(pcb_root, ko)
 
+    origin_x_mm = float(board_spec.get("origin_x_mm", 0.0))
+    origin_y_mm = float(board_spec.get("origin_y_mm", 0.0))
+    placed_xy: dict[str, tuple[float, float]] = {}
     net_pad_coords: dict[str, list[tuple[float, float, bool]]] = {}
     for idx, comp in enumerate(components):
         ref = str(comp["ref"])
@@ -890,9 +937,27 @@ def build_electronics(
         raw_fp = str(comp.get("footprint", "Resistor_SMD:R_0603_1608Metric"))
         fp_short = raw_fp.split(":", 1)[-1]
         fp = f"{local_fp_lib_name}:{fp_short}"
-        px = float(comp.get("x_mm", 10.0 + (idx % 5) * 8.0))
-        py = float(comp.get("y_mm", 10.0 + (idx // 5) * 8.0))
-        rot = float(comp.get("rotation_deg", 0.0))
+        # Support semantic placement constraints: edge, relative_to, shunt
+        if comp.get("edge"):
+            off = float(comp["edge_offset_mm"]) if comp.get("edge_offset_mm") is not None else None
+            px, py, rot = _resolve_edge_placement(
+                str(comp["edge"]), width_mm, height_mm, origin_x_mm, origin_y_mm, off
+            )
+            if "rotation_deg" in comp:
+                rot = float(comp["rotation_deg"])
+        elif isinstance(comp.get("relative_to"), dict) and comp["relative_to"].get("ref") in placed_xy:
+            base_x, base_y = placed_xy[str(comp["relative_to"]["ref"])]
+            px = round(base_x + float(comp["relative_to"].get("dx_mm", 0.0)), 4)
+            py = round(base_y + float(comp["relative_to"].get("dy_mm", 0.0)), 4)
+            rot = float(comp.get("rotation_deg", 90.0 if comp.get("shunt") else 0.0))
+        else:
+            px = float(comp.get("x_mm", 10.0 + (idx % 5) * 8.0))
+            py = float(comp.get("y_mm", 10.0 + (idx // 5) * 8.0))
+            rot = float(comp.get("rotation_deg", 90.0 if comp.get("shunt") else 0.0))
+        if comp.get("shunt") and "y_mm" in comp and "rotation_deg" not in comp:
+            # Offset shunt passive so Pad 1 sits on the signal line and Pad 2 extends off-line
+            py = round(py + 0.775, 4)
+        placed_xy[ref] = (px, py)
         layer = str(comp.get("layer", "F.Cu"))
         pins = comp.get("pins") or ["1", "2"]
         fp_node: list[Any] = [
