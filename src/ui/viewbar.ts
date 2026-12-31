@@ -1169,19 +1169,6 @@ export function createViewBar({
       });
     }
 
-    // 4. Identity / Metadata
-    const idFields = [];
-    if (meta.partNumber) idFields.push({label: 'Part number', value: meta.partNumber, unit: ''});
-    idFields.push({label: 'Node ID', value: part.id, unit: ''});
-    if (meta.material) idFields.push({label: 'Material', value: meta.material, unit: ''});
-    subRows.push({
-      id: 'metadata',
-      title: 'Specification',
-      kind: meta.partNumber || 'Part',
-      fields: idFields,
-      description: meta.description || '',
-    });
-
     return subRows;
   };
 
@@ -1574,12 +1561,7 @@ export function createViewBar({
                 card.appendChild(fieldEl);
               }
 
-              if (sr.description) {
-                const descEl = document.createElement('div');
-                descEl.className = 'v-sub-desc';
-                descEl.textContent = sr.description;
-                card.appendChild(descEl);
-              }
+
 
               childrenEl.appendChild(card);
             }
