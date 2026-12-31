@@ -47,8 +47,13 @@ body {
   overflow: hidden;
 }
 
-/* ── Top bar ── */
-.sc-topbar {
+/* ── Top bar (hidden for clean full-bleed 3D canvas) ── */
+.sc-topbar,
+#hud-meta {
+  display: none !important;
+}
+
+.sc-topbar-legacy {
   display: flex;
   align-items: center;
   gap: 8px;
