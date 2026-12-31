@@ -833,17 +833,38 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     }
   }
 
+  async function resolveToolProjectPath(
+    input: Record<string, unknown>,
+    context?: ModToolRunContext,
+  ): Promise<string> {
+    const scope: WorkspaceScopeInput | undefined = context
+      ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
+      : undefined;
+    if (typeof input.projectPath === 'string' && input.projectPath.trim()) {
+      return confinedPath(input.projectPath, 'projectPath', {
+        type: 'directory',
+        scope,
+      });
+    }
+    const firstDir = context?.workspaceDirs?.[0]?.path;
+    if (firstDir) {
+      const canonical = await realpath(firstDir).catch(() => path.resolve(firstDir));
+      const detection = await detectProjectAt(canonical);
+      if (detection.initialized) return canonical;
+    }
+    const scan = await scanConfiguration(scope);
+    const stored = selectedStorage(scan.workspace.id || undefined).get<string>('selectedProject');
+    if (stored && scan.projects.some(p => p.path === stored)) return stored;
+    if (scan.projects[0]?.path) return scan.projects[0].path;
+    if (firstDir) return path.resolve(firstDir);
+    throw new Error('No engineering project found in the active workspace. Pass projectPath explicitly or initialize the workspace.');
+  }
+
   async function runSolidCraftPython(
     input: Record<string, unknown>,
     context?: ModToolRunContext,
   ): Promise<unknown> {
-    const scope: WorkspaceScopeInput | undefined = context
-      ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
-      : undefined;
-    const projectPath = await confinedPath(input.projectPath, 'projectPath', {
-      type: 'directory',
-      scope,
-    });
+    const projectPath = await resolveToolProjectPath(input, context);
     const timeoutSeconds =
       typeof input.timeoutSeconds === 'number' && input.timeoutSeconds > 0
         ? input.timeoutSeconds
@@ -1350,28 +1371,6 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         };
       },
     });
-    async function resolveToolProjectPath(input: Record<string, unknown>, context: ModToolRunContext): Promise<string> {
-      if (typeof input.projectPath === 'string' && input.projectPath.trim()) {
-        return text(input.projectPath, 'projectPath', 4096);
-      }
-      const scope: WorkspaceScopeInput = {
-        workspaceId: context.workspaceId,
-        workspaceDirs: context.workspaceDirs,
-      };
-      // Prefer the active thread's worktree/workspace dir if it is an initialized project, else stored selectedProject, else first discovered project
-      const firstDir = context.workspaceDirs?.[0]?.path;
-      if (firstDir) {
-        const canonical = await realpath(firstDir).catch(() => path.resolve(firstDir));
-        const detection = await detectProjectAt(canonical);
-        if (detection.initialized) return canonical;
-      }
-      const scan = await scanConfiguration(scope);
-      const stored = selectedStorage(scan.workspace.id || undefined).get<string>('selectedProject');
-      if (stored && scan.projects.some(p => p.path === stored)) return stored;
-      if (scan.projects[0]?.path) return scan.projects[0].path;
-      if (firstDir) return path.resolve(firstDir);
-      throw new Error('No engineering project found in the active workspace. Pass projectPath explicitly or initialize the workspace.');
-    }
 
     const optionalProjectSchema = {
       type: 'object',
@@ -1443,24 +1442,19 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     });
     ctx.tools.register({
       name: 'engbench_build',
-      description: 'Build spine.yaml SolidCraft part and assembly scripts into hashed AP242 Ed2 STEP, native .sc, and .glb artifacts.',
+      description: 'Build spine.yaml SolidCraft part and assembly scripts into hashed AP242 Ed2 STEP, native .sc, and .glb artifacts (defaults to the current Werk workspace).',
       inputSchema: {
         type: 'object',
         properties: {
-          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
-          nodeId: {type: 'string', description: 'Optional specific spine node ID to build (builds all when omitted)'},
-          force: {type: 'boolean', description: 'Rebuild even when cached artifacts are up to date'},
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
         },
-        required: ['projectPath'],
         additionalProperties: false,
       },
       readOnly: false,
       run: async (input, context) => {
-        const projectPath = text(input.projectPath, 'projectPath', 4096);
+        const projectPath = await resolveToolProjectPath(input, context);
         const result = await directEngineering('eng_build', {
           project_path: projectPath,
-          ...(typeof input.nodeId === 'string' && input.nodeId.trim() ? {node_id: input.nodeId.trim()} : {}),
-          ...(typeof input.force === 'boolean' ? {force: input.force} : {}),
         }, context);
         ctx.emit('viewer.reload', {path: projectPath, projectPath});
         return result;
@@ -1468,25 +1462,30 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     });
     ctx.tools.register({
       name: 'engbench_run',
-      description: 'Run any eng-bench solver or DFM adapter (geometry_check, fdm_dfm, geometric_dfm, materials, standard_parts, etc.) on an engineering project.',
+      description: 'Run any eng-bench mechanical or electronics solver/DFM adapter (geometry_check, fdm_dfm, geometric_dfm, materials, standard_parts, pcb_design, pcb_dfm, wiring_harness, circuit_sim, rf_network, antenna_analysis, electromagnetics, etc.) on an engineering project.',
       inputSchema: {
         type: 'object',
         properties: {
-          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
-          adapter: {type: 'string', description: 'Adapter ID (e.g. geometry_check, fdm_dfm, geometric_dfm, materials)'},
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          adapter: {type: 'string', description: 'Adapter ID (e.g. geometry_check, fdm_dfm, pcb_design, wiring_harness, circuit_sim, rf_network)'},
           parameters: {type: 'object', description: 'Optional adapter parameters (e.g. {interference_engine: "solidcraft"} or {bed_preset: "256mm"})'},
           forceBuild: {type: 'boolean', description: 'Force CAD rebuild before running the adapter'},
         },
-        required: ['projectPath', 'adapter'],
+        required: ['adapter'],
         additionalProperties: false,
       },
       readOnly: false,
-      run: (input, context) => directEngineering('eng_run', {
-        project_path: text(input.projectPath, 'projectPath', 4096),
-        adapter: text(input.adapter, 'adapter', 80),
-        ...(input.parameters && typeof input.parameters === 'object' ? {parameters: input.parameters} : {}),
-        ...(typeof input.forceBuild === 'boolean' ? {force_build: input.forceBuild} : {}),
-      }, context),
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        const result = await directEngineering('eng_run', {
+          project_path: projectPath,
+          adapter: text(input.adapter, 'adapter', 80),
+          ...(input.parameters && typeof input.parameters === 'object' ? {parameters: input.parameters} : {}),
+          ...(typeof input.forceBuild === 'boolean' ? {force_build: input.forceBuild} : {}),
+        }, context);
+        ctx.emit('viewer.reload', {path: projectPath, projectPath});
+        return result;
+      },
     });
     ctx.tools.register({
       name: 'engbench_parts_search',
@@ -1524,18 +1523,12 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           generateLoader: {type: 'boolean', description: 'Generate scripts/import_*.py loader (default: true)'},
           measure: {type: 'boolean', description: 'Auto-measure exact B-rep bbox and principal axis in SolidCraft (default: true)'},
         },
-        required: ['projectPath', 'provider', 'partId'],
+        required: ['provider', 'partId'],
         additionalProperties: false,
       },
       readOnly: false,
       run: async (input, context) => {
-        const scope: WorkspaceScopeInput | undefined = context
-          ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
-          : undefined;
-        const projectPath = await confinedPath(input.projectPath, 'projectPath', {
-          type: 'directory',
-          scope,
-        });
+        const projectPath = await resolveToolProjectPath(input, context);
         return runBackendPythonModule('eng_core.standard_parts_cli', {
           operation: 'import',
           project_dir: projectPath,
@@ -1561,18 +1554,12 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           limit: {type: 'number', description: 'Max revisions for action=log (default: 20)'},
           outputPath: {type: 'string', description: 'Project-relative output path for action=export_yaml (default: spine.yaml)'},
         },
-        required: ['projectPath', 'action'],
+        required: ['action'],
         additionalProperties: false,
       },
       readOnly: false,
       run: async (input, context) => {
-        const scope: WorkspaceScopeInput | undefined = context
-          ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
-          : undefined;
-        const projectPath = await confinedPath(input.projectPath, 'projectPath', {
-          type: 'directory',
-          scope,
-        });
+        const projectPath = await resolveToolProjectPath(input, context);
         return runBackendPythonModule('eng_core.project_history_cli', {
           project_dir: projectPath,
           action: text(input.action, 'action', 40),
@@ -1594,15 +1581,17 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           toolName: {type: 'string', description: 'Optional exact tool name to inspect its full schema'},
           filter: {type: 'string', description: 'Optional case-insensitive substring filter'},
         },
-        required: ['projectPath'],
         additionalProperties: false,
       },
       readOnly: true,
-      run: (input, context) => directEngineering('eng_cad_mcp_list_tools', {
-        project_path: text(input.projectPath, 'projectPath', 4096),
-        ...(typeof input.toolName === 'string' && input.toolName.trim() ? {tool_name: input.toolName.trim()} : {}),
-        ...(typeof input.filter === 'string' && input.filter.trim() ? {filter: input.filter.trim()} : {}),
-      }, context),
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return directEngineering('eng_cad_mcp_list_tools', {
+          project_path: projectPath,
+          ...(typeof input.toolName === 'string' && input.toolName.trim() ? {tool_name: input.toolName.trim()} : {}),
+          ...(typeof input.filter === 'string' && input.filter.trim() ? {filter: input.filter.trim()} : {}),
+        }, context);
+      },
     });
     ctx.tools.register({
       name: 'engbench_cad_call_tool',
@@ -1614,15 +1603,18 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           toolName: {type: 'string', description: 'SolidCraft MCP tool name (e.g. run_script, batch, measure, call_command)'},
           arguments: {type: 'object', description: 'Tool arguments object'},
         },
-        required: ['projectPath', 'toolName', 'arguments'],
+        required: ['toolName', 'arguments'],
         additionalProperties: false,
       },
       readOnly: false,
-      run: (input, context) => directEngineering('eng_cad_mcp_call_tool', {
-        project_path: text(input.projectPath, 'projectPath', 4096),
-        tool_name: text(input.toolName, 'toolName', 120),
-        arguments: record(input.arguments, 'arguments'),
-      }, context),
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return directEngineering('eng_cad_mcp_call_tool', {
+          project_path: projectPath,
+          tool_name: text(input.toolName, 'toolName', 120),
+          arguments: record(input.arguments, 'arguments'),
+        }, context);
+      },
     });
     ctx.tools.register({
       name: 'engbench_cad_run_python',
@@ -1646,7 +1638,6 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           failOnBooleanRetry: {type: 'boolean', description: 'Fail immediately on SolidCraft Boolean retry warnings (default: false)'},
           timeoutSeconds: {type: 'number', description: 'Execution timeout in seconds (default: 120)'},
         },
-        required: ['projectPath'],
         additionalProperties: false,
       },
       readOnly: false,
@@ -1664,7 +1655,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           previewPath: {type: 'string', description: 'Optional project-relative GLB path for action=export_preview (default: .engbench_preview/live_preview.glb)'},
           quality: {type: 'string', enum: ['standard', 'fine', 'finest']},
         },
-        required: ['projectPath', 'action'],
+        required: ['action'],
         additionalProperties: false,
       },
       readOnly: false,
@@ -1672,10 +1663,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         const scope: WorkspaceScopeInput | undefined = context
           ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
           : undefined;
-        const projectPath = await confinedPath(input.projectPath, 'projectPath', {
-          type: 'directory',
-          scope,
-        });
+        const projectPath = await resolveToolProjectPath(input, context);
         const action = text(input.action, 'action', 40);
         if (action === 'reset') {
           return directEngineering('eng_cad_mcp_call_tool', {
@@ -1715,6 +1703,234 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           return {glbPath: target, quality, exported, measure: measured};
         }
         throw new Error('Unsupported engbench_cad_session action: ' + action);
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_eda_inspect',
+      description: 'Semantically inspect a KiCad schematic (.kicad_sch) and/or PCB (.kicad_pcb): components, connector pinouts, nets, outline, mounting holes, stackup, and keep-out zones. Read-only.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          schematic: {type: 'string', description: 'Optional project-relative path to a .kicad_sch file'},
+          pcb: {type: 'string', description: 'Optional project-relative path to a .kicad_pcb file'},
+        },
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return runBackendPythonModule('eng_core.eda_cli', {
+          operation: 'eda_inspect',
+          project_dir: projectPath,
+          ...(typeof input.schematic === 'string' && input.schematic.trim() ? {schematic: input.schematic.trim()} : {}),
+          ...(typeof input.pcb === 'string' && input.pcb.trim() ? {pcb: input.pcb.trim()} : {}),
+        }, context, 60);
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_eda_search_library',
+      description: 'Search installed KiCad and project-local footprint, symbol, and 3D STEP libraries to find exact Lib:Footprint names. Read-only.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          query: {type: 'string', description: 'Search query (e.g. "SMA", "JST_PH", "SOT-89", "0603")'},
+          kind: {type: 'string', enum: ['all', 'footprint', 'symbol', 'model3d']},
+          limit: {type: 'number', description: 'Max results (default: 20)'},
+        },
+        required: ['query'],
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return runBackendPythonModule('eng_core.eda_cli', {
+          operation: 'eda_search_library',
+          project_dir: projectPath,
+          query: text(input.query, 'query', 200),
+          ...(typeof input.kind === 'string' ? {kind: input.kind} : {}),
+          ...(typeof input.limit === 'number' ? {limit: input.limit} : {}),
+        }, context, 60);
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_eda_get_footprint',
+      description: 'Inspect a real KiCad .kicad_mod footprint: exact pad coordinates, drills, pin-1 origin, courtyard bounds, and 3D STEP model orientation. Read-only.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          footprintId: {type: 'string', description: 'Exact Lib:Footprint ID from engbench_eda_search_library'},
+        },
+        required: ['footprintId'],
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return runBackendPythonModule('eng_core.eda_cli', {
+          operation: 'eda_get_footprint',
+          project_dir: projectPath,
+          footprint_id: text(input.footprintId, 'footprintId', 300),
+        }, context, 60);
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_eda_edit',
+      description: 'Apply constraint-safe semantic edits to a KiCad PCB (set_board_outline, place_footprint, add_mounting_hole, add_keepout_zone, add_design_rule) with optional closed-loop ERC/DRC + 3D sanity verification, and hot-reload the 3D Build viewer.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          pcbPath: {type: 'string', description: 'Project-relative path to the .kicad_pcb file'},
+          operations: {type: 'array', items: {type: 'object'}, description: 'List of semantic edit operation objects'},
+          verify: {type: 'boolean', description: 'Run ERC/DRC + 3D sanity checks after editing (default: true)'},
+          maxDiagnostics: {type: 'number', description: 'Max diagnostic items to return (default: 25)'},
+        },
+        required: ['pcbPath', 'operations'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        const pcbPath = text(input.pcbPath, 'pcbPath', 1024);
+        if (!Array.isArray(input.operations)) throw new Error('operations must be an array');
+        const result = await runBackendPythonModule('eng_core.eda_cli', {
+          operation: 'eda_edit',
+          project_dir: projectPath,
+          pcb_path: pcbPath,
+          operations: input.operations,
+          ...(typeof input.verify === 'boolean' ? {verify: input.verify} : {}),
+          ...(typeof input.maxDiagnostics === 'number' ? {max_diagnostics: input.maxDiagnostics} : {}),
+        }, context, 180);
+        ctx.emit('viewer.reload', {path: path.resolve(projectPath, pcbPath), projectPath});
+        return result;
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_eda_route',
+      description: 'Autoroute KiCad PCB nets with A* 2-layer copper routing + DRC verification, and hot-reload the 3D Build viewer.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          pcbPath: {type: 'string', description: 'Project-relative path to the .kicad_pcb file'},
+          nets: {type: 'array', items: {type: 'string'}, description: 'Optional subset of net names to route (routes all when omitted)'},
+          gridMm: {type: 'number'},
+          traceWidthMm: {type: 'number'},
+          clearanceMm: {type: 'number'},
+          viaDrillMm: {type: 'number'},
+          viaSizeMm: {type: 'number'},
+          verify: {type: 'boolean', description: 'Run DRC verification after routing (default: true)'},
+          maxDiagnostics: {type: 'number'},
+        },
+        required: ['pcbPath'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        const pcbPath = text(input.pcbPath, 'pcbPath', 1024);
+        const result = await runBackendPythonModule('eng_core.eda_cli', {
+          operation: 'eda_route',
+          project_dir: projectPath,
+          pcb_path: pcbPath,
+          ...(Array.isArray(input.nets) ? {nets: input.nets} : {}),
+          ...(typeof input.gridMm === 'number' ? {grid_mm: input.gridMm} : {}),
+          ...(typeof input.traceWidthMm === 'number' ? {trace_width_mm: input.traceWidthMm} : {}),
+          ...(typeof input.clearanceMm === 'number' ? {clearance_mm: input.clearanceMm} : {}),
+          ...(typeof input.viaDrillMm === 'number' ? {via_drill_mm: input.viaDrillMm} : {}),
+          ...(typeof input.viaSizeMm === 'number' ? {via_size_mm: input.viaSizeMm} : {}),
+          ...(typeof input.verify === 'boolean' ? {verify: input.verify} : {}),
+          ...(typeof input.maxDiagnostics === 'number' ? {max_diagnostics: input.maxDiagnostics} : {}),
+        }, context, 180);
+        ctx.emit('viewer.reload', {path: path.resolve(projectPath, pcbPath), projectPath});
+        return result;
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_eda_check_3d',
+      description: 'Run automated 3D physical sanity checks on a KiCad PCB (edge-mount connector direction, 3D component body collisions, Z-envelope clearance). Read-only.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          pcbPath: {type: 'string', description: 'Project-relative path to the .kicad_pcb file'},
+          maxZMm: {type: 'number', description: 'Optional maximum Z-envelope height limit in mm'},
+        },
+        required: ['pcbPath'],
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return runBackendPythonModule('eng_core.eda_cli', {
+          operation: 'eda_check_3d',
+          project_dir: projectPath,
+          pcb_path: text(input.pcbPath, 'pcbPath', 1024),
+          ...(typeof input.maxZMm === 'number' ? {max_z_mm: input.maxZMm} : {}),
+        }, context, 90);
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_eda_render_preview',
+      description: 'Render 2D/3D preview images of a KiCad PCB via kicad-cli for visual inspection. Read-only.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          pcbPath: {type: 'string', description: 'Project-relative path to the .kicad_pcb file'},
+          outputDir: {type: 'string', description: 'Optional project-relative output directory'},
+          views: {type: 'array', items: {type: 'string'}, description: 'Optional list of views (e.g. ["top", "bottom", "iso"])'},
+          width: {type: 'number'},
+          height: {type: 'number'},
+        },
+        required: ['pcbPath'],
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return runBackendPythonModule('eng_core.eda_cli', {
+          operation: 'eda_render_preview',
+          project_dir: projectPath,
+          pcb_path: text(input.pcbPath, 'pcbPath', 1024),
+          ...(typeof input.outputDir === 'string' && input.outputDir.trim() ? {output_dir: input.outputDir.trim()} : {}),
+          ...(Array.isArray(input.views) ? {views: input.views} : {}),
+          ...(typeof input.width === 'number' ? {width: input.width} : {}),
+          ...(typeof input.height === 'number' ? {height: input.height} : {}),
+        }, context, 120);
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_build_electronics',
+      description: 'Compile a declarative electronics spec YAML into synchronized KiCad schematic, PCB, design rules, optional wiring harness, and ERC/DRC/3D verification, then hot-reload the 3D Build viewer.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          specPath: {type: 'string', description: 'Project-relative path to the electronics YAML spec'},
+          outputDir: {type: 'string', description: 'Project-relative output directory (default: "electronics")'},
+          verify: {type: 'boolean', description: 'Run ERC/DRC + 3D verification after build (default: true)'},
+          maxDiagnostics: {type: 'number'},
+        },
+        required: ['specPath'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        const result = await runBackendPythonModule('eng_core.eda_cli', {
+          operation: 'build_electronics',
+          project_dir: projectPath,
+          spec_path: text(input.specPath, 'specPath', 1024),
+          ...(typeof input.outputDir === 'string' && input.outputDir.trim() ? {output_dir: input.outputDir.trim()} : {}),
+          ...(typeof input.verify === 'boolean' ? {verify: input.verify} : {}),
+          ...(typeof input.maxDiagnostics === 'number' ? {max_diagnostics: input.maxDiagnostics} : {}),
+        }, context, 180);
+        ctx.emit('viewer.reload', {path: projectPath, projectPath});
+        return result;
       },
     });
   }

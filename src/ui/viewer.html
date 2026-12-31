@@ -36,6 +36,17 @@
         <div class="sc-modebar-studies" id="study-tabs"></div>
 
         <div class="sc-modebar-right">
+          <button type="button" class="sc-model-pill" id="model-pill" title="Switch 3D model or PCB" hidden></button>
+          <button
+            type="button"
+            id="elec-toggle-btn"
+            class="sc-elec-mode-btn"
+            title="Toggle Electronics & Wiring Inspector"
+            hidden
+          >
+            <span>Electronics</span>
+            <span class="sc-elec-badge" id="elec-badge" hidden></span>
+          </button>
           <button type="button" class="sc-mode-icon-btn" id="study-add-btn" title="Add study or view">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -92,16 +103,6 @@
           </select>
         </div>
 
-        <button
-          type="button"
-          id="elec-toggle-btn"
-          class="werk-btn werk-btn-ghost sc-compact-btn sc-elec-toggle"
-          title="Toggle Electronics & Wiring Inspector"
-          hidden
-        >
-          <span>Electronics</span>
-          <span class="sc-elec-badge" id="elec-badge" hidden></span>
-        </button>
       </header>
 
       <div class="sc-body">

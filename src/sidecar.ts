@@ -37,6 +37,7 @@ const FILE_ROOTS = new Set([
   "artifacts",
   "runs",
   "parts",
+  "electronics",
   "workshops",
 ]);
 const ROOT_FILES = new Set(["spine.yaml", "requirements.yaml", "workshop.yaml"]);

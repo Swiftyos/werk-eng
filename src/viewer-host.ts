@@ -931,7 +931,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
   ctx.ui.registerCommand({
     id: 'open-3d-build',
     title: 'Open 3D Build',
-    subtitle: 'Inspect a glTF, GLB, or STEP assembly in a 3D Build artifact tab',
+    subtitle: 'Inspect a glTF, GLB, STEP assembly, or KiCad PCB in a 3D Build artifact tab',
     icon: 'box',
     group: '3D Build',
     run: async () => {
@@ -1209,6 +1209,13 @@ export function registerViewerHost(ctx: HostModContext): () => void {
           cfd: 'Airflow CFD',
           aerodynamics: 'Aerodynamics',
           robotics_sim: 'Motion study',
+          pcb_design: 'KiCad ERC / DRC',
+          pcb_dfm: 'PCB DFM',
+          wiring_harness: 'Wiring harness',
+          circuit_sim: 'SPICE circuit sim',
+          rf_network: 'RF network',
+          antenna_analysis: 'Antenna sim',
+          electromagnetics: 'EM field sim',
         };
         for (const r of runRows) {
           if (seenAdapters.has(r.adapter)) continue;

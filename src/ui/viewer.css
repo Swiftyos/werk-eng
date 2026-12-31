@@ -2469,11 +2469,42 @@ body {
 }
 
 /* ── Electronics & Wiring Inspector Drawer ── */
-.sc-elec-toggle {
+.sc-elec-toggle,
+.sc-elec-mode-btn,
+.sc-model-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.07);
+  color: #c7ccd4;
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.sc-elec-mode-btn:hover,
+.sc-model-pill:hover {
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+}
+.sc-elec-mode-btn.is-active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #e0f2fe;
+}
+.sc-model-pill {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-elec-mode-btn[hidden],
+.sc-model-pill[hidden] {
+  display: none;
 }
 .sc-elec-badge {
   display: inline-flex;
@@ -2501,6 +2532,7 @@ body {
   min-width: 300px;
   max-width: 46vw;
   height: 100%;
+  padding-top: 48px;
   display: flex;
   flex-direction: column;
   background: var(--sc-card-bg);

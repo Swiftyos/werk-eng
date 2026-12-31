@@ -88,6 +88,7 @@ const el = {
   modebar: document.getElementById('modebar') as HTMLElement | null,
   studyTabs: document.getElementById('study-tabs') as HTMLElement | null,
   studyAddBtn: document.getElementById('study-add-btn') as HTMLButtonElement | null,
+  modelPill: document.getElementById('model-pill') as HTMLButtonElement | null,
   revPill: document.getElementById('rev-pill') as HTMLButtonElement | null,
   shareBtn: document.getElementById('share-btn') as HTMLButtonElement | null,
   modebarPopover: document.getElementById('modebar-popover') as HTMLElement | null,
@@ -601,19 +602,22 @@ el.retryBtn.addEventListener('click', () => {
   else discoverAndLoad(el.pathInput.value.trim() || undefined);
 });
 
-// Auto-reload the active 3D model when an agent rebuilds or exports a preview
+// Auto-reload the active 3D model (or discover newly built CAD/PCB models) when an agent rebuilds or runs analysis
 mod.onEvent?.((eventName: string, payload: unknown) => {
   if (eventName !== 'viewer.reload') return;
   const info = payload && typeof payload === 'object' ? (payload as {path?: string; projectPath?: string}) : {};
-  const activePath = state.activeModel?.gltfPath || '';
-  if (!activePath) return;
   const changed = typeof info.path === 'string' ? info.path : '';
   const proj = typeof info.projectPath === 'string' ? info.projectPath : '';
+  const activePath = state.activeModel?.gltfPath || '';
+  if (!activePath) {
+    void discoverAndLoad(proj || changed || state.rootPath || undefined);
+    return;
+  }
   if (
     !changed ||
     activePath === changed ||
     activePath.startsWith(changed + '/') ||
-    (proj && activePath.startsWith(proj + '/'))
+    (proj && (activePath.startsWith(proj + '/') || state.rootPath === proj))
   ) {
     void loadModel(state.activeModel!);
   }
@@ -738,6 +742,18 @@ function renderModeView() {
 }
 
 function renderModeBar() {
+  if (el.modelPill) {
+    if (state.models.length > 1 && state.activeModel) {
+      const isPcb = /\.kicad_pcb$/i.test(state.activeModel.gltfPath || '');
+      el.modelPill.hidden = false;
+      el.modelPill.textContent = isPcb
+        ? `PCB: ${state.activeModel.label}`
+        : state.activeModel.label;
+      el.modelPill.title = `Switch model (${state.models.length} available)`;
+    } else {
+      el.modelPill.hidden = true;
+    }
+  }
   if (el.revPill) {
     el.revPill.textContent = `v${projectRevisionCount}`;
   }
@@ -775,6 +791,40 @@ el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn').forEach(btn => {
     closeModePopover();
     renderModeBar();
     renderModeView();
+  });
+});
+
+el.modelPill?.addEventListener('click', ev => {
+  ev.stopPropagation();
+  if (!el.modebarPopover) return;
+  if (!el.modebarPopover.hidden && el.modebarPopover.dataset.kind === 'models') {
+    closeModePopover();
+    return;
+  }
+  el.modebarPopover.dataset.kind = 'models';
+  el.modebarPopover.hidden = false;
+  el.modebarPopover.innerHTML = `<div class="sc-pop-title">Models & PCBs (${state.models.length})</div>${
+    state.models
+      .map(m => {
+        const badge = /\.kicad_pcb$/i.test(m.gltfPath)
+          ? 'PCB'
+          : /\.(step|stp)$/i.test(m.gltfPath)
+            ? 'STEP'
+            : 'GLB';
+        const active = state.activeModel?.id === m.id ? ' style="color:#fff;font-weight:600"' : '';
+        return `<button type="button" class="sc-pop-item" data-model-id="${escHtml(m.id)}"${active}><span>${escHtml(m.label)}</span><span class="sc-pop-sub">${badge}</span></button>`;
+      })
+      .join('')
+  }`;
+  el.modebarPopover.querySelectorAll<HTMLButtonElement>('[data-model-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = state.models.find(m => m.id === btn.dataset.modelId);
+      closeModePopover();
+      if (target) {
+        el.modelSelect.value = target.id;
+        void loadModel(target);
+      }
+    });
   });
 });
 
@@ -832,6 +882,10 @@ el.studyAddBtn?.addEventListener('click', ev => {
     <button type="button" class="sc-pop-item" data-new-study="geometry_check"><span>Interference check</span><span class="sc-pop-sub">B-Rep</span></button>
     <button type="button" class="sc-pop-item" data-new-study="fdm_dfm"><span>FDM print DFM</span><span class="sc-pop-sub">PrusaSlicer</span></button>
     <button type="button" class="sc-pop-item" data-new-study="structural_analysis"><span>Structural FEA</span><span class="sc-pop-sub">CalculiX</span></button>
+    <button type="button" class="sc-pop-item" data-new-study="pcb_design"><span>KiCad ERC / DRC</span><span class="sc-pop-sub">KiCad</span></button>
+    <button type="button" class="sc-pop-item" data-new-study="wiring_harness"><span>Wiring harness</span><span class="sc-pop-sub">Ampacity</span></button>
+    <button type="button" class="sc-pop-item" data-new-study="circuit_sim"><span>SPICE circuit sim</span><span class="sc-pop-sub">ngspice</span></button>
+    <button type="button" class="sc-pop-item" data-new-study="rf_network"><span>RF network</span><span class="sc-pop-sub">S-param</span></button>
   `;
   el.modebarPopover.querySelectorAll<HTMLButtonElement>('[data-new-study]').forEach(b => {
     b.addEventListener('click', () => {
@@ -1004,17 +1058,20 @@ function updateElectronicsDrawer(electronics: Record<string, any> | null, autoOp
     el.elecBadge.textContent = errCount > 0 ? String(errCount) : 'OK';
   }
   if (autoOpen) el.elecDrawer.hidden = false;
+  el.elecToggleBtn.classList.toggle('is-active', !el.elecDrawer.hidden);
   renderElectronicsTab();
 }
 
 el.elecToggleBtn?.addEventListener('click', () => {
   if (!el.elecDrawer) return;
   el.elecDrawer.hidden = !el.elecDrawer.hidden;
+  el.elecToggleBtn?.classList.toggle('is-active', !el.elecDrawer.hidden);
   if (!el.elecDrawer.hidden) renderElectronicsTab();
 });
 
 el.elecCloseBtn?.addEventListener('click', () => {
   if (el.elecDrawer) el.elecDrawer.hidden = true;
+  el.elecToggleBtn?.classList.remove('is-active');
 });
 
 el.elecTabs?.querySelectorAll<HTMLButtonElement>('.sc-elec-tab').forEach(btn => {

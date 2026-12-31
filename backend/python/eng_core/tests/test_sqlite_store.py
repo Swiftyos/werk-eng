@@ -406,7 +406,7 @@ def test_migrate_from_real_bracket_assembly_example(tmp_path: Path) -> None:
     example_src = Path(__file__).resolve().parents[3] / "examples" / "bracket_assembly"
     assert (example_src / "spine.yaml").is_file()
     project_copy = tmp_path / "bracket_assembly"
-    shutil.copytree(example_src, project_copy)
+    shutil.copytree(example_src, project_copy, ignore=shutil.ignore_patterns(".engbench"))
 
     with SqliteProjectStore(project_copy) as store:
         rev = store.migrate_from_yaml(import_runs=True)
@@ -426,7 +426,7 @@ def test_engineering_service_auto_bootstraps_and_versions_edits(tmp_path: Path) 
 
     example_src = Path(__file__).resolve().parents[3] / "examples" / "bracket_assembly"
     project_copy = tmp_path / "worktree_checkout"
-    shutil.copytree(example_src, project_copy)
+    shutil.copytree(example_src, project_copy, ignore=shutil.ignore_patterns(".engbench"))
     assert not (project_copy / ".engbench" / "project.db").exists()
 
     with EngineeringService(project_copy) as svc:

@@ -58,6 +58,7 @@ PUBLIC_ADAPTERS = {
     "pcb_design",
     "pcb_dfm",
     "circuit_sim",
+    "wiring_harness",
     "rf_network",
     "electromagnetics",
     "antenna_analysis",
@@ -734,14 +735,14 @@ def test_all_twenty_one_functional_adapters_and_manifests_preserve_public_contra
 ):
     root = Path(__file__).resolve().parents[3]
     catalog = RustCapabilityCatalog(root / "rust")
-    assert len(PUBLIC_ADAPTERS) == 21
+    assert len(PUBLIC_ADAPTERS) == 22
     assert len(RUST_ADAPTERS) == 21
-    assert PUBLIC_ADAPTERS == RUST_ADAPTERS
+    assert RUST_ADAPTERS.issubset(PUBLIC_ADAPTERS)
     assert set(catalog.adapter_names()) == RUST_ADAPTERS
     assert not catalog._issues
 
     registry = default_registry()
-    assert len(registry.names()) == 21
+    assert len(registry.names()) == 22
     assert set(registry.names()) == PUBLIC_ADAPTERS
     for name in registry.names():
         wrapped = registry.get(name)
