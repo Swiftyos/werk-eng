@@ -1125,6 +1125,90 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     const spinePath = input.spinePath || findNearestSpine(path.dirname(gltfPath));
     const spine = spinePath ? parseSpineYaml(spinePath) : {parts: {}};
 
+    // Read revisions & recent studies directly from .engbench/project.db if available
+    let revisionCount = 1;
+    let revisions: Array<{id: string; message: string; author: string; createdAt: string}> = [];
+    let studies: Array<{
+      id: string;
+      adapter: string;
+      label: string;
+      status: string;
+      verificationStatus: string;
+      createdAt: string;
+      metrics: Record<string, unknown>;
+    }> = [];
+    if (spinePath && spinePath.endsWith('.db') && fs.existsSync(spinePath)) {
+      let db: DatabaseSync | undefined;
+      try {
+        db = new DatabaseSync(spinePath, {readOnly: true});
+        const countRow = db.prepare('SELECT COUNT(*) as n FROM revisions').get() as {n?: number} | undefined;
+        if (typeof countRow?.n === 'number' && countRow.n > 0) revisionCount = countRow.n;
+        const revRows = db
+          .prepare('SELECT revision_id, message, author, created_at FROM revisions ORDER BY created_at DESC LIMIT 12')
+          .all() as Array<{revision_id: string; message: string; author: string; created_at: string}>;
+        revisions = revRows.map(r => ({
+          id: r.revision_id,
+          message: r.message,
+          author: r.author,
+          createdAt: r.created_at,
+        }));
+        const runRows = db
+          .prepare(
+            `SELECT run_id, adapter, run_type, status, verification_status, metrics_json, created_at
+             FROM runs
+             WHERE run_type = 'solver'
+             ORDER BY created_at DESC
+             LIMIT 12`,
+          )
+          .all() as Array<{
+            run_id: string;
+            adapter: string;
+            run_type: string;
+            status: string;
+            verification_status: string;
+            metrics_json: string;
+            created_at: string;
+          }>;
+        const seenAdapters = new Set<string>();
+        const labelMap: Record<string, string> = {
+          geometry_check: 'Interference check',
+          fdm_dfm: 'FDM print DFM',
+          geometric_dfm: 'Geometric DFM',
+          structural_analysis: 'Structural FEA',
+          cfd: 'Airflow CFD',
+          aerodynamics: 'Aerodynamics',
+          robotics_sim: 'Motion study',
+        };
+        for (const r of runRows) {
+          if (seenAdapters.has(r.adapter)) continue;
+          seenAdapters.add(r.adapter);
+          let metrics: Record<string, unknown> = {};
+          try {
+            metrics = JSON.parse(r.metrics_json || '{}');
+          } catch {
+            // ignore
+          }
+          studies.push({
+            id: r.run_id,
+            adapter: r.adapter,
+            label: labelMap[r.adapter] || r.adapter.replace(/[_-]+/g, ' '),
+            status: r.status,
+            verificationStatus: r.verification_status,
+            createdAt: r.created_at,
+            metrics,
+          });
+        }
+      } catch {
+        // ignore SQLite read errors
+      } finally {
+        try {
+          db?.close();
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     return {
       token: cached.token,
       byteLength: cached.buffer.length,
@@ -1132,6 +1216,9 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       fileName: cached.fileName,
       spinePath: spinePath ?? null,
       spine,
+      revisionCount,
+      revisions,
+      studies,
     };
   });
 

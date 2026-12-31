@@ -17,6 +17,38 @@
   </head>
   <body>
     <div class="sc-shell">
+      <nav class="sc-modebar" id="modebar" aria-label="Workspace modes">
+        <div class="sc-modebar-left">
+          <button type="button" class="sc-mode-btn is-active" data-mode="editor">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+            <span>Editor</span>
+          </button>
+          <button type="button" class="sc-mode-btn" data-mode="try">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+            <span>Try it</span>
+          </button>
+          <button type="button" class="sc-mode-btn" data-mode="build">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/></svg>
+            <span>Build it</span>
+          </button>
+        </div>
+
+        <div class="sc-modebar-studies" id="study-tabs"></div>
+
+        <div class="sc-modebar-right">
+          <button type="button" class="sc-mode-icon-btn" id="study-add-btn" title="Add study or view">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button type="button" class="sc-rev-pill" id="rev-pill" title="Design revisions">v1</button>
+          <span class="sc-modebar-sep" aria-hidden="true"></span>
+          <button type="button" class="sc-share-btn" id="share-btn" title="Export or share">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+            <span>Share</span>
+          </button>
+        </div>
+      </nav>
+      <div class="sc-modebar-popover" id="modebar-popover" hidden></div>
+
       <header class="sc-topbar">
         <div class="sc-brand">
           <span class="sc-brand-icon" aria-hidden="true">
@@ -63,6 +95,7 @@
       <div class="sc-body">
         <main class="sc-stage" id="stage">
           <div class="sc-viewport" id="viewport-host"></div>
+          <div class="sc-mode-view" id="mode-view" hidden></div>
 
           <div class="wb-v-drag" id="section-drag-overlay" role="presentation" hidden></div>
 

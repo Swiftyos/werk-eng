@@ -85,7 +85,36 @@ const el = {
   retryBtn: document.getElementById('retry-btn') as HTMLButtonElement,
   viewbar: document.getElementById('viewbar') as HTMLElement,
   keptCube: document.getElementById('kept-cube') as HTMLElement,
+  modebar: document.getElementById('modebar') as HTMLElement | null,
+  studyTabs: document.getElementById('study-tabs') as HTMLElement | null,
+  studyAddBtn: document.getElementById('study-add-btn') as HTMLButtonElement | null,
+  revPill: document.getElementById('rev-pill') as HTMLButtonElement | null,
+  shareBtn: document.getElementById('share-btn') as HTMLButtonElement | null,
+  modebarPopover: document.getElementById('modebar-popover') as HTMLElement | null,
+  modeView: document.getElementById('mode-view') as HTMLElement | null,
 };
+
+interface StudyMeta {
+  id: string;
+  adapter: string;
+  label: string;
+  status: string;
+  verificationStatus: string;
+  createdAt: string;
+  metrics: Record<string, unknown>;
+}
+
+interface RevisionMeta {
+  id: string;
+  message: string;
+  author: string;
+  createdAt: string;
+}
+
+let activeMode: 'editor' | 'try' | 'build' | string = 'editor';
+let projectRevisionCount = 1;
+let projectRevisions: RevisionMeta[] = [];
+let projectStudies: StudyMeta[] = [];
 
 const state: ViewerState = {
   workspaceId: (typeof mod?.context?.params?.workspaceId === 'string' && mod.context.params.workspaceId.trim()) || mod?.context?.workspaceId || '',
@@ -387,6 +416,10 @@ async function loadModel(model: DiscoveredModel): Promise<void> {
     if (seq !== state.loadSeq) return;
 
     state.spine = prep.spine || {parts: {}};
+    projectRevisionCount = typeof prep.revisionCount === 'number' ? prep.revisionCount : 1;
+    projectRevisions = Array.isArray(prep.revisions) ? prep.revisions : [];
+    projectStudies = Array.isArray(prep.studies) ? prep.studies : [];
+    renderModeBar();
     el.projectTitle.textContent = state.spine.projectName || '3D Build';
 
     const totalBytes = prep.byteLength;
@@ -565,6 +598,206 @@ mod.onEvent?.((eventName: string, payload: unknown) => {
     (proj && activePath.startsWith(proj + '/'))
   ) {
     void loadModel(state.activeModel!);
+  }
+});
+
+/* ── Mode Top Bar (Editor · Try it · Build it · Studies · vN · Share) ── */
+function closeModePopover() {
+  if (el.modebarPopover) {
+    el.modebarPopover.hidden = true;
+    el.modebarPopover.replaceChildren();
+  }
+}
+
+function renderModeView() {
+  if (!el.modeView) return;
+  if (activeMode === 'editor') {
+    el.modeView.hidden = true;
+    el.modeView.replaceChildren();
+    return;
+  }
+  el.modeView.hidden = false;
+  el.modeView.replaceChildren();
+
+  if (activeMode === 'try') {
+    const joints: Array<{id: string; name: string; value: number; unit: string}> =
+      Array.isArray((state.spine as any)?.joints) ? (state.spine as any).joints : [];
+    el.modeView.innerHTML = `
+      <div class="sc-mv-head">
+        <span class="sc-mv-title">Try it</span>
+        <span class="sc-mv-badge">Interactive</span>
+      </div>
+      <div class="sc-mv-section">
+        <div class="sc-mv-section-title">Quick inspection</div>
+        <div class="sc-mv-row">
+          <span class="sc-mv-label">Explode assembly</span>
+          <input type="range" min="0" max="100" value="0" class="sc-mv-slider" id="mv-explode-slider" />
+        </div>
+        <div class="sc-mv-row">
+          <span class="sc-mv-label">X-Ray transparency</span>
+          <input type="checkbox" id="mv-xray-toggle" />
+        </div>
+      </div>
+      <div class="sc-mv-section">
+        <div class="sc-mv-section-title">Joints (${joints.length})</div>
+        ${joints.length
+          ? joints.map(j => `<div class="sc-mv-row"><span class="sc-mv-label">${j.name}</span><span class="sc-mv-val">${j.value} ${j.unit || '°'}</span></div>`).join('')
+          : '<div class="sc-mv-row"><span class="sc-mv-label">No articulated joints defined</span></div>'}
+      </div>
+    `;
+    const slider = el.modeView.querySelector<HTMLInputElement>('#mv-explode-slider');
+    slider?.addEventListener('input', () => viewport?.setExplode(Number(slider.value) / 100));
+    const xray = el.modeView.querySelector<HTMLInputElement>('#mv-xray-toggle');
+    xray?.addEventListener('change', () => viewport?.setStyle({translucent: xray.checked}));
+    return;
+  }
+
+  if (activeMode === 'build') {
+    const printable = state.parts.filter(p => !/esp32|motor|encoder|jack|bearing|fastener/i.test(p.id));
+    const hardware = state.parts.filter(p => /esp32|motor|encoder|jack|bearing|fastener/i.test(p.id));
+    el.modeView.innerHTML = `
+      <div class="sc-mv-head">
+        <span class="sc-mv-title">Build it</span>
+        <span class="sc-mv-badge">${state.parts.length} parts</span>
+      </div>
+      <div class="sc-mv-section">
+        <div class="sc-mv-section-title">3D-Printable Parts (${printable.length})</div>
+        ${printable.map(p => `<div class="sc-mv-row"><span class="sc-mv-label">${p.id.replace(/1$/, '').replace(/_/g, ' ')}</span><span class="sc-mv-val">PETG</span></div>`).join('')}
+      </div>
+      <div class="sc-mv-section">
+        <div class="sc-mv-section-title">Off-the-Shelf Hardware & Fasteners (${hardware.length})</div>
+        ${hardware.map(p => `<div class="sc-mv-row"><span class="sc-mv-label">${p.id.replace(/1$/, '').replace(/_/g, ' ')}</span><span class="sc-mv-val">BOM</span></div>`).join('')}
+      </div>
+    `;
+    return;
+  }
+
+  // Study tab view
+  const study = projectStudies.find(st => st.id === activeMode);
+  if (study) {
+    const badgeClass = study.verificationStatus === 'pass' ? 'is-pass' : study.verificationStatus === 'fail' ? 'is-fail' : '';
+    const metricEntries = Object.entries(study.metrics || {}).slice(0, 12);
+    el.modeView.innerHTML = `
+      <div class="sc-mv-head">
+        <span class="sc-mv-title">${study.label}</span>
+        <span class="sc-mv-badge ${badgeClass}">${study.verificationStatus || study.status}</span>
+      </div>
+      <div class="sc-mv-section">
+        <div class="sc-mv-section-title">Metrics</div>
+        ${metricEntries.length
+          ? metricEntries.map(([k, v]) => {
+              const val = v && typeof v === 'object' && 'value' in (v as any)
+                ? `${(v as any).value} ${(v as any).unit || ''}`.trim()
+                : String(v);
+              return `<div class="sc-mv-row"><span class="sc-mv-label">${k.replace(/_/g, ' ')}</span><span class="sc-mv-val">${val}</span></div>`;
+            }).join('')
+          : '<div class="sc-mv-row"><span class="sc-mv-label">No metrics recorded</span></div>'}
+      </div>
+    `;
+  }
+}
+
+function renderModeBar() {
+  if (el.revPill) {
+    el.revPill.textContent = `v${projectRevisionCount}`;
+  }
+  el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.mode === activeMode);
+  });
+  if (el.studyTabs) {
+    el.studyTabs.replaceChildren();
+    for (const st of projectStudies) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `sc-study-tab${activeMode === st.id ? ' is-active' : ''}`;
+      const dotTone = st.verificationStatus === 'pass' ? 'is-pass' : st.verificationStatus === 'fail' ? 'is-fail' : 'is-warn';
+      btn.innerHTML = `<span>${st.label}</span><span class="sc-study-dot ${dotTone}"></span>`;
+      btn.addEventListener('click', () => {
+        activeMode = activeMode === st.id ? 'editor' : st.id;
+        closeModePopover();
+        renderModeBar();
+        renderModeView();
+      });
+      el.studyTabs.appendChild(btn);
+    }
+  }
+}
+
+el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeMode = (btn.dataset.mode as 'editor' | 'try' | 'build') || 'editor';
+    closeModePopover();
+    renderModeBar();
+    renderModeView();
+  });
+});
+
+el.revPill?.addEventListener('click', ev => {
+  ev.stopPropagation();
+  if (!el.modebarPopover) return;
+  if (!el.modebarPopover.hidden && el.modebarPopover.dataset.kind === 'revs') {
+    closeModePopover();
+    return;
+  }
+  el.modebarPopover.dataset.kind = 'revs';
+  el.modebarPopover.hidden = false;
+  el.modebarPopover.innerHTML = `<div class="sc-pop-title">Revisions (SQLite)</div>${
+    projectRevisions.length
+      ? projectRevisions.map((r, i) => `<div class="sc-pop-item"><span>${r.message}</span><span class="sc-pop-sub">v${projectRevisions.length - i}</span></div>`).join('')
+      : '<div class="sc-pop-item"><span class="sc-pop-sub">No revisions yet</span></div>'
+  }`;
+});
+
+el.shareBtn?.addEventListener('click', ev => {
+  ev.stopPropagation();
+  if (!el.modebarPopover) return;
+  if (!el.modebarPopover.hidden && el.modebarPopover.dataset.kind === 'share') {
+    closeModePopover();
+    return;
+  }
+  el.modebarPopover.dataset.kind = 'share';
+  el.modebarPopover.hidden = false;
+  el.modebarPopover.innerHTML = `
+    <div class="sc-pop-title">Share & Export</div>
+    <button type="button" class="sc-pop-item" id="pop-copy-path"><span>Copy model path</span><span class="sc-pop-sub">GLB</span></button>
+    <button type="button" class="sc-pop-item" id="pop-open-wb"><span>Open Engineering Workbench</span><span class="sc-pop-sub">→</span></button>
+  `;
+  el.modebarPopover.querySelector('#pop-copy-path')?.addEventListener('click', () => {
+    if (state.activeModel?.gltfPath) navigator.clipboard?.writeText(state.activeModel.gltfPath).catch(() => {});
+    closeModePopover();
+  });
+  el.modebarPopover.querySelector('#pop-open-wb')?.addEventListener('click', () => {
+    mod.rpc('open.engineering', {}).catch(() => {});
+    closeModePopover();
+  });
+});
+
+el.studyAddBtn?.addEventListener('click', ev => {
+  ev.stopPropagation();
+  if (!el.modebarPopover) return;
+  if (!el.modebarPopover.hidden && el.modebarPopover.dataset.kind === 'add') {
+    closeModePopover();
+    return;
+  }
+  el.modebarPopover.dataset.kind = 'add';
+  el.modebarPopover.hidden = false;
+  el.modebarPopover.innerHTML = `
+    <div class="sc-pop-title">Add Study / View</div>
+    <button type="button" class="sc-pop-item" data-new-study="geometry_check"><span>Interference check</span><span class="sc-pop-sub">B-Rep</span></button>
+    <button type="button" class="sc-pop-item" data-new-study="fdm_dfm"><span>FDM print DFM</span><span class="sc-pop-sub">PrusaSlicer</span></button>
+    <button type="button" class="sc-pop-item" data-new-study="structural_analysis"><span>Structural FEA</span><span class="sc-pop-sub">CalculiX</span></button>
+  `;
+  el.modebarPopover.querySelectorAll<HTMLButtonElement>('[data-new-study]').forEach(b => {
+    b.addEventListener('click', () => {
+      mod.rpc('open.engineering', {}).catch(() => {});
+      closeModePopover();
+    });
+  });
+});
+
+document.addEventListener('click', ev => {
+  if (el.modebarPopover && !el.modebarPopover.hidden && !el.modebarPopover.contains(ev.target as Node)) {
+    closeModePopover();
   }
 });
 
