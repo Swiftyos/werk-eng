@@ -135,6 +135,55 @@ def main() -> int:
         help="Re-download even if a hash-verified local copy exists",
     )
 
+    hist = subparsers.add_parser("history", help="List design revision history")
+    hist.add_argument("project", type=Path)
+    hist.add_argument("--ref", default="HEAD")
+    hist.add_argument("--limit", type=int, default=50)
+
+    diff_cmd = subparsers.add_parser("diff", help="Diff two design revisions")
+    diff_cmd.add_argument("project", type=Path)
+    diff_cmd.add_argument("from_ref")
+    diff_cmd.add_argument("to_ref", nargs="?", default="HEAD")
+
+    branch_cmd = subparsers.add_parser("branch", help="List or create branches")
+    branch_cmd.add_argument("project", type=Path)
+    branch_cmd.add_argument("name", nargs="?", default=None)
+    branch_cmd.add_argument("--from-ref", default="HEAD")
+
+    checkout_cmd = subparsers.add_parser("checkout", help="Switch HEAD to a ref")
+    checkout_cmd.add_argument("project", type=Path)
+    checkout_cmd.add_argument("ref")
+
+    tag_cmd = subparsers.add_parser("tag", help="Create an immutable release tag")
+    tag_cmd.add_argument("project", type=Path)
+    tag_cmd.add_argument("name")
+    tag_cmd.add_argument("--ref", default="HEAD")
+
+    rollback_cmd = subparsers.add_parser(
+        "rollback", help="Create a new revision restoring an earlier ref"
+    )
+    rollback_cmd.add_argument("project", type=Path)
+    rollback_cmd.add_argument("to_ref")
+    rollback_cmd.add_argument("--author", default="user")
+    rollback_cmd.add_argument("--message", default=None)
+
+    exp_cmd = subparsers.add_parser(
+        "export-yaml", help="Export a deterministic spine.yaml snapshot"
+    )
+    exp_cmd.add_argument("project", type=Path)
+    exp_cmd.add_argument("--ref", default="HEAD")
+    exp_cmd.add_argument("--include-verification", action="store_true")
+    exp_cmd.add_argument("--no-requirements", action="store_true")
+
+    imp_cmd = subparsers.add_parser(
+        "import-yaml", help="Import spine.yaml into the SQLite revision store"
+    )
+    imp_cmd.add_argument("project", type=Path)
+    imp_cmd.add_argument("--path", type=Path, default=None)
+    imp_cmd.add_argument("--author", default="import")
+    imp_cmd.add_argument("--message", default="Import from spine.yaml")
+    imp_cmd.add_argument("--branch", default=None)
+
     args = parser.parse_args()
     try:
         if args.command == "schema":
@@ -168,80 +217,114 @@ def main() -> int:
                 }
             )
             return 0
-        service = EngineeringService(args.project)
-        if args.command == "inspect":
-            emit(service.inspect())
-        elif args.command == "validate":
-            report = service.validate()
-            emit(report.model_dump(mode="json"))
-            return 0 if report.valid else 1
-        elif args.command == "build":
-            emit(service.build())
-        elif args.command in ("run", "run-solver", "run-adapter"):
-            extra_params = (
-                _parse_json_object(args.params, "--params") if args.params else None
-            )
-            emit(
-                service.run(
-                    args.adapter,
-                    workshop_path=args.workshop,
-                    parameters=extra_params,
-                    backend=args.backend,
-                    force_build=args.force_build,
-                )
-            )
-        elif args.command == "get-run":
-            emit(service.get_run(args.run_id))
-        elif args.command == "update-node":
-            emit(
-                service.update_node(
-                    args.node_id, _parse_json_object(args.patch, "patch")
-                )
-            )
-        elif args.command == "evaluate-workshop":
-            emit(service.evaluate_workshop(args.workshop, build=args.build))
-        elif args.command == "generate-traveler":
-            emit(service.generate_traveler(args.workshop, node_ids=args.nodes))
-        elif args.command == "search-standard-parts":
-            emit(
-                service.run(
-                    "standard_parts",
-                    parameters={
-                        "action": "search",
-                        "query": args.query,
-                        "provider": args.provider,
-                        "format": args.format,
-                        "limit": args.limit,
-                    },
-                )
-            )
-        elif args.command == "import-standard-part":
-            emit(
-                service.run(
-                    "standard_parts",
-                    parameters={
-                        "action": "import",
-                        "part_id": args.part_id,
-                        "provider": args.provider,
-                        "format": args.format,
-                        "parts_dir": args.parts_dir,
-                        "generate_loader": args.generate_loader,
-                        "refresh": args.refresh,
-                    },
-                )
-            )
-        elif args.command == "ingest-readings":
-            emit(
-                service.ingest_traveler_readings(
-                    args.traveler_id,
-                    _parse_json_array(args.readings, "--readings"),
-                    workshop_path=args.workshop,
-                )
-            )
-        return 0
+        with EngineeringService(args.project) as service:
+            return _dispatch_project_command(service, args)
     except Exception as exc:
         print(f"eng-core: {exc}", file=sys.stderr)
         return 1
+
+
+def _dispatch_project_command(
+    service: EngineeringService, args: argparse.Namespace
+) -> int:
+    if args.command == "inspect":
+        emit(service.inspect())
+    elif args.command == "validate":
+        report = service.validate()
+        emit(report.model_dump(mode="json"))
+        return 0 if report.valid else 1
+    elif args.command == "build":
+        emit(service.build())
+    elif args.command in ("run", "run-solver", "run-adapter"):
+        extra_params = (
+            _parse_json_object(args.params, "--params") if args.params else None
+        )
+        emit(
+            service.run(
+                args.adapter,
+                workshop_path=args.workshop,
+                parameters=extra_params,
+                backend=args.backend,
+                force_build=args.force_build,
+            )
+        )
+    elif args.command == "get-run":
+        emit(service.get_run(args.run_id))
+    elif args.command == "update-node":
+        emit(service.update_node(args.node_id, _parse_json_object(args.patch, "patch")))
+    elif args.command == "evaluate-workshop":
+        emit(service.evaluate_workshop(args.workshop, build=args.build))
+    elif args.command == "generate-traveler":
+        emit(service.generate_traveler(args.workshop, node_ids=args.nodes))
+    elif args.command == "search-standard-parts":
+        emit(
+            service.run(
+                "standard_parts",
+                parameters={
+                    "action": "search",
+                    "query": args.query,
+                    "provider": args.provider,
+                    "format": args.format,
+                    "limit": args.limit,
+                },
+            )
+        )
+    elif args.command == "import-standard-part":
+        emit(
+            service.run(
+                "standard_parts",
+                parameters={
+                    "action": "import",
+                    "part_id": args.part_id,
+                    "provider": args.provider,
+                    "format": args.format,
+                    "parts_dir": args.parts_dir,
+                    "generate_loader": args.generate_loader,
+                    "refresh": args.refresh,
+                },
+            )
+        )
+    elif args.command == "ingest-readings":
+        emit(
+            service.ingest_traveler_readings(
+                args.traveler_id,
+                _parse_json_array(args.readings, "--readings"),
+                workshop_path=args.workshop,
+            )
+        )
+    elif args.command == "history":
+        emit(service.history(ref=args.ref, limit=args.limit))
+    elif args.command == "diff":
+        emit(service.diff(args.from_ref, to_ref=args.to_ref))
+    elif args.command == "branch":
+        if args.name is None:
+            emit(service.list_refs())
+        else:
+            emit(service.create_branch(args.name, from_ref=args.from_ref))
+    elif args.command == "checkout":
+        emit(service.checkout(args.ref))
+    elif args.command == "tag":
+        emit(service.create_tag(args.name, ref=args.ref))
+    elif args.command == "rollback":
+        emit(service.rollback(args.to_ref, author=args.author, message=args.message))
+    elif args.command == "export-yaml":
+        emit(
+            service.export_yaml(
+                ref=args.ref,
+                include_verification=args.include_verification,
+                write_requirements=not args.no_requirements,
+            )
+        )
+    elif args.command == "import-yaml":
+        emit(
+            service.import_yaml(
+                path=args.path,
+                author=args.author,
+                message=args.message,
+                branch=args.branch,
+            )
+        )
+    return 0
 
 
 if __name__ == "__main__":

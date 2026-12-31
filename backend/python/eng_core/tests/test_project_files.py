@@ -51,17 +51,29 @@ def test_create_project_accepts_existing_empty_real_directory(tmp_path: Path) ->
     assert (project / "scripts").is_dir()
 
 
-def test_create_project_rejects_nonempty_directory_and_existing_spine(
+def test_create_project_allows_nonempty_workspace_and_rejects_existing_project(
     tmp_path: Path,
 ) -> None:
     nonempty = tmp_path / "nonempty"
     nonempty.mkdir()
-    marker = nonempty / "keep.txt"
-    marker.write_text("unchanged", encoding="utf-8")
-    with pytest.raises(ValueError, match="empty"):
+    marker = nonempty / "README.md"
+    marker.write_text("# Existing workspace\n", encoding="utf-8")
+    result = _create(nonempty)
+    assert result["validation"]["valid"] is True
+    assert result["revision_id"].startswith("rev_")
+    assert marker.read_text(encoding="utf-8") == "# Existing workspace\n"
+    assert (nonempty / ".engbench" / "project.db").is_file()
+    assert (nonempty / "spine.yaml").is_file()
+    assert (nonempty / "scripts").is_dir()
+
+    # Re-initializing an already-initialized project is rejected
+    with pytest.raises(ValueError, match="spine.yaml"):
         _create(nonempty)
-    assert marker.read_text(encoding="utf-8") == "unchanged"
-    assert not (nonempty / "scripts").exists()
+
+    # Existing .engbench/project.db alone (even without spine.yaml) is rejected
+    (nonempty / "spine.yaml").unlink()
+    with pytest.raises(ValueError, match="project.db"):
+        _create(nonempty)
 
     with_spine = tmp_path / "with-spine"
     with_spine.mkdir()

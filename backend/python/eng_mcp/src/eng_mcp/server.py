@@ -240,9 +240,21 @@ def eng_get_run(project_path: str, run_id: str) -> dict[str, Any]:
 )
 @_format_mcp_errors
 def eng_update_node(
-    project_path: str, node_id: str, patch: dict[str, Any]
+    project_path: str,
+    node_id: str,
+    patch: dict[str, Any],
+    expected_revision_id: str | None = None,
+    author: str = "agent",
+    message: str | None = None,
 ) -> dict[str, Any]:
-    return service(project_path).update_node(node_id, patch)
+    with service(project_path) as svc:
+        return svc.update_node(
+            node_id,
+            patch,
+            expected_revision_id=expected_revision_id,
+            author=author,
+            message=message,
+        )
 
 
 @mcp.tool(
@@ -382,6 +394,114 @@ def eng_cad_mcp_call_tool(
     project_path: str, tool_name: str, arguments: dict[str, Any]
 ) -> dict[str, Any]:
     return service(project_path).cad_mcp_call_tool(tool_name, arguments)
+
+
+@mcp.tool(
+    name="eng_history",
+    description="List immutable design revision history for an engineering project.",
+    annotations=_READ_ONLY,
+)
+@_format_mcp_errors
+def eng_history(
+    project_path: str, ref: str = "HEAD", limit: int = 50
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.history(ref=ref, limit=limit)
+
+
+@mcp.tool(
+    name="eng_diff",
+    description="Diff two design revisions (branches, tags, or revision IDs) at per-node granularity.",
+    annotations=_READ_ONLY,
+)
+@_format_mcp_errors
+def eng_diff(project_path: str, from_ref: str, to_ref: str = "HEAD") -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.diff(from_ref, to_ref=to_ref)
+
+
+@mcp.tool(
+    name="eng_branch",
+    description="List branches/tags (when name is omitted) or create a new design branch from a ref.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_branch(
+    project_path: str, name: str | None = None, from_ref: str = "HEAD"
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        if name is None:
+            return svc.list_refs()
+        return svc.create_branch(name, from_ref=from_ref)
+
+
+@mcp.tool(
+    name="eng_checkout",
+    description="Switch project HEAD to a branch, tag, or revision ID and refresh spine.yaml.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_checkout(project_path: str, ref: str) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.checkout(ref)
+
+
+@mcp.tool(
+    name="eng_rollback",
+    description="Non-destructively commit a new revision restoring the design tree from an earlier ref.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_rollback(
+    project_path: str,
+    to_ref: str,
+    author: str = "user",
+    message: str | None = None,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.rollback(to_ref, author=author, message=message)
+
+
+@mcp.tool(
+    name="eng_export_yaml",
+    description="Export a deterministic spine.yaml (and optional requirements.yaml) snapshot from the SQLite store.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_export_yaml(
+    project_path: str,
+    ref: str = "HEAD",
+    include_verification: bool = False,
+    write_requirements: bool = True,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.export_yaml(
+            ref=ref,
+            include_verification=include_verification,
+            write_requirements=write_requirements,
+        )
+
+
+@mcp.tool(
+    name="eng_import_yaml",
+    description="Import spine.yaml into the SQLite revision store (no-op if design hash is unchanged).",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_import_yaml(
+    project_path: str,
+    path: str | None = None,
+    author: str = "import",
+    message: str = "Import from spine.yaml",
+    branch: str | None = None,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.import_yaml(
+            path=path,
+            author=author,
+            message=message,
+            branch=branch,
+        )
 
 
 def main() -> None:

@@ -39,6 +39,13 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                     "eng_list_hardware_drivers",
                     "eng_cad_mcp_list_tools",
                     "eng_cad_mcp_call_tool",
+                    "eng_history",
+                    "eng_diff",
+                    "eng_branch",
+                    "eng_checkout",
+                    "eng_rollback",
+                    "eng_export_yaml",
+                    "eng_import_yaml",
                 }
                 assert expected <= names
                 assert len(tools.tools) == len(expected)
@@ -60,6 +67,8 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                     "eng_validate_workshop",
                     "eng_list_hardware_drivers",
                     "eng_cad_mcp_list_tools",
+                    "eng_history",
+                    "eng_diff",
                 } == read_only_tools
                 run_tool = next(tool for tool in tools.tools if tool.name == "eng_run")
                 force_build = run_tool.inputSchema["properties"]["force_build"]
@@ -112,6 +121,81 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                 assert (
                     project / "scripts" / "nested" / "example.py"
                 ).read_text() == "VALUE = 42\n"
+
+                # Exercise new versioning tools over stdio MCP
+                hist = await session.call_tool(
+                    "eng_history",
+                    {"project_path": str(project)},
+                )
+                assert not hist.isError
+                assert hist.structuredContent is not None
+                assert len(hist.structuredContent["revisions"]) == 1
+                rev1_id = hist.structuredContent["revisions"][0]["revision_id"]
+
+                upd = await session.call_tool(
+                    "eng_update_node",
+                    {
+                        "project_path": str(project),
+                        "node_id": "root",
+                        "patch": {"description": "Updated via MCP"},
+                        "expected_revision_id": rev1_id,
+                    },
+                )
+                assert not upd.isError
+                assert upd.structuredContent is not None
+                assert upd.structuredContent["revision_id"] != rev1_id
+
+                diff_res = await session.call_tool(
+                    "eng_diff",
+                    {
+                        "project_path": str(project),
+                        "from_ref": rev1_id,
+                        "to_ref": "HEAD",
+                    },
+                )
+                assert not diff_res.isError
+                assert diff_res.structuredContent is not None
+                assert diff_res.structuredContent["changes"][0]["node_id"] == "root"
+
+                br = await session.call_tool(
+                    "eng_branch",
+                    {
+                        "project_path": str(project),
+                        "name": "trade-1",
+                        "from_ref": rev1_id,
+                    },
+                )
+                assert not br.isError
+                assert br.structuredContent is not None
+                assert br.structuredContent["name"] == "refs/heads/trade-1"
+
+                co = await session.call_tool(
+                    "eng_checkout",
+                    {"project_path": str(project), "ref": "trade-1"},
+                )
+                assert not co.isError
+                assert co.structuredContent is not None
+                assert co.structuredContent["head_ref"] == "refs/heads/trade-1"
+
+                rb = await session.call_tool(
+                    "eng_rollback",
+                    {"project_path": str(project), "to_ref": rev1_id},
+                )
+                assert not rb.isError
+
+                exp = await session.call_tool(
+                    "eng_export_yaml",
+                    {"project_path": str(project)},
+                )
+                assert not exp.isError
+
+                imp = await session.call_tool(
+                    "eng_import_yaml",
+                    {"project_path": str(project)},
+                )
+                assert not imp.isError
+                assert imp.structuredContent is not None
+                assert imp.structuredContent["imported"] is False
 
                 result = await session.call_tool(
                     "eng_validate",

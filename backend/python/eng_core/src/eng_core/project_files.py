@@ -10,6 +10,7 @@ from typing import Any
 
 from .models import Node, NodeKind, Project, Spine
 from .spine import dump_spine, sha256_bytes, validate_project, validate_spine
+from .sqlite_store import SqliteProjectStore
 
 MAX_SOURCE_BYTES = 1024 * 1024
 
@@ -106,13 +107,29 @@ def create_project(
             raise ValueError(f"Project path must be a real directory: {candidate}")
         if os.path.lexists(candidate / "spine.yaml"):
             raise ValueError(f"Project already contains spine.yaml: {candidate}")
-        if any(candidate.iterdir()):
-            raise ValueError(f"Project directory must be empty: {candidate}")
+        if os.path.lexists(candidate / ".engbench" / "project.db"):
+            raise ValueError(
+                f"Project already contains .engbench/project.db: {candidate}"
+            )
+        if os.path.lexists(candidate / "scripts"):
+            _require_real_directory(candidate / "scripts", "Project scripts directory")
+        if os.path.lexists(candidate / ".engbench"):
+            _require_real_directory(candidate / ".engbench", "Project state directory")
 
     _require_real_directory(candidate, "Project root")
     root = candidate.resolve(strict=True)
-    (root / "scripts").mkdir()
-    _atomic_write(root / "spine.yaml", payload)
+    (root / "scripts").mkdir(exist_ok=True)
+    with SqliteProjectStore(root) as store:
+        rev = store.initialize(
+            spine,
+            author="system",
+            message=f"Initialize project {name}",
+        )
+        store.export_yaml(
+            "HEAD",
+            include_verification=False,
+            write_requirements=False,
+        )
 
     _, report = validate_project(root)
     if not report.valid:
@@ -120,6 +137,8 @@ def create_project(
     return {
         "project_path": str(root),
         "spine_sha256": report.spine_sha256,
+        "revision_id": rev.revision_id,
+        "design_hash": rev.design_hash,
         "validation": report.model_dump(mode="json"),
     }
 

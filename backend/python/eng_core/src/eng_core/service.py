@@ -65,6 +65,8 @@ from .spine import (
     walk_nodes,
     write_spine,
 )
+from .sqlite_store import SqliteProjectStore
+from .store import ProjectStore
 from .verification import summarize_status
 from .workshop import FabricationCapability, InstrumentCapability, WorkshopProfile
 from .workshop import validate_workshop as load_and_validate_workshop
@@ -105,6 +107,9 @@ class EngineeringService:
         cad_build: SubprocessCadBuildAdapter | None = None,
         hardware_registry: HardwareDriverRegistry | None = None,
         cad_mcp_pool: CadMcpSessionPool | None = None,
+        *,
+        store: ProjectStore | None = None,
+        auto_export_yaml: bool = True,
     ) -> None:
         self._cad_project_source = Path(project_dir).expanduser().absolute()
         self.project_dir = Path(project_dir).expanduser().resolve()
@@ -112,6 +117,86 @@ class EngineeringService:
         self.cad_build = cad_build or SolidCraftBuildAdapter()
         self.hardware_registry = hardware_registry or default_hardware_registry()
         self._cad_mcp_pool = cad_mcp_pool or default_cad_mcp_pool
+        self._store: ProjectStore | None = store
+        self._owns_store: bool = False
+        self._auto_export_yaml: bool = auto_export_yaml
+
+    def __enter__(self) -> EngineeringService:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if self._store is not None and self._owns_store:
+            self._store.close()
+            self._store = None
+            self._owns_store = False
+
+    def _ensure_store(self) -> ProjectStore | None:
+        """Open or auto-bootstrap .engbench/project.db and sync external YAML edits."""
+        db_file = self.project_dir / ".engbench" / "project.db"
+        yaml_file = self.project_dir / "spine.yaml"
+
+        if self._store is None:
+            if db_file.is_file():
+                self._store = SqliteProjectStore(self.project_dir)
+                self._owns_store = True
+            elif yaml_file.is_file():
+                try:
+                    raw = yaml.safe_load(yaml_file.read_text(encoding="utf-8"))
+                    if not isinstance(raw, dict):
+                        return None
+                    Spine.model_validate(raw)
+                except Exception:
+                    return None
+                store = SqliteProjectStore(self.project_dir)
+                try:
+                    store.migrate_from_yaml(import_runs=True)
+                except Exception:
+                    store.close()
+                    return None
+                self._store = store
+                self._owns_store = True
+            else:
+                return None
+
+        if isinstance(self._store, SqliteProjectStore) and yaml_file.is_file():
+            try:
+                current_sha = sha256_file(yaml_file)
+                if current_sha != self._store.last_exported_spine_sha256():
+                    self._store.import_yaml(
+                        yaml_file,
+                        author="external",
+                        message="Synced external spine.yaml edit",
+                    )
+            except Exception:
+                pass
+        return self._store
+
+    def _require_store(self) -> ProjectStore:
+        store = self._ensure_store()
+        if store is None:
+            raise ValueError(
+                f"No initialized engineering project at {self.project_dir} "
+                "(missing .engbench/project.db and spine.yaml)"
+            )
+        return store
+
+    def _load_and_validate(self) -> tuple[Spine | None, ValidationReport]:
+        store = self._ensure_store()
+        yaml_file = self.project_dir / "spine.yaml"
+        if yaml_file.is_file():
+            return validate_project(self.project_dir)
+        if store is not None:
+            try:
+                _, head_rev = store.head()
+                spine = store.load_spine("HEAD", hydrate_verification=True)
+                report = validate_spine(spine, self.project_dir, head_rev.design_hash)
+                return spine, report
+            except Exception:
+                pass
+        return validate_project(self.project_dir)
 
     def cad_mcp_list_tools(self) -> dict[str, Any]:
         """List tools on the persistent generic CAD MCP session for this project."""
@@ -137,7 +222,14 @@ class EngineeringService:
         return datetime.now(UTC)
 
     def _spine_hash(self) -> str:
-        return sha256_file(self.project_dir / "spine.yaml")
+        yaml_file = self.project_dir / "spine.yaml"
+        if yaml_file.is_file():
+            return sha256_file(yaml_file)
+        store = self._ensure_store()
+        if store is not None:
+            _, rev = store.head()
+            return rev.design_hash
+        return sha256_file(yaml_file)
 
     def _source_hashes(
         self, spine: Spine, parameters: dict[str, Any] | None = None
@@ -196,6 +288,27 @@ class EngineeringService:
                 os.close(descriptor)
             temporary.unlink(missing_ok=True)
             raise
+
+        store = self._ensure_store()
+        if store is not None:
+            try:
+                for artifact in (*run.inputs, *run.outputs):
+                    candidate = (self.project_dir / artifact.path).resolve()
+                    try:
+                        candidate.relative_to(self.project_dir)
+                    except ValueError:
+                        continue
+                    if candidate.is_file():
+                        store.put_blob(
+                            candidate,
+                            logical_path=artifact.path,
+                            role=artifact.role,
+                            media_type=artifact.media_type,
+                        )
+                _, head_rev = store.head()
+                store.save_run(run, revision_id=head_rev.revision_id)
+            except Exception:
+                pass
 
     def _new_run(
         self,
@@ -466,7 +579,7 @@ class EngineeringService:
         return summaries
 
     def inspect(self) -> dict[str, Any]:
-        spine, report = validate_project(self.project_dir)
+        spine, report = self._load_and_validate()
         if spine:
             try:
                 source_hashes = self._source_hashes(spine)
@@ -492,6 +605,23 @@ class EngineeringService:
                 for path in artifacts_dir.rglob("*")
                 if path.is_file()
             )
+        versioning: dict[str, Any] = {}
+        store = self._ensure_store()
+        if store is not None:
+            try:
+                head_ref, head_rev = store.head()
+                node_verif = store.verification_state(head_rev.revision_id)
+                versioning = {
+                    "head_ref": head_ref,
+                    "revision_id": head_rev.revision_id,
+                    "design_hash": head_rev.design_hash,
+                    "node_verification": {
+                        nid: state.model_dump(mode="json")
+                        for nid, state in node_verif.items()
+                    },
+                }
+            except Exception:
+                pass
         return {
             "project": spine.project.model_dump(mode="json")
             if spine
@@ -509,6 +639,7 @@ class EngineeringService:
             "artifacts": artifacts,
             "adapters": self.registry.names(),
             "hardware_drivers": self.hardware_registry.names(),
+            **versioning,
         }
 
     def _build_node(self, node: Node, spine: Spine, run: SolverRun) -> BuiltNode:
@@ -875,6 +1006,13 @@ class EngineeringService:
         artifact = self._artifact(
             traveler_path, "measurement-traveler", "application/json"
         )
+        store = self._ensure_store()
+        if store is not None:
+            try:
+                _, head_rev = store.head()
+                store.save_traveler(traveler, revision_id=head_rev.revision_id)
+            except Exception:
+                pass
         return {
             "traveler": traveler.model_dump(mode="json", exclude_none=True),
             "artifact": artifact.model_dump(mode="json"),
@@ -1000,6 +1138,9 @@ class EngineeringService:
                     )
                 write_spine(self.project_dir, spine)
                 run.spine_sha256 = self._spine_hash()
+                store = self._ensure_store()
+                if isinstance(store, SqliteProjectStore):
+                    store.record_exported_spine_sha256(run.spine_sha256)
 
             run.command = ["traveler", "ingest", traveler.traveler_id]
             run.inputs = [traveler_artifact]
@@ -1162,10 +1303,18 @@ class EngineeringService:
     def get_run(self, run_id: str) -> dict[str, Any]:
         return self._read_run(run_id).model_dump(mode="json", exclude_none=True)
 
-    def update_node(self, node_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+    def update_node(
+        self,
+        node_id: str,
+        patch: dict[str, Any],
+        *,
+        expected_revision_id: str | None = None,
+        author: str = "agent",
+        message: str | None = None,
+    ) -> dict[str, Any]:
         if not isinstance(patch, dict):
             raise ValueError("Node patch must be a JSON object (dict)")
-        spine, report = validate_project(self.project_dir)
+        spine, report = self._load_and_validate()
         if spine is None or not report.valid:
             issue_summary = "; ".join(
                 f"{issue.path}: {issue.message}" for issue in report.issues
@@ -1203,12 +1352,147 @@ class EngineeringService:
                     if child.id == node_id:
                         parent.children[index] = updated
                         break
-        # Validate the candidate in memory before replacing the authoritative file.
+        # Validate the candidate in memory before committing.
         candidate_report = validate_spine(spine, self.project_dir, self._spine_hash())
         if not candidate_report.valid:
             raise ValueError(
                 "Spine edit failed validation: "
                 + json.dumps(candidate_report.model_dump(mode="json"))
             )
-        write_spine(self.project_dir, spine)
+        store = self._ensure_store()
+        if store is not None:
+            store.commit_spine(
+                spine,
+                author=author,
+                message=message or f"Update node {node_id}",
+                expected_revision_id=expected_revision_id,
+            )
+            if self._auto_export_yaml:
+                store.export_yaml(
+                    "HEAD",
+                    include_verification=False,
+                    write_requirements=True,
+                )
+        else:
+            write_spine(self.project_dir, spine)
         return self.inspect()
+
+    # ------------------------------------------------------------------
+    # Versioning operations (backed by ProjectStore)
+    # ------------------------------------------------------------------
+
+    def history(self, ref: str = "HEAD", *, limit: int = 50) -> dict[str, Any]:
+        store = self._require_store()
+        head_ref, _ = store.head()
+        revisions = store.list_revisions(ref, limit=limit)
+        return {
+            "head_ref": head_ref,
+            "ref": ref,
+            "revisions": [r.model_dump(mode="json") for r in revisions],
+        }
+
+    def diff(self, from_ref: str, to_ref: str = "HEAD") -> dict[str, Any]:
+        store = self._require_store()
+        from_rev = store.resolve_ref(from_ref)
+        to_rev = store.resolve_ref(to_ref)
+        changes = store.diff_revisions(from_rev.revision_id, to_rev.revision_id)
+        return {
+            "from_revision_id": from_rev.revision_id,
+            "to_revision_id": to_rev.revision_id,
+            "changes": [c.model_dump(mode="json") for c in changes],
+        }
+
+    def list_refs(self) -> dict[str, Any]:
+        store = self._require_store()
+        head_ref, head_rev = store.head()
+        refs = store.list_refs()
+        return {
+            "head_ref": head_ref,
+            "revision_id": head_rev.revision_id,
+            "refs": [r.model_dump(mode="json") for r in refs],
+        }
+
+    def create_branch(self, name: str, from_ref: str = "HEAD") -> dict[str, Any]:
+        store = self._require_store()
+        ref = store.create_branch(name, from_ref=from_ref)
+        return ref.model_dump(mode="json")
+
+    def checkout(self, ref: str) -> dict[str, Any]:
+        store = self._require_store()
+        rev = store.checkout(ref)
+        if self._auto_export_yaml:
+            store.export_yaml(
+                "HEAD", include_verification=False, write_requirements=True
+            )
+        head_ref, _ = store.head()
+        return {
+            "head_ref": head_ref,
+            "revision": rev.model_dump(mode="json"),
+        }
+
+    def create_tag(self, name: str, ref: str = "HEAD") -> dict[str, Any]:
+        store = self._require_store()
+        tag = store.create_tag(name, ref=ref)
+        return tag.model_dump(mode="json")
+
+    def rollback(
+        self,
+        to_ref: str,
+        *,
+        author: str = "user",
+        message: str | None = None,
+    ) -> dict[str, Any]:
+        store = self._require_store()
+        rev = store.rollback(to_ref, author=author, message=message)
+        if self._auto_export_yaml:
+            store.export_yaml(
+                "HEAD", include_verification=False, write_requirements=True
+            )
+        head_ref, _ = store.head()
+        return {
+            "head_ref": head_ref,
+            "revision": rev.model_dump(mode="json"),
+        }
+
+    def export_yaml(
+        self,
+        ref: str = "HEAD",
+        *,
+        include_verification: bool = False,
+        write_requirements: bool = True,
+    ) -> dict[str, Any]:
+        store = self._require_store()
+        rev = store.resolve_ref(ref)
+        exported_path = store.export_yaml(
+            rev.revision_id,
+            include_verification=include_verification,
+            write_requirements=write_requirements,
+        )
+        return {
+            "path": exported_path.relative_to(self.project_dir).as_posix(),
+            "revision_id": rev.revision_id,
+            "design_hash": rev.design_hash,
+        }
+
+    def import_yaml(
+        self,
+        path: str | Path | None = None,
+        *,
+        author: str = "import",
+        message: str = "Import from spine.yaml",
+        branch: str | None = None,
+    ) -> dict[str, Any]:
+        store = self._require_store()
+        source = Path(path) if path is not None else None
+        if source is not None and not source.is_absolute():
+            source = (self.project_dir / source).resolve()
+        rev = store.import_yaml(
+            source,
+            author=author,
+            message=message,
+            branch=branch,
+        )
+        return {
+            "imported": rev is not None,
+            "revision": rev.model_dump(mode="json") if rev is not None else None,
+        }
