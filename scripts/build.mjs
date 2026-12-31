@@ -30,4 +30,19 @@ for (const asset of ['panel.html', 'viewer.html', 'toolkit.css', 'viewer.css']) 
   fs.copyFileSync(path.join(srcUiDir, asset), path.join(distUiDir, asset));
 }
 
+// Keep dist/ui self-contained for mod preview servers (which serve dist/ui as web root)
+const vendorSrc = path.join(repoRoot, 'vendor');
+const vendorDest = path.join(distUiDir, 'vendor');
+if (fs.existsSync(vendorSrc)) {
+  fs.cpSync(vendorSrc, vendorDest, {recursive: true, force: true});
+}
+for (const uiFile of ['viewer.html', 'viewer-app.js', 'viewbar.js', 'viewcube.js', 'viewer.js']) {
+  const full = path.join(distUiDir, uiFile);
+  if (!fs.existsSync(full)) continue;
+  const text = fs.readFileSync(full, 'utf8');
+  if (text.includes('../../vendor/')) {
+    fs.writeFileSync(full, text.replaceAll('../../vendor/', './vendor/'), 'utf8');
+  }
+}
+
 console.log('Built host and UI assets into dist/');

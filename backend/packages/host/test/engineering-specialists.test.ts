@@ -12,6 +12,7 @@ import {
   CHIEF_ENGINEER_INSTRUCTIONS,
   DELEGATE_SPECIALIST_TOOL,
   ENGINEERING_SPECIALISTS,
+  engineeringToolDefinitions,
   getEngineeringSpecialist,
   PersistentAgentLoop,
   type ModelAdapter,
@@ -687,4 +688,52 @@ test("Chief Engineer strict orchestrator enforces tool boundary, runs parallel s
   assert.equal(directRun.status, "completed");
   assert.equal(directRun.threadId, rfThreadId);
   assert.equal(directRun.output, "RF link margin +10 dB.");
+});
+
+test("electronics solver tools expose typed parameter schemas matching Python adapters", () => {
+  const defs = engineeringToolDefinitions(["eng_run"], {
+    allowSolvers: [
+      "pcb_design",
+      "pcb_dfm",
+      "circuit_sim",
+      "wiring_harness",
+      "rf_network",
+      "electromagnetics",
+      "antenna_analysis",
+    ],
+  });
+  const byName = new Map(defs.map((d) => [d.name, d]));
+
+  const pcbParams = (
+    byName.get("solver_pcb_design")!.inputSchema.properties as Record<string, any>
+  ).parameters;
+  assert.ok(pcbParams.properties.schematic);
+  assert.ok(pcbParams.properties.pcb);
+  assert.ok(pcbParams.properties.tasks);
+  assert.ok(pcbParams.properties.max_diagnostics);
+  assert.equal(pcbParams.properties.board_path, undefined);
+
+  const spiceParams = (
+    byName.get("solver_circuit_sim")!.inputSchema.properties as Record<string, any>
+  ).parameters;
+  assert.ok(spiceParams.properties.netlist);
+  assert.ok(spiceParams.properties.netlist_content);
+  assert.ok(spiceParams.properties.engine);
+  assert.ok(spiceParams.properties.circuit_parameters);
+  assert.equal(spiceParams.properties.netlist_path, undefined);
+
+  const dfmParams = (
+    byName.get("solver_pcb_dfm")!.inputSchema.properties as Record<string, any>
+  ).parameters;
+  assert.ok(dfmParams.properties.schematic);
+  assert.ok(dfmParams.properties.pcb);
+  assert.ok(dfmParams.properties.max_diagnostics);
+
+  const harnessParams = (
+    byName.get("solver_wiring_harness")!.inputSchema.properties as Record<string, any>
+  ).parameters;
+  assert.ok(harnessParams.properties.harness);
+  assert.ok(harnessParams.properties.harness_content);
+  assert.ok(harnessParams.properties.schematic);
+  assert.ok(harnessParams.properties.max_voltage_drop_pct);
 });

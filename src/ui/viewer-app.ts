@@ -85,7 +85,16 @@ const el = {
   retryBtn: document.getElementById('retry-btn') as HTMLButtonElement,
   viewbar: document.getElementById('viewbar') as HTMLElement,
   keptCube: document.getElementById('kept-cube') as HTMLElement,
+  elecToggleBtn: document.getElementById('elec-toggle-btn') as HTMLButtonElement | null,
+  elecBadge: document.getElementById('elec-badge') as HTMLElement | null,
+  elecDrawer: document.getElementById('elec-drawer') as HTMLElement | null,
+  elecCloseBtn: document.getElementById('elec-close-btn') as HTMLButtonElement | null,
+  elecTabs: document.getElementById('elec-tabs') as HTMLElement | null,
+  elecBody: document.getElementById('elec-body') as HTMLElement | null,
 };
+
+let activeElectronics: Record<string, any> | null = null;
+let activeElecTab: 'pcb' | 'diag' | 'wiring' | 'rf' = 'pcb';
 
 const state: ViewerState = {
   workspaceId: (typeof mod?.context?.params?.workspaceId === 'string' && mod.context.params.workspaceId.trim()) || mod?.context?.workspaceId || '',
@@ -374,7 +383,12 @@ async function loadModel(model: DiscoveredModel): Promise<void> {
   el.hudHover.hidden = true;
 
   const isStep = /\.(step|stp)$/i.test(model.gltfPath || '');
-  showLoading(`Loading ${model.label}…`, isStep ? 'Tessellating STEP geometry…' : 'Preparing 3D geometry', 6);
+  const isKicad = /\.kicad_pcb$/i.test(model.gltfPath || '');
+  showLoading(
+    `Loading ${model.label}…`,
+    isKicad ? 'Building 3D KiCad PCB & components…' : isStep ? 'Tessellating STEP geometry…' : 'Preparing 3D geometry',
+    6,
+  );
 
   try {
     const prep = await mod.rpc('solidcraft.prepare', {
@@ -441,6 +455,7 @@ async function loadModel(model: DiscoveredModel): Promise<void> {
     state.parts = viewport.getParts();
     updateHudDims();
     viewbar?.onModelLoaded();
+    updateElectronicsDrawer(prep.electronics || null, isKicad);
     hideLoading();
   } catch (err) {
     if (seq !== state.loadSeq) return;
@@ -508,7 +523,7 @@ async function discoverAndLoad(options?: string | DiscoverOptions): Promise<void
         : state.workspace?.name
           ? `workspace "${state.workspace.name}" (${res.rootPath || 'no directory'})`
           : (res.rootPath || 'the active workspace');
-      showError(`No .gltf, .glb, or .step/.stp models were found in ${scopeLabel}.`);
+      showError(`No .kicad_pcb, .gltf, .glb, or .step/.stp models were found in ${scopeLabel}.`);
       return;
     }
 
@@ -548,6 +563,186 @@ el.modelSelect.addEventListener('change', () => {
 el.retryBtn.addEventListener('click', () => {
   if (state.activeModel) loadModel(state.activeModel);
   else discoverAndLoad(el.pathInput.value.trim() || undefined);
+});
+
+/* ── Electronics & Wiring Inspector ── */
+function escHtml(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function focusPartByRef(ref: string): void {
+  const prefix = ref.toLowerCase();
+  const match = state.parts.find(p => {
+    const nm = (p.name || p.id || '').toLowerCase();
+    return nm === prefix || nm.startsWith(prefix + '_');
+  });
+  if (match) {
+    state.selectedPartId = match.id;
+    viewport.setSelectedPart(match.id);
+    viewport.focusPart(match.id);
+  }
+}
+
+function renderElectronicsTab(): void {
+  if (!el.elecBody || !activeElectronics) return;
+  const data = activeElectronics;
+  const parts: string[] = [];
+
+  if (activeElecTab === 'pcb') {
+    const pcb = data.pcb;
+    if (!pcb) {
+      parts.push('<div class="sc-elec-empty">No KiCad PCB metadata found. Open a .kicad_pcb file to inspect components, stackup, and rules.</div>');
+    } else {
+      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Board & Stackup</div><div class="sc-elec-pills">');
+      parts.push(`<span class="sc-elec-pill">${pcb.outlineMm.width.toFixed(1)} × ${pcb.outlineMm.height.toFixed(1)} × ${pcb.thicknessMm} mm</span>`);
+      parts.push(`<span class="sc-elec-pill">${pcb.copperLayers.length} layers (${escHtml(pcb.copperLayers.join(' / '))})</span>`);
+      parts.push(`<span class="sc-elec-pill">${pcb.nets.length} nets</span>`);
+      if (pcb.keepoutCount) parts.push(`<span class="sc-elec-pill is-warn">${pcb.keepoutCount} keep-out</span>`);
+      parts.push('</div></div>');
+
+      if (pcb.druRules && pcb.druRules.length) {
+        parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Design Rules (.kicad_dru)</div><div class="sc-elec-pills">');
+        for (const r of pcb.druRules) parts.push(`<span class="sc-elec-pill">${escHtml(r)}</span>`);
+        parts.push('</div></div>');
+      }
+
+      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Components (click row to focus in 3D)</div>');
+      parts.push('<table class="sc-elec-table"><thead><tr><th>Ref</th><th>Value</th><th>Layer</th><th>Pos (mm)</th></tr></thead><tbody>');
+      for (const fp of pcb.footprints || []) {
+        parts.push(`<tr data-ref="${escHtml(fp.ref)}"><td><strong>${escHtml(fp.ref)}</strong></td><td>${escHtml(fp.value || fp.footprint)}</td><td>${escHtml(fp.layer)}</td><td>${fp.x}, ${fp.y}</td></tr>`);
+      }
+      parts.push('</tbody></table></div>');
+    }
+  } else if (activeElecTab === 'diag') {
+    const diag = data.diagnostics;
+    if (!diag) {
+      parts.push('<div class="sc-elec-empty">No ERC/DRC runs found in runs/. Run pcb_design or pcb_dfm to populate diagnostics.</div>');
+    } else {
+      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">ERC / DRC Summary</div><div class="sc-elec-pills">');
+      parts.push(`<span class="sc-elec-pill ${diag.ercErrors ? 'is-err' : 'is-ok'}">ERC Errors: ${diag.ercErrors}</span>`);
+      parts.push(`<span class="sc-elec-pill ${diag.drcErrors ? 'is-err' : 'is-ok'}">DRC Errors: ${diag.drcErrors}</span>`);
+      parts.push(`<span class="sc-elec-pill ${diag.unconnected ? 'is-warn' : 'is-ok'}">Unconnected: ${diag.unconnected}</span>`);
+      parts.push(`<span class="sc-elec-pill">Total: ${diag.total}</span>`);
+      parts.push('</div></div>');
+
+      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Actionable Violations</div>');
+      for (const item of (diag.items || []).slice(0, 30)) {
+        const sevCls = item.severity === 'error' ? 'is-err' : 'is-warn';
+        const firstIt = item.items?.[0];
+        const refMatch = firstIt?.description?.match(/\bof\s+([A-Z]+[0-9]+)\b/);
+        const refAttr = refMatch ? ` data-ref="${escHtml(refMatch[1])}"` : '';
+        const metaBits: string[] = [item.source.toUpperCase(), item.type];
+        if (firstIt?.net) metaBits.push(`net:${firstIt.net}`);
+        if (firstIt?.layer) metaBits.push(firstIt.layer);
+        if (firstIt?.pos_mm) metaBits.push(`(${firstIt.pos_mm.x}, ${firstIt.pos_mm.y}) mm`);
+        parts.push(`<div class="sc-elec-diag-item ${sevCls}"${refAttr}><div><strong>${escHtml(item.description || item.type)}</strong></div><div class="sc-elec-diag-meta">${escHtml(metaBits.join(' · '))}</div></div>`);
+      }
+      parts.push('</div>');
+    }
+  } else if (activeElecTab === 'wiring') {
+    const w = data.wiring;
+    if (!w) {
+      parts.push('<div class="sc-elec-empty">No wiring harness runs found. Run wiring_harness to generate harness.svg and wiring.csv.</div>');
+    } else {
+      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Harness Status</div><div class="sc-elec-pills">');
+      parts.push(`<span class="sc-elec-pill ${w.errors ? 'is-err' : 'is-ok'}">${w.errors ? w.errors + ' Errors' : '0 Errors (PASS)'}</span>`);
+      parts.push(`<span class="sc-elec-pill">${w.wireCount} wires · ${w.connectorCount} connectors</span>`);
+      parts.push(`<span class="sc-elec-pill">Max V-drop: ${w.maxVoltageDropPct.toFixed(2)}%</span>`);
+      parts.push('</div></div>');
+      if (w.svg) {
+        parts.push(`<div class="sc-elec-section"><div class="sc-elec-section-title">Harness Diagram</div><div class="sc-elec-svg-box">${w.svg}</div></div>`);
+      }
+      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">Wire Table</div>');
+      parts.push('<table class="sc-elec-table"><thead><tr><th>ID</th><th>From → To</th><th>AWG</th><th>V-Drop</th></tr></thead><tbody>');
+      for (const wire of w.wires || []) {
+        parts.push(`<tr><td>${escHtml(wire.id)}</td><td>${escHtml(wire.from_pin)} → ${escHtml(wire.to_pin)}</td><td>${wire.awg}</td><td>${Number(wire.voltage_drop_pct || 0).toFixed(2)}%</td></tr>`);
+      }
+      parts.push('</tbody></table></div>');
+    }
+    if (data.traveler?.steps?.length) {
+      parts.push(`<div class="sc-elec-section"><div class="sc-elec-section-title">Bench Traveler (${data.traveler.steps.length} checks)</div>`);
+      for (const st of data.traveler.steps.slice(0, 12)) {
+        parts.push(`<div class="sc-elec-diag-item"><div><strong>${escHtml(st.step_id)} · ${escHtml(st.requirement_id)}</strong></div><div class="sc-elec-diag-meta">${escHtml(st.instrument_label)} — ${escHtml(st.description)}</div></div>`);
+      }
+      parts.push('</div>');
+    }
+  } else if (activeElecTab === 'rf') {
+    const renderMetricsGrid = (title: string, metrics: Record<string, {value: number; unit: string}>) => {
+      parts.push(`<div class="sc-elec-section"><div class="sc-elec-section-title">${escHtml(title)}</div><div class="sc-elec-stat-grid">`);
+      for (const [k, v] of Object.entries(metrics)) {
+        const val = typeof v?.value === 'number' ? v.value.toFixed(2) : String(v);
+        const unit = v?.unit && v.unit !== 'dimensionless' ? ' ' + v.unit : '';
+        parts.push(`<div class="sc-elec-stat"><div class="sc-elec-stat-label">${escHtml(k.replace(/_/g, ' '))}</div><div class="sc-elec-stat-val">${escHtml(val + unit)}</div></div>`);
+      }
+      parts.push('</div></div>');
+    };
+    if (data.rf) renderMetricsGrid('RF Link Budget & Cascade', data.rf);
+    if (data.antenna) renderMetricsGrid('Antenna Analysis (NEC2)', data.antenna);
+    if (data.spice?.measurements && Object.keys(data.spice.measurements).length) {
+      parts.push('<div class="sc-elec-section"><div class="sc-elec-section-title">SPICE Measurements</div><div class="sc-elec-stat-grid">');
+      for (const [k, v] of Object.entries(data.spice.measurements)) {
+        parts.push(`<div class="sc-elec-stat"><div class="sc-elec-stat-label">${escHtml(k)}</div><div class="sc-elec-stat-val">${Number(v).toPrecision(4)}</div></div>`);
+      }
+      parts.push('</div></div>');
+    }
+    if (!data.rf && !data.antenna && !data.spice) {
+      parts.push('<div class="sc-elec-empty">No RF, SPICE, or Antenna runs found in runs/.</div>');
+    }
+  }
+
+  el.elecBody.innerHTML = parts.join('');
+  el.elecBody.querySelectorAll<HTMLElement>('[data-ref]').forEach(node => {
+    node.addEventListener('click', () => {
+      const ref = node.dataset.ref;
+      if (ref) focusPartByRef(ref);
+    });
+  });
+}
+
+function updateElectronicsDrawer(electronics: Record<string, any> | null, autoOpen: boolean): void {
+  activeElectronics = electronics;
+  if (!el.elecToggleBtn || !el.elecDrawer) return;
+  if (!electronics) {
+    el.elecToggleBtn.hidden = true;
+    el.elecDrawer.hidden = true;
+    return;
+  }
+  el.elecToggleBtn.hidden = false;
+  if (el.elecBadge) {
+    const errCount =
+      (electronics.diagnostics?.ercErrors || 0) +
+      (electronics.diagnostics?.drcErrors || 0) +
+      (electronics.wiring?.errors || 0);
+    el.elecBadge.hidden = false;
+    el.elecBadge.className = 'sc-elec-badge ' + (errCount > 0 ? 'is-err' : '');
+    el.elecBadge.textContent = errCount > 0 ? String(errCount) : 'OK';
+  }
+  if (autoOpen) el.elecDrawer.hidden = false;
+  renderElectronicsTab();
+}
+
+el.elecToggleBtn?.addEventListener('click', () => {
+  if (!el.elecDrawer) return;
+  el.elecDrawer.hidden = !el.elecDrawer.hidden;
+  if (!el.elecDrawer.hidden) renderElectronicsTab();
+});
+
+el.elecCloseBtn?.addEventListener('click', () => {
+  if (el.elecDrawer) el.elecDrawer.hidden = true;
+});
+
+el.elecTabs?.querySelectorAll<HTMLButtonElement>('.sc-elec-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tab as 'pcb' | 'diag' | 'wiring' | 'rf' | undefined;
+    if (!tab) return;
+    activeElecTab = tab;
+    el.elecTabs?.querySelectorAll('.sc-elec-tab').forEach(b => b.classList.toggle('is-active', b === btn));
+    renderElectronicsTab();
+  });
 });
 
 /* ── Boot ── */

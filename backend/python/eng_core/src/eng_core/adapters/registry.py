@@ -23,6 +23,7 @@ from .rust_adapter import RustAdapterRouter, RustCapabilityCatalog, RustExecutor
 from .slicer_dfm_adapter import FdmDfmAdapter
 from .spice_adapter import CircuitSimAdapter
 from .standard_parts_adapter import StandardPartsAdapter
+from .wiring_harness_adapter import WiringHarnessAdapter
 from .workshop_dfm import WorkshopDfmAdapter
 
 
@@ -53,6 +54,7 @@ def default_registry(
     register(PcbDesignAdapter())
     register(PcbDfmAdapter())
     register(CircuitSimAdapter())
+    register(WiringHarnessAdapter())
     register(RFNetworkAdapter())
     register(ElectromagneticsAdapter())
     register(AntennaAnalysisAdapter())

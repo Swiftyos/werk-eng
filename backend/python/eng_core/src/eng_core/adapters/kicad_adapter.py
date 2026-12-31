@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,144 @@ KICAD_SPEC = ExecutionSpec(
     timeout_seconds=180.0,
 )
 
+DEFAULT_MAX_DIAGNOSTICS = 50
+MAX_COMPANION_BYTES = 20 * 1024 * 1024
+_NET_BRACKET_RE = re.compile(r"\[([^\[\]]+)\]")
+_LAYER_RE = re.compile(r"\bon\s+([A-Za-z0-9_.]+)")
+_SEVERITY_RANK = {"error": 0, "warning": 1, "info": 2}
+
+
+def _normalize_diagnostic_item(raw_item: Any) -> dict[str, Any] | None:
+    if not isinstance(raw_item, dict):
+        return None
+    desc = str(raw_item.get("description", "")).strip()
+    out: dict[str, Any] = {}
+    if desc:
+        out["description"] = desc
+    pos = raw_item.get("pos")
+    if isinstance(pos, dict) and "x" in pos and "y" in pos:
+        try:
+            out["pos_mm"] = {
+                "x": round(float(pos["x"]), 4),
+                "y": round(float(pos["y"]), 4),
+            }
+        except (TypeError, ValueError):
+            pass
+    net = raw_item.get("net")
+    if isinstance(net, str) and net.strip():
+        out["net"] = net.strip()
+    elif desc:
+        m_net = _NET_BRACKET_RE.search(desc)
+        if m_net:
+            out["net"] = m_net.group(1).strip()
+    layer = raw_item.get("layer")
+    if isinstance(layer, str) and layer.strip():
+        out["layer"] = layer.strip()
+    elif desc:
+        m_layer = _LAYER_RE.search(desc)
+        if m_layer:
+            out["layer"] = m_layer.group(1).strip()
+    return out or None
+
+
+def _normalize_violation(
+    raw: Any,
+    *,
+    source: str,
+    sheet: str | None = None,
+) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    if raw.get("excluded") is True:
+        return None
+    severity = str(raw.get("severity", "error")).strip().lower() or "error"
+    if severity == "exclusion":
+        return None
+    vtype = str(raw.get("type", source)).strip() or source
+    desc = str(raw.get("description", "")).strip()
+    items: list[dict[str, Any]] = []
+    raw_items = raw.get("items")
+    if isinstance(raw_items, list):
+        for entry in raw_items:
+            norm = _normalize_diagnostic_item(entry)
+            if norm is not None:
+                items.append(norm)
+    entry_out: dict[str, Any] = {
+        "source": source,
+        "type": vtype,
+        "severity": severity,
+        "description": desc,
+    }
+    if sheet:
+        entry_out["sheet"] = sheet
+    if items:
+        entry_out["items"] = items
+    return entry_out
+
+
+def extract_kicad_erc_diagnostics(erc_data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract structured, locatable ERC diagnostics from KiCad JSON output."""
+    diagnostics: list[dict[str, Any]] = []
+    for sheet in erc_data.get("sheets", []):
+        if not isinstance(sheet, dict):
+            continue
+        sheet_path = str(sheet.get("path") or sheet.get("uuid_path") or "").strip() or None
+        for item in sheet.get("violations", []):
+            norm = _normalize_violation(item, source="erc", sheet=sheet_path)
+            if norm is not None:
+                diagnostics.append(norm)
+    for item in erc_data.get("violations", []):
+        norm = _normalize_violation(item, source="erc")
+        if norm is not None:
+            diagnostics.append(norm)
+    return diagnostics
+
+
+def extract_kicad_drc_diagnostics(drc_data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract structured, locatable DRC, unconnected, and parity diagnostics."""
+    diagnostics: list[dict[str, Any]] = []
+    for item in drc_data.get("violations", []):
+        norm = _normalize_violation(item, source="drc")
+        if norm is not None:
+            diagnostics.append(norm)
+    for item in drc_data.get("unconnected_items", []):
+        norm = _normalize_violation(item, source="unconnected")
+        if norm is not None:
+            diagnostics.append(norm)
+    for item in drc_data.get("schematic_parity", []):
+        norm = _normalize_violation(item, source="schematic_parity")
+        if norm is not None:
+            diagnostics.append(norm)
+    return diagnostics
+
+
+def summarize_kicad_diagnostics(
+    diagnostics: list[dict[str, Any]],
+    *,
+    max_items: int = DEFAULT_MAX_DIAGNOSTICS,
+) -> dict[str, Any]:
+    """Sort errors first, group counts by rule type, and cap inline diagnostics."""
+    ordered = sorted(
+        diagnostics,
+        key=lambda d: (
+            _SEVERITY_RANK.get(str(d.get("severity", "")).lower(), 9),
+            str(d.get("source", "")),
+            str(d.get("type", "")),
+        ),
+    )
+    by_type: dict[str, int] = {}
+    for entry in ordered:
+        key = str(entry.get("type") or entry.get("source") or "unknown")
+        by_type[key] = by_type.get(key, 0) + 1
+    cap = max(0, int(max_items))
+    capped = ordered[:cap]
+    return {
+        "diagnostics": capped,
+        "diagnostics_total": len(ordered),
+        "diagnostics_truncated": len(ordered) > len(capped),
+        "diagnostics_by_type": by_type,
+    }
+
 
 def parse_kicad_erc(erc_data: dict[str, Any]) -> dict[str, int]:
     """Parse KiCad sch erc --format json output."""
@@ -62,6 +201,71 @@ def parse_kicad_erc(erc_data: dict[str, Any]) -> dict[str, int]:
         "erc_errors": errors,
         "erc_warnings": warnings,
     }
+
+
+def stage_kicad_project_companions(
+    source_path: Path,
+    project_dir: Path,
+    staged: dict[str, str | bytes],
+    inputs: list[Artifact] | None = None,
+    *,
+    include_sibling_schematics: bool = True,
+) -> None:
+    """Stage KiCad project companions: .kicad_pro/.kicad_dru/.kicad_prl, lib tables,
+    hierarchical sub-sheets, local .kicad_sym, .pretty footprints, and .3dshapes models.
+    """
+    parent = source_path.parent
+    stem = source_path.stem
+    total_bytes = sum(
+        len(v) if isinstance(v, (bytes, bytearray)) else len(v.encode("utf-8"))
+        for v in staged.values()
+    )
+
+    def _add_file(candidate: Path, role: str, media: str = "text/plain") -> None:
+        nonlocal total_bytes
+        if candidate.is_symlink() or not candidate.is_file():
+            return
+        try:
+            rel_key = candidate.relative_to(parent).as_posix()
+        except ValueError:
+            return
+        if rel_key in staged:
+            return
+        size = candidate.stat().st_size
+        if total_bytes + size > MAX_COMPANION_BYTES:
+            return
+        data = candidate.read_bytes()
+        staged[rel_key] = data
+        total_bytes += len(data)
+        if inputs is not None:
+            inputs.append(make_artifact(candidate, project_dir, role, media))
+
+    for suffix, role in (
+        (".kicad_pro", "kicad-project"),
+        (".kicad_dru", "kicad-rules"),
+        (".kicad_prl", "kicad-project-local"),
+    ):
+        _add_file(parent / f"{stem}{suffix}", role)
+    for dru in sorted(parent.glob("*.kicad_dru")):
+        _add_file(dru, "kicad-rules")
+    for table_name in ("sym-lib-table", "fp-lib-table"):
+        _add_file(parent / table_name, "kicad-library-table")
+    if include_sibling_schematics:
+        for sibling in sorted(parent.rglob("*.kicad_sch")):
+            _add_file(sibling, "kicad-schematic")
+    for sym_lib in sorted(parent.rglob("*.kicad_sym")):
+        _add_file(sym_lib, "kicad-symbol-library")
+    for pretty_dir in sorted(parent.rglob("*.pretty")):
+        if pretty_dir.is_symlink() or not pretty_dir.is_dir():
+            continue
+        for mod_file in sorted(pretty_dir.glob("*.kicad_mod")):
+            _add_file(mod_file, "kicad-footprint")
+    for shapes_dir in sorted(parent.rglob("*.3dshapes")):
+        if shapes_dir.is_symlink() or not shapes_dir.is_dir():
+            continue
+        for model_file in sorted(shapes_dir.rglob("*")):
+            if model_file.suffix.lower() in {".step", ".stp", ".wrl", ".glb", ".gltf"}:
+                _add_file(model_file, "kicad-3d-model", "application/octet-stream")
 
 
 def parse_kicad_drc(drc_data: dict[str, Any]) -> dict[str, int]:
@@ -105,6 +309,9 @@ class PcbDesignAdapter:
         timeout_seconds = float(
             config.get("timeout_seconds", KICAD_SPEC.timeout_seconds)
         )
+        max_diagnostics = max(
+            0, int(config.get("max_diagnostics", DEFAULT_MAX_DIAGNOSTICS))
+        )
 
         raw_sch = config.get("schematic")
         raw_pcb = config.get("pcb")
@@ -118,22 +325,6 @@ class PcbDesignAdapter:
         sch_name: str | None = None
         pcb_name: str | None = None
 
-        def stage_library_tables(source_path: Path) -> None:
-            # KiCad resolves project-local library tables from the staged project
-            # directory. Keep ERC/BOM reproducible instead of silently dropping them.
-            for table_name in ("sym-lib-table", "fp-lib-table"):
-                table_path = source_path.parent / table_name
-                if table_path.is_file() and table_name not in staged:
-                    staged[table_name] = table_path.read_bytes()
-                    inputs.append(
-                        make_artifact(
-                            table_path,
-                            context.project_dir,
-                            "kicad-library-table",
-                            "text/plain",
-                        )
-                    )
-
         if raw_sch:
             sch_path = safe_project_path(context.project_dir, str(raw_sch))
             if not sch_path.is_file():
@@ -145,11 +336,13 @@ class PcbDesignAdapter:
                     sch_path, context.project_dir, "kicad-schematic", "text/plain"
                 )
             )
-            # Also stage companion .kicad_pro if present
-            pro_path = sch_path.with_suffix(".kicad_pro")
-            if pro_path.is_file():
-                staged[pro_path.name] = pro_path.read_bytes()
-            stage_library_tables(sch_path)
+            stage_kicad_project_companions(
+                sch_path,
+                context.project_dir,
+                staged,
+                inputs,
+                include_sibling_schematics=True,
+            )
 
         if raw_pcb:
             pcb_path = safe_project_path(context.project_dir, str(raw_pcb))
@@ -160,10 +353,13 @@ class PcbDesignAdapter:
             inputs.append(
                 make_artifact(pcb_path, context.project_dir, "kicad-pcb", "text/plain")
             )
-            pro_path = pcb_path.with_suffix(".kicad_pro")
-            if pro_path.is_file() and pro_path.name not in staged:
-                staged[pro_path.name] = pro_path.read_bytes()
-            stage_library_tables(pcb_path)
+            stage_kicad_project_companions(
+                pcb_path,
+                context.project_dir,
+                staged,
+                inputs,
+                include_sibling_schematics=bool(raw_sch),
+            )
 
         default_tasks: list[str] = []
         if sch_name:
@@ -171,19 +367,32 @@ class PcbDesignAdapter:
         if pcb_name:
             default_tasks.extend(["drc", "gerbers", "drill", "pos", "svg"])
         tasks = [str(t).lower() for t in config.get("tasks", default_tasks)]
-        allowed_tasks = {"erc", "drc", "gerbers", "drill", "bom", "pos", "step", "svg"}
+        allowed_tasks = {
+            "erc",
+            "drc",
+            "gerbers",
+            "drill",
+            "bom",
+            "pos",
+            "step",
+            "svg",
+            "netlist",
+            "render",
+        }
         unknown = [t for t in tasks if t not in allowed_tasks]
         if unknown:
             raise AdapterError(
                 f"Unsupported KiCad task(s): {unknown}; allowed: {sorted(allowed_tasks)}"
             )
-        sch_required = [t for t in tasks if t in {"erc", "bom"}]
+        sch_required = [t for t in tasks if t in {"erc", "bom", "netlist"}]
         if sch_required and not sch_name:
             raise AdapterError(
                 f"KiCad task(s) {sch_required} require a schematic file ('schematic')."
             )
         pcb_required = [
-            t for t in tasks if t in {"drc", "gerbers", "drill", "pos", "step", "svg"}
+            t
+            for t in tasks
+            if t in {"drc", "gerbers", "drill", "pos", "step", "svg", "render"}
         ]
         if pcb_required and not pcb_name:
             raise AdapterError(
@@ -216,6 +425,7 @@ class PcbDesignAdapter:
         last_outcome: ExecutionOutcome | None = None
         artifacts: list[Artifact] = []
         metrics: dict[str, Quantity] = {}
+        raw_diagnostics: list[dict[str, Any]] = []
         summary: dict[str, Any] = {"tasks": tasks, "results": {}}
 
         def run_kicad(args: list[str]) -> ExecutionOutcome:
@@ -256,6 +466,7 @@ class PcbDesignAdapter:
                 erc_file = stage_dir / "erc.json"
                 erc_data = read_json_report(erc_file, self.name, last_outcome)
                 erc_counts = parse_kicad_erc(erc_data)
+                raw_diagnostics.extend(extract_kicad_erc_diagnostics(erc_data))
                 summary["results"]["erc"] = erc_counts
                 for k, v in erc_counts.items():
                     metrics[k] = Quantity(value=float(v), unit="count")
@@ -303,6 +514,7 @@ class PcbDesignAdapter:
                 drc_file = stage_dir / "drc.json"
                 drc_data = read_json_report(drc_file, self.name, last_outcome)
                 drc_counts = parse_kicad_drc(drc_data)
+                raw_diagnostics.extend(extract_kicad_drc_diagnostics(drc_data))
                 summary["results"]["drc"] = drc_counts
                 for k, v in drc_counts.items():
                     metrics[k] = Quantity(value=float(v), unit="count")
@@ -401,6 +613,67 @@ class PcbDesignAdapter:
                             svg_file, context.project_dir, "kicad-svg", "image/svg+xml"
                         )
                     )
+            elif task == "netlist" and sch_name:
+                run_kicad(
+                    [
+                        "sch",
+                        "export",
+                        "netlist",
+                        "--format",
+                        "spice",
+                        "--output",
+                        "circuit.cir",
+                        sch_name,
+                    ]
+                )
+                cir_file = stage_dir / "circuit.cir"
+                if cir_file.is_file():
+                    summary["results"]["spice_netlist"] = cir_file.name
+                    artifacts.append(
+                        make_artifact(
+                            cir_file,
+                            context.project_dir,
+                            "kicad-spice-netlist",
+                            "text/plain",
+                        )
+                    )
+            elif task == "render" and pcb_name:
+                render_views = (
+                    ("top-assembly.svg", "F.Cu,F.SilkS,F.Fab,Edge.Cuts"),
+                    ("bottom-assembly.svg", "B.Cu,B.SilkS,B.Fab,Edge.Cuts"),
+                    ("copper-stack.svg", "F.Cu,B.Cu,Edge.Cuts"),
+                )
+                rendered_files: list[str] = []
+                for filename, view_layers in render_views:
+                    run_kicad(
+                        [
+                            "pcb",
+                            "export",
+                            "svg",
+                            "--layers",
+                            view_layers,
+                            "--output",
+                            filename,
+                            pcb_name,
+                        ]
+                    )
+                    out_svg = stage_dir / filename
+                    if out_svg.is_file():
+                        rendered_files.append(filename)
+                        artifacts.append(
+                            make_artifact(
+                                out_svg,
+                                context.project_dir,
+                                "kicad-render-svg",
+                                "image/svg+xml",
+                            )
+                        )
+                summary["results"]["render_files"] = rendered_files
+
+        diag_summary = summarize_kicad_diagnostics(
+            raw_diagnostics, max_items=max_diagnostics
+        )
+        summary.update(diag_summary)
 
         report_path = context.run_dir / "kicad-report.json"
         report_path.write_text(
@@ -424,7 +697,11 @@ class PcbDesignAdapter:
             metadata=provenance_metadata(
                 last_outcome,
                 status,
-                {"tasks": tasks, "commands_count": len(commands_run)},
+                {
+                    "tasks": tasks,
+                    "commands_count": len(commands_run),
+                    **diag_summary,
+                },
             ),
             command=commands_run[0] if commands_run else [],
         )
