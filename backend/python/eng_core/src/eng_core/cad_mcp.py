@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import atexit
+import contextlib
+import io
 import math
 import threading
 import time
@@ -18,6 +20,9 @@ from typing import Any, Protocol
 from .adapters.solidcraft_runner import (
     SolidCraftMcpSession,
     SolidCraftMcpTransportError,
+    _decode_parameters,
+    _load_entrypoint,
+    _run_user_entrypoint,
 )
 
 DEFAULT_CAD_MCP_TIMEOUT = 120.0
@@ -175,6 +180,7 @@ class _PooledSession:
                     continue
                 self._active_reply = request.reply
                 try:
+                    result: Any
                     if request.operation == "list_tools":
                         result = await asyncio.wait_for(
                             self._session.list_tools(), timeout=self._timeout
@@ -184,6 +190,16 @@ class _PooledSession:
                             self._session.call_tool(
                                 request.tool_name, request.arguments
                             ),
+                            timeout=self._timeout,
+                        )
+                    elif request.operation == "export_preview":
+                        result = await asyncio.wait_for(
+                            self._export_preview(request.arguments),
+                            timeout=self._timeout,
+                        )
+                    elif request.operation == "run_python":
+                        result = await asyncio.wait_for(
+                            self._run_python(request.arguments),
                             timeout=self._timeout,
                         )
                     else:
@@ -214,6 +230,102 @@ class _PooledSession:
             await asyncio.wait_for(
                 self._session.__aexit__(None, None, None), timeout=self._timeout
             )
+
+    async def _export_preview(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(self._session, SolidCraftMcpSession):
+            raise RuntimeError("export_preview requires a SolidCraftMcpSession")
+        quality = str(arguments.get("quality", "fine"))
+        raw_output = arguments.get("output_path")
+        if raw_output:
+            target = Path(str(raw_output)).expanduser()
+            if not target.is_absolute():
+                target = (self.project / target).resolve()
+            else:
+                target = target.resolve()
+        else:
+            target = (self.project / ".engbench_preview" / "live_preview.glb").resolve()
+        try:
+            target.relative_to(self.project)
+        except ValueError as exc:
+            raise ValueError(
+                f"Preview output_path must stay inside project root {self.project}: {target}"
+            ) from exc
+        target.parent.mkdir(parents=True, exist_ok=True)
+        await self._session.export_glb(target, quality=quality)
+        measure = await self._session.measure_async(summary=True)
+        return {
+            "glb_path": str(target),
+            "quality": quality,
+            "measure": measure,
+            "warnings": list(self._session.warnings),
+        }
+
+    async def _run_python(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(self._session, SolidCraftMcpSession):
+            raise RuntimeError("run_python requires a SolidCraftMcpSession")
+        code = arguments.get("code")
+        script_path = arguments.get("script_path")
+        if bool(code) == bool(script_path):
+            raise ValueError("Provide exactly one of 'code' or 'script_path'")
+        if arguments.get("reset_design"):
+            design_name = str(arguments.get("design_name") or "interactive")
+            await self._session.new_design(design_name)
+
+        parameters = _decode_parameters(dict(arguments.get("parameters") or {}))
+        session = self._session
+
+        def _exec_worker() -> dict[str, Any]:
+            baseline = session.mark() if not arguments.get("reset_design") else {}
+            stdout_buf = io.StringIO()
+            with contextlib.redirect_stdout(stdout_buf):
+                if isinstance(code, str) and code:
+                    ns: dict[str, Any] = {
+                        "__name__": "__solidcraft_interactive__",
+                        "design": session,
+                        "parameters": parameters,
+                        "project_dir": self.project,
+                    }
+                    exec(compile(code, "<solidcraft_python>", "exec"), ns)
+                else:
+                    raw_script = Path(str(script_path)).expanduser()
+                    resolved = (
+                        raw_script.resolve()
+                        if raw_script.is_absolute()
+                        else (self.project / raw_script).resolve()
+                    )
+                    try:
+                        resolved.relative_to(self.project)
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"script_path must stay inside project root {self.project}: {resolved}"
+                        ) from exc
+                    entrypoint = str(arguments.get("entrypoint") or "build")
+                    fn = _load_entrypoint(resolved, entrypoint)
+                    _run_user_entrypoint(fn, parameters, session, {})
+            changes_text = session.changes(since=baseline)
+            return {
+                "stdout": stdout_buf.getvalue(),
+                "changes": changes_text,
+            }
+
+        exec_result = await asyncio.to_thread(_exec_worker)
+        measure = await self._session.measure_async(summary=True)
+        preview_glb_path: str | None = None
+        if arguments.get("export_preview"):
+            preview = await self._export_preview(
+                {
+                    "output_path": arguments.get("preview_path"),
+                    "quality": arguments.get("preview_quality", "fine"),
+                }
+            )
+            preview_glb_path = preview["glb_path"]
+        return {
+            "stdout": exec_result["stdout"],
+            "changes": exec_result["changes"],
+            "measure": measure,
+            "warnings": list(self._session.warnings),
+            "preview_glb_path": preview_glb_path,
+        }
 
     def _thread_main(self) -> None:
         try:
@@ -492,6 +604,80 @@ class CadMcpSessionPool:
             "protocol_version": entry.protocol_version,
             "tool_name": tool_name.strip(),
             "result": result,
+        }
+
+    def session_status(self, project_dir: str | Path) -> dict[str, Any]:
+        project = canonical_cad_project(project_dir)
+        with self._lock:
+            entry = self._entries.get(project)
+        if entry is None:
+            return {
+                "active": False,
+                "project_path": str(project),
+                "idle_timeout": self._idle_timeout,
+            }
+        return {
+            "active": True,
+            "project_path": str(project),
+            "server_version": entry.server_version,
+            "protocol_version": entry.protocol_version,
+            "idle_seconds": round(entry.idle_for, 2),
+            "idle_timeout": self._idle_timeout,
+        }
+
+    def export_preview(
+        self,
+        project_dir: str | Path,
+        *,
+        output_path: str | Path | None = None,
+        quality: str = "fine",
+    ) -> dict[str, Any]:
+        project, entry, result = self._execute(
+            project_dir,
+            "export_preview",
+            arguments={"output_path": str(output_path) if output_path else None, "quality": quality},
+        )
+        return {
+            "project_path": str(project),
+            "server_version": entry.server_version,
+            "protocol_version": entry.protocol_version,
+            **result,
+        }
+
+    def run_python(
+        self,
+        project_dir: str | Path,
+        *,
+        code: str | None = None,
+        script_path: str | Path | None = None,
+        entrypoint: str = "build",
+        parameters: dict[str, Any] | None = None,
+        reset_design: bool = False,
+        design_name: str = "interactive",
+        export_preview: bool = False,
+        preview_path: str | Path | None = None,
+        preview_quality: str = "fine",
+    ) -> dict[str, Any]:
+        project, entry, result = self._execute(
+            project_dir,
+            "run_python",
+            arguments={
+                "code": code,
+                "script_path": str(script_path) if script_path else None,
+                "entrypoint": entrypoint,
+                "parameters": dict(parameters or {}),
+                "reset_design": reset_design,
+                "design_name": design_name,
+                "export_preview": export_preview,
+                "preview_path": str(preview_path) if preview_path else None,
+                "preview_quality": preview_quality,
+            },
+        )
+        return {
+            "project_path": str(project),
+            "server_version": entry.server_version,
+            "protocol_version": entry.protocol_version,
+            **result,
         }
 
     def close(self, project_dir: str | Path) -> None:

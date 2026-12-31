@@ -10,7 +10,7 @@ dependencies = [
   "pint>=0.24,<1",
   "typing-extensions>=4.12",
   "cadquery>=2.5,<3",
-  "solidcraft>=0.75,<0.76",
+  "solidcraft>=0.78,<0.79",
   "mcp>=1.30,<2",
   "mujoco>=3.2,<4",
 ]

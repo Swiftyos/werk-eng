@@ -1091,7 +1091,7 @@ requires-dist = [
     { name = "scipy", marker = "extra == 'all-python'", specifier = ">=1.13,<2" },
     { name = "scipy", marker = "extra == 'mdo'", specifier = ">=1.13,<2" },
     { name = "scipy", marker = "extra == 'rf'", specifier = ">=1.13,<2" },
-    { name = "solidcraft", specifier = ">=0.75,<0.76" },
+    { name = "solidcraft", specifier = ">=0.78,<0.79" },
     { name = "typing-extensions", specifier = ">=4.12" },
 ]
 provides-extras = ["meshing", "rf", "mdo", "all-python"]
@@ -3992,10 +3992,10 @@ wheels = [
 
 [[package]]
 name = "solidcraft"
-version = "0.75.0"
+version = "0.78.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2e/34/bf15810cf1648d4a78f19e519820ab83309a825fe91b1d3878bb655087b1/solidcraft-0.75.0-py3-none-any.whl", hash = "sha256:33ee9680c5dafc5b62c886163e1197d71f63f6cc2f8bbad9df0778475b1cc3dd", size = 836310, upload-time = "2026-12-27T15:21:53.465Z" },
+    { url = "https://files.pythonhosted.org/packages/86/7c/f0b49bb4230cd74165897731848aabf25a7e88f31255a1dade66e1a6ea2f/solidcraft-0.78.0-py3-none-any.whl", hash = "sha256:8b584f60afe651959f8a547e0fef546b15b96c5ddfb552f6060957bb683d05a1", size = 878076, upload-time = "2026-12-30T15:32:56.373Z" },
 ]
 
 [[package]]

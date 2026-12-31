@@ -100,7 +100,7 @@ def test_dry_run_has_no_writes_downloads_or_processes(
     assert str(bin_dir) in output
     assert "--system-site-packages" in output
     assert "lxml==6.2.1" in output
-    assert "solidcraft==0.75.0" in output
+    assert "solidcraft==0.78.0" in output
     assert "mcp==1.30.0" in output
     assert "KICAD_PATH=" in output
     assert "gmsh==4.15.2" in output

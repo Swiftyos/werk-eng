@@ -130,18 +130,109 @@ def test_snapshot_conversion_rejects_open_bodies(tmp_path: Path) -> None:
 
 def test_mcp_arguments_require_explicit_existing_paths(tmp_path: Path) -> None:
     arguments = _mcp_arguments([tmp_path])
-    assert arguments[:6] == [
+    assert arguments[:5] == [
         "mcp",
         "--headless",
         "--structured",
-        "--all-tools",
         "--param-check",
         "strict",
     ]
+    assert "--all-tools" not in arguments
     assert arguments[-1] == "--require-allow-path"
     assert str(tmp_path.resolve()) in arguments
+
+    full_args = _mcp_arguments([tmp_path], all_tools=True)
+    assert "--all-tools" in full_args
+
     with pytest.raises(RuntimeError, match="existing directory"):
         _mcp_arguments([tmp_path / "missing"])
+
+
+def test_solidcraft_session_typed_cmd_name_guards_and_boolean_retry_warnings(
+    tmp_path: Path,
+) -> None:
+    import asyncio
+
+    from eng_core.adapters.solidcraft_runner import (
+        SolidCraftBooleanRetryError,
+        SolidCraftMcpSession,
+        SolidCraftNameCollisionError,
+        _format_changes,
+        ureg,
+    )
+
+    session = SolidCraftMcpSession([tmp_path], timeout=5.0, probe_contracts=False)
+    captured: list[tuple[str, dict[str, object]]] = []
+
+    async def fake_object_tool(name: str, arguments: dict[str, object]) -> dict[str, object]:
+        captured.append((name, arguments))
+        if name == "call_command" and arguments.get("id") == "solid.combine":
+            return {"ok": True, "warning": "Boolean retry: temporary coincident-face separation"}
+        return {"ok": True}
+
+    session._object_tool = fake_object_tool  # type: ignore[method-assign]
+
+    # Direct typed command proxy encodes Pint quantities to mm scalars
+    recorded_cmds: list[tuple[str, dict[str, object]]] = []
+
+    def fake_submit(coro: object) -> dict[str, object]:
+        return asyncio.run(coro)  # type: ignore[arg-type]
+
+    session._submit = fake_submit  # type: ignore[method-assign]
+    session.cmd.solid.box(
+        length=ureg.Quantity(5, "cm"),
+        width=20,
+        height=4,
+        body_name="plate",
+    )
+    assert captured[-1] == (
+        "call_command",
+        {
+            "id": "solid.box",
+            "params": {"height": 4, "length": 50.0, "width": 20, "body_name": "plate"},
+        },
+    )
+
+    # Duplicate body_name is rejected client-side
+    with pytest.raises(SolidCraftNameCollisionError, match="plate"):
+        session.cmd.solid.box(length=10, width=10, height=2, body_name="plate")
+
+    # Duplicate sketch creation name is rejected, but sketch.solve(name=...) is allowed
+    session.call("sketch.create", plane="xy", name="sk_base")
+    with pytest.raises(SolidCraftNameCollisionError, match="sk_base"):
+        session.call("sketch.create", plane="xy", name="sk_base")
+    session.call("sketch.solve", name="sk_base")
+
+    # Boolean retry warning is captured in session.warnings
+    session.call("solid.combine", target="plate", tools=["other"], operation="cut")
+    assert len(session.warnings) == 1
+    assert session.warnings[0]["kind"] == "boolean_retry"
+
+    # Strict mode raises on Boolean retry warning
+    strict_session = SolidCraftMcpSession(
+        [tmp_path], timeout=5.0, probe_contracts=False, fail_on_boolean_retry=True
+    )
+    strict_session._object_tool = fake_object_tool  # type: ignore[method-assign]
+    strict_session._submit = fake_submit  # type: ignore[method-assign]
+    with pytest.raises(SolidCraftBooleanRetryError, match="Boolean retry"):
+        strict_session.call("solid.combine", target="a", tools=["b"], operation="cut")
+
+    # export_step defaults to AP242 Edition 2
+    asyncio.run(session.export_step(tmp_path / "out.step"))
+    assert captured[-1][1]["id"] == "file.export_step"
+    assert captured[-1][1]["params"]["ap242_edition"] == 2  # type: ignore[index]
+
+    # Compact changes diff formatting
+    diff = _format_changes(
+        {"a": {"volume_mm3": 100.0, "closed": True}},
+        {
+            "a": {"volume_mm3": 80.0, "closed": True},
+            "b": {"volume_mm3": 25.0, "closed": True},
+        },
+    )
+    assert "~ a: 80.00 mm^3 (delta -20.00 mm^3) (closed)" in diff
+    assert "+ b: 25.00 mm^3 (closed)" in diff
+    del recorded_cmds
 
 
 def test_mcp_tool_errors_are_not_treated_as_success() -> None:

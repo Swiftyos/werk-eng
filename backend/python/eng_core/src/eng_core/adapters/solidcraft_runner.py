@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import contextlib
 import importlib.util
+import io
 import json
 import math
 import struct
@@ -22,9 +23,27 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from pint import UnitRegistry
 from solidcraft import find_cli
+from solidcraft._encode import plain as _sc_plain
+from solidcraft._generated.commands import Commands as _SolidCraftCommands
+from solidcraft._session import COMMAND_NULLABLE as _SC_COMMAND_NULLABLE
+from solidcraft._session import _arguments as _sc_arguments
 
 ureg = UnitRegistry()
 T = TypeVar("T")
+
+_BOOLEAN_RETRY_MARKERS = (
+    "boolean retry",
+    "temporary coincident-face separation",
+    "tool displacement",
+)
+
+_NAME_CREATING_COMMANDS = frozenset({
+    "sketch.create",
+    "sketch.new",
+    "component.create",
+    "component.new",
+    "joint.create",
+})
 
 
 class SolidCraftMcpTransportError(RuntimeError):
@@ -35,16 +54,106 @@ class SolidCraftMcpTimeoutError(SolidCraftMcpTransportError):
     """An MCP operation exceeded its configured timeout."""
 
 
+class SolidCraftNameCollisionError(ValueError):
+    """A duplicate SolidCraft body, sketch, or feature name was claimed."""
+
+
+class SolidCraftBooleanRetryError(RuntimeError):
+    """SolidCraft reported a silent Boolean retry warning in strict mode."""
+
+
 def _json_value(value: Any) -> Any:
     if hasattr(value, "magnitude") and hasattr(value, "units"):
-        return {"value": value.magnitude, "unit": str(value.units)}
+        return {"value": float(value.magnitude), "unit": str(value.units)}
     if isinstance(value, Path):
         return str(value)
     if isinstance(value, dict):
         return {str(key): _json_value(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_json_value(item) for item in value]
+    if hasattr(value, "tolist") and callable(value.tolist):
+        return _sc_plain(value)
     return value
+
+
+def _command_param_value(value: Any) -> Any:
+    """Convert Pint Quantities to mm/deg scalars for SolidCraft commands, preserving arrays."""
+    if hasattr(value, "magnitude") and hasattr(value, "units"):
+        try:
+            return float(value.to("mm").magnitude)
+        except Exception:
+            try:
+                return float(value.to("deg").magnitude)
+            except Exception:
+                return float(value.magnitude)
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, dict):
+        return {str(key): _command_param_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_command_param_value(item) for item in value]
+    return value
+
+
+def _extract_boolean_retry_warnings(payload: Any) -> list[str]:
+    """Walk a structured MCP response for SolidCraft Boolean retry warnings."""
+    found: list[str] = []
+
+    def _walk(node: Any) -> None:
+        if isinstance(node, str):
+            lower = node.lower()
+            if any(marker in lower for marker in _BOOLEAN_RETRY_MARKERS):
+                found.append(node)
+        elif isinstance(node, dict):
+            for val in node.values():
+                _walk(val)
+        elif isinstance(node, (list, tuple)):
+            for item in node:
+                _walk(item)
+
+    _walk(payload)
+    return found
+
+
+def _body_snapshot(measure: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    snapshot: dict[str, dict[str, Any]] = {}
+    bodies = measure.get("bodies")
+    if not isinstance(bodies, list):
+        return snapshot
+    for idx, body in enumerate(bodies):
+        if not isinstance(body, dict):
+            continue
+        name = str(body.get("name") or f"body_{idx}")
+        snapshot[name] = {
+            "volume_mm3": body.get("volume_mm3"),
+            "area_mm2": body.get("area_mm2"),
+            "closed": body.get("closed"),
+            "bbox": body.get("bbox"),
+            "faces": body.get("faces"),
+        }
+    return snapshot
+
+
+def _format_changes(
+    before: dict[str, dict[str, Any]], after: dict[str, dict[str, Any]]
+) -> str:
+    lines: list[str] = []
+    for name, info in after.items():
+        vol = info.get("volume_mm3")
+        vol_s = f"{float(vol):.2f} mm^3" if isinstance(vol, (int, float)) else "?"
+        closed_s = "closed" if info.get("closed") is True else "OPEN"
+        if name not in before:
+            lines.append(f"+ {name}: {vol_s} ({closed_s})")
+        elif before[name] != info:
+            prev_vol = before[name].get("volume_mm3")
+            delta_s = ""
+            if isinstance(vol, (int, float)) and isinstance(prev_vol, (int, float)):
+                delta_s = f" (delta {float(vol) - float(prev_vol):+.2f} mm^3)"
+            lines.append(f"~ {name}: {vol_s}{delta_s} ({closed_s})")
+    for name in before:
+        if name not in after:
+            lines.append(f"- {name}")
+    return "\n".join(lines) if lines else "(no body changes)"
 
 
 def _decode_value(value: Any) -> Any:
@@ -154,15 +263,20 @@ def _allowed_paths(paths: Iterable[Path]) -> list[Path]:
     return resolved_paths
 
 
-def _mcp_arguments(allowed_paths: Iterable[Path]) -> list[str]:
+def _mcp_arguments(
+    allowed_paths: Iterable[Path], *, all_tools: bool = False
+) -> list[str]:
     arguments = [
         "mcp",
         "--headless",
         "--structured",
-        "--all-tools",
+    ]
+    if all_tools:
+        arguments.append("--all-tools")
+    arguments.extend([
         "--param-check",
         "strict",
-    ]
+    ])
     for path in _allowed_paths(allowed_paths):
         arguments.extend(["--allow-path", str(path)])
     arguments.append("--require-allow-path")
@@ -170,7 +284,7 @@ def _mcp_arguments(allowed_paths: Iterable[Path]) -> list[str]:
 
 
 class SolidCraftMcpSession:
-    """One persistent headless MCP connection with a synchronous script facade."""
+    """One persistent headless MCP connection with a typed synchronous script facade."""
 
     def __init__(
         self,
@@ -179,17 +293,28 @@ class SolidCraftMcpSession:
         *,
         cwd: str | Path | None = None,
         probe_contracts: bool = True,
+        all_tools: bool = False,
+        strict_names: bool = True,
+        fail_on_boolean_retry: bool = False,
     ) -> None:
         self._allowed_paths = _allowed_paths(allowed_paths)
         self._timeout = timeout
         self._cwd = Path(cwd).expanduser().resolve() if cwd is not None else None
         self._probe_contracts = probe_contracts
+        self._all_tools = all_tools
+        self._strict_names = strict_names
+        self._fail_on_boolean_retry = fail_on_boolean_retry
+        self._claimed_body_names: set[str] = set()
+        self._claimed_named_entities: dict[str, set[str]] = {}
+        self._mark: dict[str, dict[str, Any]] = {}
+        self.warnings: list[dict[str, Any]] = []
         self._stack: AsyncExitStack | None = None
         self._client: ClientSession | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._owner_thread: int | None = None
         self.server_version = ""
         self.protocol_version = ""
+        self.cmd = _SolidCraftCommands(self._typed_command)
 
     async def __aenter__(self) -> SolidCraftMcpSession:
         self._loop = asyncio.get_running_loop()
@@ -199,7 +324,7 @@ class SolidCraftMcpSession:
         try:
             server = StdioServerParameters(
                 command=str(find_cli()),
-                args=_mcp_arguments(self._allowed_paths),
+                args=_mcp_arguments(self._allowed_paths, all_tools=self._all_tools),
                 cwd=str(self._cwd) if self._cwd is not None else None,
             )
             read, write = await stack.enter_async_context(stdio_client(server))
@@ -255,15 +380,24 @@ class SolidCraftMcpSession:
         client = self._require_client()
         tools = await self._wait_for(client.list_tools(), "list_tools")
         names = {tool.name for tool in tools.tools}
-        required = {
-            "call_command",
-            "describe_command",
-            "export",
-            "list_commands",
-            "measure",
-            "new_design",
-            "save",
-        }
+        required = (
+            {
+                "call_command",
+                "describe_command",
+                "export",
+                "list_commands",
+                "measure",
+                "new_design",
+                "save",
+            }
+            if self._all_tools
+            else {
+                "batch",
+                "call_command",
+                "measure",
+                "run_script",
+            }
+        )
         missing = sorted(required - names)
         if missing:
             raise RuntimeError(
@@ -329,17 +463,73 @@ class SolidCraftMcpSession:
             raise RuntimeError(f"SolidCraft MCP {name} returned a non-object result")
         return payload
 
+    def _reset_guards(self) -> None:
+        self._claimed_body_names.clear()
+        self._claimed_named_entities.clear()
+        self._mark = {}
+        self.warnings.clear()
+
+    def _check_name_collisions(self, command: str, params: dict[str, Any]) -> None:
+        if not self._strict_names:
+            return
+        body_name = params.get("body_name")
+        if isinstance(body_name, str) and body_name.strip():
+            key = body_name.strip()
+            if key in self._claimed_body_names:
+                raise SolidCraftNameCollisionError(
+                    f"Duplicate SolidCraft body_name {key!r} in {command}; "
+                    "use unique body names to avoid silent renaming"
+                )
+            self._claimed_body_names.add(key)
+        body_names = params.get("body_names")
+        if isinstance(body_names, (list, tuple)):
+            for item in body_names:
+                if isinstance(item, str) and item.strip():
+                    key = item.strip()
+                    if key in self._claimed_body_names:
+                        raise SolidCraftNameCollisionError(
+                            f"Duplicate SolidCraft body_name {key!r} in {command}; "
+                            "use unique body names to avoid silent renaming"
+                        )
+                    self._claimed_body_names.add(key)
+        if command in _NAME_CREATING_COMMANDS:
+            entity_name = params.get("name")
+            if isinstance(entity_name, str) and entity_name.strip():
+                namespace = command.split(".", 1)[0]
+                bucket = self._claimed_named_entities.setdefault(namespace, set())
+                key = entity_name.strip()
+                if key in bucket:
+                    raise SolidCraftNameCollisionError(
+                        f"Duplicate SolidCraft {namespace} name {key!r} in {command}; "
+                        "duplicate names silently resolve to the first match"
+                    )
+                bucket.add(key)
+
+    def _record_warnings(self, source: str, payload: Any) -> None:
+        for message in _extract_boolean_retry_warnings(payload):
+            entry = {"kind": "boolean_retry", "source": source, "message": message}
+            self.warnings.append(entry)
+            if self._fail_on_boolean_retry:
+                raise SolidCraftBooleanRetryError(
+                    f"SolidCraft {source} triggered Boolean retry warning: {message}"
+                )
+
     async def new_design(self, name: str) -> None:
+        self._reset_guards()
         await self._object_tool("new_design", {"name": name})
 
     async def call_command(
         self, command: str, params: dict[str, Any] | None = None
     ) -> dict[str, Any]:
+        encoded = _json_value(params or {})
+        self._check_name_collisions(command, encoded)
         try:
-            return await self._object_tool(
+            payload = await self._object_tool(
                 "call_command",
-                {"id": command, "params": _json_value(params or {})},
+                {"id": command, "params": encoded},
             )
+            self._record_warnings(command, payload)
+            return payload
         except SolidCraftMcpTimeoutError as exc:
             raise SolidCraftMcpTimeoutError(
                 f"SolidCraft MCP call_command({command!r}) timed out: {exc}"
@@ -348,21 +538,32 @@ class SolidCraftMcpSession:
             raise SolidCraftMcpTransportError(
                 f"SolidCraft MCP call_command({command!r}) transport error: {exc}"
             ) from exc
+        except (SolidCraftNameCollisionError, SolidCraftBooleanRetryError):
+            raise
         except Exception as exc:
             raise RuntimeError(
                 f"SolidCraft MCP call_command({command!r}) failed: {exc}"
             ) from exc
 
-    async def measure_async(self) -> dict[str, Any]:
-        return await self._object_tool("measure", {})
+    async def measure_async(
+        self, *, summary: bool = False, body: str | None = None
+    ) -> dict[str, Any]:
+        args: dict[str, Any] = {}
+        if summary:
+            args["summary"] = True
+        if body is not None:
+            args["body"] = body
+        return await self._object_tool("measure", args)
 
     async def save(self, path: Path) -> dict[str, Any]:
         return await self._object_tool("save", {"path": str(path.resolve())})
 
-    async def export_step(self, path: Path) -> dict[str, Any]:
+    async def export_step(
+        self, path: Path, *, ap242_edition: int = 2
+    ) -> dict[str, Any]:
         return await self.call_command(
             "file.export_step",
-            {"path": str(path.resolve()), "ap242_edition": 1},
+            {"path": str(path.resolve()), "ap242_edition": ap242_edition},
         )
 
     async def export_stl(self, path: Path, quality: str = "finest") -> dict[str, Any]:
@@ -416,14 +617,178 @@ class SolidCraftMcpSession:
             future.cancel()
             raise
 
+    def _typed_command(
+        self, command: str, params: dict[str, Any], extra: dict[str, Any]
+    ) -> dict[str, Any]:
+        cleaned = {k: _command_param_value(v) for k, v in params.items()}
+        cleaned_extra = {k: _command_param_value(v) for k, v in extra.items()}
+        merged = _sc_arguments(
+            cleaned, cleaned_extra, _SC_COMMAND_NULLABLE.get(command, ())
+        )
+        return self._submit(self.call_command(command, merged))
+
     def call(self, command: str, **params: Any) -> dict[str, Any]:
         """Project-script compatibility facade over checked MCP call_command."""
-        return self._submit(self.call_command(command, params))
+        cleaned = {k: _command_param_value(v) for k, v in params.items()}
+        return self._submit(self.call_command(command, cleaned))
 
-    def measure(self, summary: bool = False) -> dict[str, Any]:
-        """Measure through MCP; the MCP tool always returns its full summary."""
-        del summary
-        return self._submit(self.measure_async())
+    def batch(
+        self,
+        steps: list[dict[str, Any]],
+        *,
+        rollback: bool = True,
+        dry_run: bool = False,
+        expect: dict[str, Any] | None = None,
+        report: bool = False,
+    ) -> dict[str, Any]:
+        """Execute a transactional batch of SolidCraft commands in one MCP round-trip."""
+        args: dict[str, Any] = {
+            "steps": _json_value(steps),
+            "rollback": rollback,
+            "dry_run": dry_run,
+            "report": report,
+        }
+        if expect is not None:
+            args["expect"] = _json_value(expect)
+        payload = self._submit(self._object_tool("batch", args))
+        self._record_warnings("batch", payload)
+        return payload
+
+    def run_script(
+        self,
+        script: str,
+        *,
+        dry_run: bool = False,
+        steps: bool = False,
+        rollback_on_read_error: bool = True,
+    ) -> dict[str, Any]:
+        """Execute a sandboxed TypeScript Code Mode script inside SolidCraft MCP."""
+        args: dict[str, Any] = {
+            "script": script,
+            "dry_run": dry_run,
+            "steps": steps,
+            "rollback_on_read_error": rollback_on_read_error,
+        }
+        payload = self._submit(self._object_tool("run_script", args))
+        self._record_warnings("run_script", payload)
+        return payload
+
+    def measure(
+        self, summary: bool = False, *, body: str | None = None
+    ) -> dict[str, Any]:
+        """Measure bodies through MCP, supporting v0.78 summary and single-body filters."""
+        return self._submit(self.measure_async(summary=summary, body=body))
+
+    def body_topology(self, body: str | None = None) -> dict[str, Any]:
+        """Inspect B-rep faces, normals, cylinders, and edges."""
+        args: dict[str, Any] = {}
+        if body is not None:
+            args["body"] = body
+        return self._submit(self._object_tool("body_topology", args))
+
+    def inspect_design(self) -> dict[str, Any]:
+        """Inspect timeline features, sketches, joints, parameters, and bodies."""
+        return self._submit(self._object_tool("inspect_design", {}))
+
+    def screenshot(
+        self,
+        path: str | Path | None = None,
+        *,
+        view: str | None = None,
+        width: int | None = None,
+        height: int | None = None,
+    ) -> Any:
+        """Capture a headless viewport screenshot."""
+        args: dict[str, Any] = {}
+        if path is not None:
+            args["path"] = str(Path(path).resolve())
+        if view is not None:
+            args["view"] = view
+        if width is not None:
+            args["width"] = width
+        if height is not None:
+            args["height"] = height
+        return self._submit(self._call_tool("screenshot", args))
+
+    def checkpoint(self, name: str) -> dict[str, Any]:
+        """Save a named rollback checkpoint in the active session."""
+        return self._submit(self._object_tool("checkpoint", {"name": name}))
+
+    def restore_checkpoint(self, name: str) -> dict[str, Any]:
+        """Restore a previously saved named checkpoint."""
+        return self._submit(self._object_tool("restore_checkpoint", {"name": name}))
+
+    def check_parameters(self, cases: list[dict[str, Any]]) -> dict[str, Any]:
+        """Test parameter sweep variants and roll back to the current design."""
+        return self._submit(
+            self._object_tool("check_parameters", {"cases": _json_value(cases)})
+        )
+
+    def find_commands(self, query: str, *, limit: int = 15) -> dict[str, Any]:
+        """Search SolidCraft's command registry by keyword."""
+        return self._submit(
+            self._object_tool("find_commands", {"query": query, "limit": limit})
+        )
+
+    def describe_command(self, command: str) -> dict[str, Any]:
+        """Return the JSON schema for a SolidCraft command."""
+        return self._submit(
+            self._object_tool("describe_command", {"id": command})
+        )
+
+    def mark(self) -> dict[str, dict[str, Any]]:
+        """Snapshot current bodies as the baseline for subsequent changes() diffs."""
+        self._mark = _body_snapshot(self.measure())
+        return dict(self._mark)
+
+    def changes(self, since: dict[str, dict[str, Any]] | None = None) -> str:
+        """Return a compact +/-/~ summary of body changes since mark() or session start."""
+        baseline = since if since is not None else self._mark
+        current = _body_snapshot(self.measure())
+        return _format_changes(baseline, current)
+
+    def assert_closed(self) -> dict[str, Any]:
+        """Assert that at least one body exists and all bodies are closed positive solids."""
+        measurement = self.measure()
+        bodies = measurement.get("bodies")
+        if not isinstance(bodies, list) or not bodies:
+            raise AssertionError("SolidCraft design contains no bodies")
+        for body in bodies:
+            if not isinstance(body, dict) or body.get("closed") is not True:
+                name = body.get("name") if isinstance(body, dict) else None
+                raise AssertionError(f"SolidCraft body {name!r} is not closed")
+        total = measurement.get("total")
+        if isinstance(total, dict) and total.get("open_bodies_skipped", 0):
+            raise AssertionError("SolidCraft measurement skipped open bodies")
+        return measurement
+
+    def assert_volume(
+        self,
+        expected_mm3: float,
+        *,
+        body: str | None = None,
+        rel_tol: float = 0.01,
+    ) -> float:
+        """Assert that measured volume matches an analytic estimate within rel_tol."""
+        if expected_mm3 <= 0 or not math.isfinite(expected_mm3):
+            raise ValueError("expected_mm3 must be a positive finite number")
+        measurement = self.measure(body=body)
+        if body is not None:
+            bodies = measurement.get("bodies") or []
+            matched = [b for b in bodies if isinstance(b, dict) and b.get("name") == body]
+            if not matched:
+                raise AssertionError(f"Body {body!r} not found in SolidCraft measurement")
+            actual = float(matched[0]["volume_mm3"])
+        else:
+            actual = float(measurement["total"]["volume_mm3"])
+        rel_err = abs(actual - expected_mm3) / expected_mm3
+        if rel_err > rel_tol:
+            label = f"body {body!r}" if body is not None else "total design"
+            raise AssertionError(
+                f"Volume mismatch for {label}: measured {actual:.4f} mm^3 vs "
+                f"expected {expected_mm3:.4f} mm^3 (rel_err={rel_err:.4%} > {rel_tol:.4%})"
+            )
+        return actual
 
 
 async def _save_and_export(design: SolidCraftMcpSession, step_path: Path) -> Path:
@@ -781,6 +1146,7 @@ async def _build_async(request: dict[str, Any]) -> dict[str, Any]:
             "stl_path": str(stl_path) if stl_path.is_file() else None,
             "solidcraft_version": design.server_version,
             "solidcraft_mcp_protocol": design.protocol_version,
+            "warnings": list(design.warnings),
         }
 
 
@@ -917,6 +1283,110 @@ def _assemble(request: dict[str, Any]) -> dict[str, Any]:
     return asyncio.run(_assemble_async(request))
 
 
+def _resolve_confined_output(project_dir: Path, raw_path: str) -> Path:
+    candidate = Path(raw_path).expanduser()
+    resolved = candidate.resolve() if candidate.is_absolute() else (project_dir / candidate).resolve()
+    try:
+        resolved.relative_to(project_dir)
+    except ValueError as exc:
+        raise ValueError(
+            f"Output path must stay inside project root {project_dir}: {resolved}"
+        ) from exc
+    resolved.parent.mkdir(parents=True, exist_ok=True)
+    return resolved
+
+
+async def _run_python_async(request: dict[str, Any]) -> dict[str, Any]:
+    project_dir = Path(str(request["project_dir"])).expanduser().resolve()
+    if not project_dir.is_dir():
+        raise ValueError(f"project_dir is not an existing directory: {project_dir}")
+    code = request.get("code")
+    script_path = request.get("script_path")
+    if bool(code) == bool(script_path):
+        raise ValueError("Provide exactly one of 'code' or 'script_path'")
+    timeout = float(request.get("timeout", 120.0))
+    design_name = str(request.get("design_name") or "interactive")
+    parameters = _decode_parameters(dict(request.get("parameters") or {}))
+    strict_names = bool(request.get("strict_names", True))
+    fail_on_boolean_retry = bool(request.get("fail_on_boolean_retry", False))
+
+    async with SolidCraftMcpSession(
+        [project_dir],
+        timeout,
+        cwd=project_dir,
+        probe_contracts=False,
+        strict_names=strict_names,
+        fail_on_boolean_retry=fail_on_boolean_retry,
+    ) as design:
+        await design.new_design(design_name)
+
+        def _exec_worker() -> dict[str, Any]:
+            stdout_buf = io.StringIO()
+            with contextlib.redirect_stdout(stdout_buf):
+                if isinstance(code, str) and code:
+                    ns: dict[str, Any] = {
+                        "__name__": "__solidcraft_script__",
+                        "design": design,
+                        "parameters": parameters,
+                        "project_dir": project_dir,
+                    }
+                    exec(compile(code, "<solidcraft_python>", "exec"), ns)
+                else:
+                    resolved = _resolve_confined_output(project_dir, str(script_path))
+                    entrypoint = str(request.get("entrypoint") or "build")
+                    fn = _load_entrypoint(resolved, entrypoint)
+                    _run_user_entrypoint(fn, parameters, design, {})
+            return {
+                "stdout": stdout_buf.getvalue(),
+                "changes": design.changes(),
+            }
+
+        exec_result = await asyncio.to_thread(_exec_worker)
+        measure = await design.measure_async(summary=True)
+
+        preview_glb_path: str | None = None
+        if request.get("export_preview"):
+            preview_target = _resolve_confined_output(
+                project_dir,
+                str(request.get("preview_path") or ".engbench_preview/live_preview.glb"),
+            )
+            await design.export_glb(
+                preview_target, quality=str(request.get("preview_quality") or "fine")
+            )
+            preview_glb_path = str(preview_target)
+
+        step_out: str | None = None
+        if request.get("export_step_path"):
+            step_target = _resolve_confined_output(project_dir, str(request["export_step_path"]))
+            await design.export_step(step_target)
+            step_out = str(step_target)
+
+        design_out: str | None = None
+        if request.get("save_design_path"):
+            design_target = _resolve_confined_output(project_dir, str(request["save_design_path"]))
+            await design.save(design_target)
+            design_out = str(design_target)
+
+        return {
+            "ok": True,
+            "operation": "run_python",
+            "project_path": str(project_dir),
+            "stdout": exec_result["stdout"],
+            "changes": exec_result["changes"],
+            "measure": measure,
+            "warnings": list(design.warnings),
+            "preview_glb_path": preview_glb_path,
+            "step_path": step_out,
+            "design_path": design_out,
+            "solidcraft_version": design.server_version,
+            "solidcraft_mcp_protocol": design.protocol_version,
+        }
+
+
+def _run_python(request: dict[str, Any]) -> dict[str, Any]:
+    return asyncio.run(_run_python_async(request))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--request", required=True, type=Path)
@@ -928,6 +1398,8 @@ def main() -> int:
             result = _build(request)
         elif operation == "assemble":
             result = _assemble(request)
+        elif operation == "run_python":
+            result = _run_python(request)
         else:
             raise ValueError(f"Unknown SolidCraft runner operation: {operation!r}")
     except Exception as exc:

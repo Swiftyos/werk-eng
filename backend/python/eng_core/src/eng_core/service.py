@@ -214,6 +214,48 @@ class EngineeringService:
             self._cad_project_source, tool_name, arguments
         )
 
+    def cad_mcp_session_status(self) -> dict[str, Any]:
+        """Return warm CAD MCP session status for this project without starting one."""
+        return self._cad_mcp_pool.session_status(self._cad_project_source)
+
+    def cad_mcp_export_preview(
+        self,
+        *,
+        output_path: str | Path | None = None,
+        quality: str = "fine",
+    ) -> dict[str, Any]:
+        """Export a live GLB preview from the project's warm CAD MCP session."""
+        return self._cad_mcp_pool.export_preview(
+            self._cad_project_source, output_path=output_path, quality=quality
+        )
+
+    def cad_mcp_run_python(
+        self,
+        *,
+        code: str | None = None,
+        script_path: str | Path | None = None,
+        entrypoint: str = "build",
+        parameters: dict[str, Any] | None = None,
+        reset_design: bool = False,
+        design_name: str = "interactive",
+        export_preview: bool = False,
+        preview_path: str | Path | None = None,
+        preview_quality: str = "fine",
+    ) -> dict[str, Any]:
+        """Execute a Python SolidCraft script against this project's warm CAD session."""
+        return self._cad_mcp_pool.run_python(
+            self._cad_project_source,
+            code=code,
+            script_path=script_path,
+            entrypoint=entrypoint,
+            parameters=parameters,
+            reset_design=reset_design,
+            design_name=design_name,
+            export_preview=export_preview,
+            preview_path=preview_path,
+            preview_quality=preview_quality,
+        )
+
     def close_cad_mcp(self) -> None:
         """Explicitly close this project's persistent generic CAD MCP session."""
         self._cad_mcp_pool.close(self._cad_project_source)
