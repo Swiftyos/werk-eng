@@ -28,8 +28,11 @@ from eng_core.adapters.cfd_adapter import CfdAdapter
 from eng_core.adapters.gmsh_adapter import MeshingAdapter, parse_msh_stats
 from eng_core.adapters.kicad_adapter import (
     PcbDesignAdapter,
+    extract_kicad_drc_diagnostics,
+    extract_kicad_erc_diagnostics,
     parse_kicad_drc,
     parse_kicad_erc,
+    summarize_kicad_diagnostics,
 )
 from eng_core.adapters.mdo_adapter import (
     MDOAdapter,
@@ -170,6 +173,7 @@ def test_registry_contains_all_21_adapters_and_probes_cleanly() -> None:
         "pcb_design",
         "pcb_dfm",
         "circuit_sim",
+        "wiring_harness",
         "rf_network",
         "electromagnetics",
         "antenna_analysis",
@@ -179,7 +183,7 @@ def test_registry_contains_all_21_adapters_and_probes_cleanly() -> None:
     }
     assert set(reg.names()) == expected
     probed = reg.probe_all(backend="auto")
-    assert len(probed) == 21
+    assert len(probed) == 22
     for entry in probed:
         assert {
             "adapter",
@@ -667,6 +671,91 @@ def test_kicad_parsers_and_unavailable(tmp_path: Path) -> None:
     assert (proj / "runs/test_run/stage/sym-lib-table").read_text(
         encoding="utf-8"
     ) == "(sym_lib_table)\n"
+
+
+def test_kicad_structured_diagnostics_and_capping() -> None:
+    erc_diag = extract_kicad_erc_diagnostics(
+        {
+            "sheets": [
+                {
+                    "path": "/power/",
+                    "violations": [
+                        {
+                            "type": "pin_not_connected",
+                            "severity": "error",
+                            "description": "Pin not connected",
+                            "items": [
+                                {
+                                    "description": "Pin 3 (SDA) [I2C_SDA] of U1",
+                                    "pos": {"x": 127.0, "y": 88.9},
+                                }
+                            ],
+                        },
+                        {
+                            "type": "label_dangling",
+                            "severity": "warning",
+                            "description": "Excluded warning",
+                            "excluded": True,
+                        },
+                    ],
+                }
+            ]
+        }
+    )
+    assert len(erc_diag) == 1
+    assert erc_diag[0]["source"] == "erc"
+    assert erc_diag[0]["sheet"] == "/power/"
+    assert erc_diag[0]["items"][0]["net"] == "I2C_SDA"
+    assert erc_diag[0]["items"][0]["pos_mm"] == {"x": 127.0, "y": 88.9}
+
+    drc_diag = extract_kicad_drc_diagnostics(
+        {
+            "violations": [
+                {
+                    "type": "silk_over_copper",
+                    "severity": "warning",
+                    "description": "Silkscreen clipped",
+                    "items": [{"description": "Reference R1 on F.SilkS"}],
+                },
+                {
+                    "type": "clearance",
+                    "severity": "error",
+                    "description": "Clearance violation",
+                    "items": [
+                        {
+                            "description": "Track [GND] on F.Cu, length 4.2 mm",
+                            "pos": {"x": 45.2, "y": 12.8},
+                        }
+                    ],
+                },
+            ],
+            "unconnected_items": [
+                {
+                    "type": "unconnected_items",
+                    "severity": "error",
+                    "description": "Missing connection",
+                    "items": [
+                        {"description": "Pad 1 [3V3] of C2 on F.Cu", "pos": {"x": 10.0, "y": 20.0}}
+                    ],
+                }
+            ],
+        }
+    )
+    summary = summarize_kicad_diagnostics([*erc_diag, *drc_diag], max_items=2)
+    assert summary["diagnostics_total"] == 4
+    assert summary["diagnostics_truncated"] is True
+    assert len(summary["diagnostics"]) == 2
+    # Errors are sorted before warnings
+    assert all(d["severity"] == "error" for d in summary["diagnostics"])
+    assert summary["diagnostics_by_type"] == {
+        "clearance": 1,
+        "pin_not_connected": 1,
+        "unconnected_items": 1,
+        "silk_over_copper": 1,
+    }
+    clearance = next(d for d in drc_diag if d["type"] == "clearance")
+    assert clearance["items"][0]["net"] == "GND"
+    assert clearance["items"][0]["layer"] == "F.Cu"
 
 
 @pytest.mark.skipif(

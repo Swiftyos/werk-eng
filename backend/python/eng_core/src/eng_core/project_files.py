@@ -13,6 +13,36 @@ from .spine import dump_spine, sha256_bytes, validate_project, validate_spine
 from .sqlite_store import SqliteProjectStore
 
 MAX_SOURCE_BYTES = 1024 * 1024
+MAX_PROJECT_FILE_BYTES = 4 * 1024 * 1024
+
+ALLOWED_PROJECT_FILE_ROOTS = frozenset(
+    {"scripts", "electronics", "wiring", "sim", "kicad"}
+)
+ALLOWED_PROJECT_FILE_EXTENSIONS = frozenset(
+    {
+        ".py",
+        ".kicad_sch",
+        ".kicad_pcb",
+        ".kicad_pro",
+        ".kicad_dru",
+        ".kicad_sym",
+        ".kicad_mod",
+        ".cir",
+        ".sp",
+        ".spice",
+        ".s1p",
+        ".s2p",
+        ".nec",
+        ".ato",
+        ".yml",
+        ".yaml",
+        ".csv",
+        ".json",
+        ".dsn",
+        ".ses",
+    }
+)
+ALLOWED_PROJECT_FILENAMES = frozenset({"sym-lib-table", "fp-lib-table"})
 
 
 def _absolute_path(value: str | Path) -> Path:
@@ -171,6 +201,42 @@ def _source_relative_path(value: str) -> PurePosixPath:
     return relative
 
 
+def _project_file_relative_path(value: str) -> PurePosixPath:
+    if not isinstance(value, str) or not value:
+        raise ValueError("File path must be a nonempty project-relative string")
+    if "\\" in value:
+        raise ValueError("File path must not contain backslashes")
+    if "\x00" in value:
+        raise ValueError("File path must not contain NUL")
+    if value.startswith("/") or PurePosixPath(value).is_absolute():
+        raise ValueError("File path must be relative")
+
+    components = value.split("/")
+    if ".." in components:
+        raise ValueError("File path traversal is not allowed")
+    if any(not component for component in components):
+        raise ValueError("File path contains an empty component")
+    if any(component.startswith(".") for component in components):
+        raise ValueError("Hidden file path components are not allowed")
+    if "__pycache__" in components:
+        raise ValueError("__pycache__ file path components are not allowed")
+    if len(components) < 2 or components[0] not in ALLOWED_PROJECT_FILE_ROOTS:
+        allowed_roots = ", ".join(sorted(ALLOWED_PROJECT_FILE_ROOTS))
+        raise ValueError(
+            f"Project file writes are allowed only below: {allowed_roots}"
+        )
+
+    relative = PurePosixPath(*components)
+    if (
+        relative.name not in ALLOWED_PROJECT_FILENAMES
+        and relative.suffix.lower() not in ALLOWED_PROJECT_FILE_EXTENSIONS
+    ):
+        raise ValueError(
+            f"Unsupported project file extension {relative.suffix!r} for {relative.as_posix()}"
+        )
+    return relative
+
+
 def _check_source_parents(root: Path, relative: PurePosixPath) -> tuple[Path, bool]:
     current = root
     parents_exist = True
@@ -204,22 +270,22 @@ def _create_source_parents(root: Path, relative: PurePosixPath) -> Path:
     return current
 
 
-def write_source(
+def _write_validated_file(
     project_path: str | Path,
-    path: str,
+    relative: PurePosixPath,
     content: str,
-    expected_sha256: str | None = None,
+    expected_sha256: str | None,
+    *,
+    max_bytes: int,
 ) -> dict[str, Any]:
-    """Atomically create or hash-concurrency-check a project Python source file."""
-    relative = _source_relative_path(path)
     if not isinstance(content, str):
         raise ValueError("Source content must be a UTF-8 string")
     try:
         payload = content.encode("utf-8")
     except UnicodeEncodeError:
         raise ValueError("Source content must be valid UTF-8") from None
-    if len(payload) > MAX_SOURCE_BYTES:
-        raise ValueError(f"Source content exceeds the {MAX_SOURCE_BYTES}-byte limit")
+    if len(payload) > max_bytes:
+        raise ValueError(f"Source content exceeds the {max_bytes}-byte limit")
 
     supplied_root = _absolute_path(project_path)
     _require_real_directory(supplied_root, "Project root")
@@ -293,3 +359,37 @@ def write_source(
         "byte_count": len(payload),
         "created": created,
     }
+
+
+def write_source(
+    project_path: str | Path,
+    path: str,
+    content: str,
+    expected_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Atomically create or hash-concurrency-check a project Python source file."""
+    relative = _source_relative_path(path)
+    return _write_validated_file(
+        project_path,
+        relative,
+        content,
+        expected_sha256,
+        max_bytes=MAX_SOURCE_BYTES,
+    )
+
+
+def write_project_file(
+    project_path: str | Path,
+    path: str,
+    content: str,
+    expected_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Atomically create or hash-concurrency-check an engineering/electronics project file."""
+    relative = _project_file_relative_path(path)
+    return _write_validated_file(
+        project_path,
+        relative,
+        content,
+        expected_sha256,
+        max_bytes=MAX_PROJECT_FILE_BYTES,
+    )

@@ -235,13 +235,31 @@ def compute_receiver_cascade(
     f_total = 0.0
     inv_iip3_mw = 0.0
 
+    allowed_stage_keys = {
+        "name",
+        "gain",
+        "gain_db",
+        "noise_figure",
+        "nf_db",
+        "iip3",
+        "iip3_dbm",
+        "description",
+    }
     for idx, stage in enumerate(stages):
         if not isinstance(stage, dict):
             raise AdapterError(
                 f"Receiver cascade stage[{idx}] must be an object, got {type(stage).__name__}."
             )
-        g_db = _to_db(stage.get("gain", {"value": 0.0, "unit": "dB"}))
-        nf_db = _to_db(stage.get("noise_figure", {"value": 0.0, "unit": "dB"}))
+        unknown_keys = sorted(set(stage.keys()) - allowed_stage_keys)
+        if unknown_keys:
+            raise AdapterError(
+                f"Receiver cascade stage[{idx}] has unrecognized key(s) {unknown_keys}; "
+                f"allowed: {sorted(allowed_stage_keys)}."
+            )
+        raw_gain = stage.get("gain") if "gain" in stage else stage.get("gain_db", {"value": 0.0, "unit": "dB"})
+        raw_nf = stage.get("noise_figure") if "noise_figure" in stage else stage.get("nf_db", {"value": 0.0, "unit": "dB"})
+        g_db = float(raw_gain) if isinstance(raw_gain, (int, float)) else _to_db(raw_gain)
+        nf_db = float(raw_nf) if isinstance(raw_nf, (int, float)) else _to_db(raw_nf)
         g_lin = 10.0 ** (g_db / 10.0)
         f_lin = 10.0 ** (nf_db / 10.0)
         if idx == 0:
@@ -249,8 +267,9 @@ def compute_receiver_cascade(
         else:
             f_total += (f_lin - 1.0) / max(cum_gain_lin, 1e-12)
 
-        if "iip3" in stage:
-            iip3_dbm = _to_dbm(stage["iip3"])
+        raw_iip3 = stage.get("iip3") if "iip3" in stage else stage.get("iip3_dbm")
+        if raw_iip3 is not None:
+            iip3_dbm = float(raw_iip3) if isinstance(raw_iip3, (int, float)) else _to_dbm(raw_iip3)
             iip3_mw = 10.0 ** (iip3_dbm / 10.0)
             inv_iip3_mw += cum_gain_lin / max(iip3_mw, 1e-12)
 

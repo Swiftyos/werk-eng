@@ -113,6 +113,36 @@ class GeometryCheckAdapter:
         ):
             if optional_key in config:
                 request[optional_key] = config[optional_key]
+
+        linked_pcb_step: Path | None = None
+        if config.get("pcb_step"):
+            from .runtime import safe_project_path
+
+            cand = safe_project_path(context.project_dir, str(config["pcb_step"]))
+            if cand.is_file():
+                linked_pcb_step = cand
+        elif config.get("include_latest_pcb"):
+            runs_dir = context.project_dir / "runs"
+            if runs_dir.is_dir():
+                for run_json in sorted(runs_dir.glob("*/run.json"), reverse=True):
+                    try:
+                        rdata = json.loads(run_json.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        continue
+                    if rdata.get("adapter") != "pcb_design":
+                        continue
+                    for out_art in rdata.get("outputs", []):
+                        if isinstance(out_art, dict) and out_art.get("role") == "kicad-step":
+                            cand = context.project_dir / str(out_art.get("path", ""))
+                            if cand.is_file():
+                                linked_pcb_step = cand
+                                break
+                    if linked_pcb_step is not None:
+                        break
+        if linked_pcb_step is not None:
+            request["pcb_step"] = linked_pcb_step.resolve().relative_to(
+                context.project_dir.resolve()
+            ).as_posix()
         request_path.write_text(
             json.dumps(json_value(request), indent=2) + "\n", encoding="utf-8"
         )
@@ -182,6 +212,17 @@ class GeometryCheckAdapter:
         inputs.append(
             self._artifact(request_path, context.project_dir, "solver-request")
         )
+        if linked_pcb_step is not None:
+            inputs.append(
+                Artifact(
+                    path=linked_pcb_step.resolve()
+                    .relative_to(context.project_dir.resolve())
+                    .as_posix(),
+                    sha256=sha256_file(linked_pcb_step),
+                    media_type="application/step",
+                    role="kicad-step",
+                )
+            )
         return AdapterResult(
             metrics=metrics,
             requirement_results=results,

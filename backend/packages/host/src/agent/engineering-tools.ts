@@ -63,6 +63,7 @@ export const SOLVER_ADAPTER_IDS = [
   "pcb_design",
   "pcb_dfm",
   "circuit_sim",
+  "wiring_harness",
   "rf_network",
   "electromagnetics",
   "antenna_analysis",
@@ -505,6 +506,7 @@ interface SolverToolSpec {
   description: string;
   workshopPath?: "required" | "optional";
   parametersDescription?: string;
+  parametersSchema?: Record<string, unknown>;
   includeForceBuild?: boolean;
 }
 
@@ -582,37 +584,289 @@ const SOLVER_TOOL_SPECS: Record<SolverAdapterId, SolverToolSpec> = {
   },
   pcb_design: {
     description:
-      "Run KiCad PCB design checks (ERC, DRC, stackup/outline verification, and 3D STEP export for mechanical packaging).",
+      "Run KiCad PCB design checks (ERC, DRC, BOM, Gerbers/drill/pos, SVG, and 3D STEP export) with structured violation diagnostics.",
     parametersDescription:
-      "Optional KiCad parameters (e.g. board_path, schematic_path, export_step).",
+      "Optional KiCad parameters: schematic (.kicad_sch), pcb (.kicad_pcb), tasks (erc|drc|gerbers|drill|bom|pos|step|svg), svg_layers, max_diagnostics, timeout_seconds.",
+    parametersSchema: {
+      schematic: {
+        type: "string",
+        minLength: 1,
+        description: "Project-relative path to the KiCad schematic (.kicad_sch).",
+      },
+      pcb: {
+        type: "string",
+        minLength: 1,
+        description: "Project-relative path to the KiCad PCB layout (.kicad_pcb).",
+      },
+      tasks: {
+        type: "array",
+        items: {
+          type: "string",
+          enum: [
+            "erc",
+            "drc",
+            "gerbers",
+            "drill",
+            "bom",
+            "pos",
+            "step",
+            "svg",
+            "netlist",
+            "render",
+          ],
+        },
+        description:
+          "KiCad CLI tasks to execute. Defaults to ['erc','bom'] for schematic and ['drc','gerbers','drill','pos','svg'] for pcb.",
+      },
+      svg_layers: {
+        type: "string",
+        minLength: 1,
+        description:
+          "Comma-separated KiCad layers for SVG export (e.g. 'F.Cu,B.Cu,Edge.Cuts').",
+      },
+      max_diagnostics: {
+        type: "integer",
+        description:
+          "Maximum number of structured ERC/DRC diagnostic items returned inline (default 50).",
+      },
+      timeout_seconds: {
+        type: "number",
+        description: "Per-command execution timeout in seconds.",
+      },
+    },
   },
   pcb_dfm: {
     description:
-      "Run PCB manufacturing DFM and fabrication pack generation (KiBot: Gerbers, drill, BOM, pick-and-place, fab-limit checks).",
+      "Run PCB manufacturing DFM and fabrication preflights (KiBot: ERC/DRC, trace/space, annular ring, solder mask slivers, courtyard collisions, bench reflow fit) with structured diagnostics.",
     workshopPath: "optional",
+    parametersDescription:
+      "Optional KiBot parameters: schematic, pcb, extra_files, min_trace_width, min_clearance, min_annular_ring, min_solder_mask_sliver, max_diagnostics, timeout_seconds.",
+    parametersSchema: {
+      schematic: {
+        type: "string",
+        minLength: 1,
+        description: "Project-relative path to the KiCad schematic (.kicad_sch).",
+      },
+      pcb: {
+        type: "string",
+        minLength: 1,
+        description: "Project-relative path to the KiCad PCB layout (.kicad_pcb).",
+      },
+      extra_files: {
+        type: "array",
+        items: { type: "string", minLength: 1 },
+        description: "Additional project-relative companion files to stage for KiBot.",
+      },
+      min_trace_width: {
+        description: "Minimum copper trace width override (e.g. { value: 0.127, unit: 'mm' }).",
+      },
+      min_clearance: {
+        description: "Minimum copper clearance override (e.g. { value: 0.127, unit: 'mm' }).",
+      },
+      min_annular_ring: {
+        description: "Minimum annular ring override (e.g. { value: 0.13, unit: 'mm' }).",
+      },
+      min_solder_mask_sliver: {
+        description: "Minimum solder mask sliver override (e.g. { value: 0.1, unit: 'mm' }).",
+      },
+      max_diagnostics: {
+        type: "integer",
+        description:
+          "Maximum number of structured ERC/DRC diagnostic items returned inline (default 50).",
+      },
+      timeout_seconds: {
+        type: "number",
+        description: "Execution timeout in seconds.",
+      },
+    },
   },
   circuit_sim: {
     description:
-      "Run SPICE circuit simulation (DC operating point, AC frequency response, transient analysis) against electrical requirements.",
+      "Run SPICE circuit simulation (ngspice or Xyce: DC, AC, transient, Monte Carlo) against electrical requirements.",
     parametersDescription:
-      "Optional SPICE parameters (e.g. netlist_path, analysis, temperature).",
+      "Optional SPICE parameters: netlist (.cir path) or netlist_content (inline netlist), engine ('ngspice'|'xyce'), analysis ('dc'|'ac'|'tran'|'monte_carlo'), circuit_parameters, metric_units, timeout_seconds.",
+    parametersSchema: {
+      netlist: {
+        type: "string",
+        minLength: 1,
+        description: "Project-relative path to a SPICE netlist file (.cir/.sp).",
+      },
+      netlist_content: {
+        type: "string",
+        minLength: 1,
+        description: "Inline SPICE netlist text (used when netlist path is omitted).",
+      },
+      schematic: {
+        type: "string",
+        minLength: 1,
+        description:
+          "Optional KiCad .kicad_sch path to auto-export to SPICE via kicad-cli.",
+      },
+      extra_commands: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Optional SPICE directives (e.g. .op, .ac, .meas) appended before .end.",
+      },
+      preset: {
+        type: "string",
+        enum: ["ac_filter", "dc_bias", "tran_step"],
+        description:
+          "Optional engine-safe SPICE preset emitting valid .ac/.op/.tran + .meas directives.",
+      },
+      probe_node: {
+        type: "string",
+        description: "Node name to measure when using a SPICE preset (default 'out').",
+      },
+      engine: {
+        type: "string",
+        enum: ["ngspice", "xyce"],
+        description: "SPICE solver binary: 'ngspice' (default) or 'xyce'.",
+      },
+      analysis: {
+        type: "string",
+        enum: ["dc", "ac", "tran", "monte_carlo"],
+        description: "Analysis mode: 'dc', 'ac' (default), 'tran', or 'monte_carlo'.",
+      },
+      circuit_parameters: {
+        type: "object",
+        additionalProperties: true,
+        description:
+          "Map of .param overrides (numeric or { value, unit } Pint quantities).",
+      },
+      metric_units: {
+        type: "object",
+        additionalProperties: true,
+        description: "Optional unit overrides keyed by SPICE .meas output name.",
+      },
+      timeout_seconds: {
+        type: "number",
+        description: "Execution timeout in seconds.",
+      },
+    },
+  },
+  wiring_harness: {
+    description:
+      "Verify wiring harnesses (WireViz-compatible YAML): ampacity, voltage drop, KiCad connector pinout cross-check, workshop wire/connector/crimper stock, wiring.csv, and SVG diagram.",
+    workshopPath: "optional",
+    parametersDescription:
+      "Optional harness parameters: harness (YAML path) or harness_content, schematic (.kicad_sch for pinout cross-check), conductor_temp_c, max_voltage_drop_pct, max_diagnostics.",
+    parametersSchema: {
+      harness: {
+        type: "string",
+        minLength: 1,
+        description: "Project-relative path to a WireViz-compatible harness YAML file.",
+      },
+      harness_content: {
+        description: "Inline harness YAML string or mapping.",
+      },
+      schematic: {
+        type: "string",
+        minLength: 1,
+        description:
+          "Optional project-relative KiCad .kicad_sch path to cross-check connector pinouts and net continuity.",
+      },
+      conductor_temp_c: {
+        type: "number",
+        description: "Conductor operating temperature in C for resistance/voltage-drop (default 60).",
+      },
+      max_voltage_drop_pct: {
+        type: "number",
+        description: "Maximum allowed voltage drop percentage per rail (default 5.0).",
+      },
+      max_diagnostics: {
+        type: "integer",
+        description: "Maximum inline diagnostic items returned (default 50).",
+      },
+    },
   },
   rf_network: {
     description:
       "Run RF link budget, receiver NF/IIP3/sensitivity cascade, and Touchstone S-parameter network analysis.",
     parametersDescription:
-      "Optional RF network parameters (e.g. frequency_hz, touchstone_path, link_distance_m).",
+      "Optional RF network parameters: touchstone (.s1p/.s2p path) or touchstone_content, link_budget, cascade, frequency, distance, tx_power, tx_gain, rx_gain, stages, bandwidth, temperature, required_snr.",
+    parametersSchema: {
+      touchstone: {
+        type: "string",
+        minLength: 1,
+        description: "Project-relative path to a Touchstone .s1p or .s2p file.",
+      },
+      touchstone_content: {
+        type: "string",
+        minLength: 1,
+        description: "Inline Touchstone S-parameter text.",
+      },
+      link_budget: {
+        type: "object",
+        additionalProperties: true,
+        description: "Friis link budget config (tx_power, tx_gain, rx_gain, frequency, distance, losses).",
+      },
+      cascade: {
+        type: "object",
+        additionalProperties: true,
+        description: "Receiver cascade config (stages, bandwidth, temperature, required_snr).",
+      },
+      frequency: {
+        description: "Center frequency (e.g. { value: 2.45, unit: 'GHz' }).",
+      },
+      distance: {
+        description: "Link distance (e.g. { value: 100, unit: 'm' }).",
+      },
+    },
   },
   electromagnetics: {
     description:
       "Run 3D full-wave FDTD electromagnetic simulation (openEMS) for enclosure/PCB/battery antenna detuning and near-field coupling.",
+    parametersDescription:
+      "Optional openEMS parameters: script (project-relative Python simulation script writing openems-summary.json), timeout_seconds.",
+    parametersSchema: {
+      script: {
+        type: "string",
+        minLength: 1,
+        description:
+          "Project-relative path to the openEMS Python simulation script.",
+      },
+      timeout_seconds: {
+        type: "number",
+        description: "Execution timeout in seconds.",
+      },
+    },
     includeForceBuild: true,
   },
   antenna_analysis: {
     description:
       "Run NEC2 antenna simulation for resonant frequency, S11/VSWR, feedpoint impedance, and 3D radiation pattern/gain.",
     parametersDescription:
-      "Optional NEC2 parameters (e.g. frequency_mhz, sweep_mhz, ground_type).",
+      "Optional NEC2 parameters: nec_file (path) or antenna_type ('dipole'|'monopole'|'yagi'), frequency, wire_radius, segments, z0, timeout_seconds.",
+    parametersSchema: {
+      nec_file: {
+        type: "string",
+        minLength: 1,
+        description: "Project-relative path to a NEC2 card deck (.nec).",
+      },
+      antenna_type: {
+        type: "string",
+        enum: ["dipole", "monopole", "yagi"],
+        description: "Built-in antenna generator type when nec_file is omitted.",
+      },
+      frequency: {
+        description: "Operating frequency (e.g. { value: 2450, unit: 'MHz' }).",
+      },
+      wire_radius: {
+        description: "Wire radius (e.g. { value: 1.0, unit: 'mm' }).",
+      },
+      segments: {
+        type: "integer",
+        description: "Number of NEC2 wire segments.",
+      },
+      z0: {
+        description: "Reference impedance in ohms (default 50).",
+      },
+      timeout_seconds: {
+        type: "number",
+        description: "Execution timeout in seconds.",
+      },
+    },
   },
   materials: {
     description:
@@ -648,12 +902,20 @@ function buildSolverToolDefinition(
     properties.workshop_path = NULLABLE_WORKSHOP_PATH;
   }
   properties.backend = BACKEND;
-  properties.parameters = {
-    ...NULLABLE_OBJECT,
-    description:
-      spec.parametersDescription ??
-      `Optional ${adapter}-specific parameters object.`,
-  };
+  properties.parameters = spec.parametersSchema
+    ? {
+        ...NULLABLE_OBJECT,
+        properties: spec.parametersSchema,
+        description:
+          spec.parametersDescription ??
+          `Optional ${adapter}-specific parameters object.`,
+      }
+    : {
+        ...NULLABLE_OBJECT,
+        description:
+          spec.parametersDescription ??
+          `Optional ${adapter}-specific parameters object.`,
+      };
   if (spec.includeForceBuild) {
     properties.force_build = {
       type: "boolean",

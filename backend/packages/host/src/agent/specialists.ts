@@ -135,7 +135,13 @@ export const ENGINEERING_SPECIALISTS: readonly EngineeringSpecialist[] = [
       "eng_get_run",
       "eng_probe_adapters",
     ],
-    allowSolvers: ["pcb_design", "pcb_dfm", "circuit_sim", "rf_network"],
+    allowSolvers: [
+      "pcb_design",
+      "pcb_dfm",
+      "circuit_sim",
+      "wiring_harness",
+      "rf_network",
+    ],
     instructions: [
       "You are the project-scoped Electronics & PCB Designer.",
       "- Synchronize PCB Edge.Cuts, mounting holes, keep-outs, and edge connectors to the project's shared coordinate constants and spine.yaml.",

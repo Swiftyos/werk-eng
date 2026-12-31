@@ -142,7 +142,7 @@ def _mock_runtime(
 def test_registry_includes_functional_dfm_adapters() -> None:
     reg = default_registry()
     names = set(reg.names())
-    for expected in ("geometric_dfm", "feature_based_dfm", "fdm_dfm", "pcb_dfm"):
+    for expected in ("geometric_dfm", "feature_based_dfm", "fdm_dfm", "pcb_dfm", "wiring_harness"):
         assert expected in names
     assert not {"analysis_situs", "slicer_dfm", "kibot"}.intersection(names)
     assert len(names) == 22
@@ -1096,7 +1096,19 @@ def test_kibot_parsers_exit_codes_missing_output_and_platform_gate(
         (out_dir / "board-drc.json").write_text(
             json.dumps(
                 {
-                    "violations": [{"type": "clearance", "severity": "error"}],
+                    "violations": [
+                        {
+                            "type": "clearance",
+                            "severity": "error",
+                            "description": "Clearance violation (0.10 mm < 0.127 mm)",
+                            "items": [
+                                {
+                                    "description": "Track [GND] on F.Cu",
+                                    "pos": {"x": 12.5, "y": 8.0},
+                                }
+                            ],
+                        }
+                    ],
                     "unconnected_items": [],
                     "schematic_parity": [],
                 }
@@ -1112,6 +1124,15 @@ def test_kibot_parsers_exit_codes_missing_output_and_platform_gate(
     assert res.metrics["drc_errors"].value == 1
     assert res.metrics["trace_space_violations"].value == 1
     assert res.metrics["fail_findings"].value >= 2
+    assert res.metadata["diagnostics_total"] == 1
+    assert res.metadata["diagnostics_truncated"] is False
+    assert res.metadata["diagnostics_by_type"] == {"clearance": 1}
+    assert res.metadata["diagnostics"][0]["items"][0]["net"] == "GND"
+    assert res.metadata["diagnostics"][0]["items"][0]["layer"] == "F.Cu"
+    assert res.metadata["diagnostics"][0]["items"][0]["pos_mm"] == {
+        "x": 12.5,
+        "y": 8.0,
+    }
 
     # Missing expected DRC report must raise AdapterError rather than silently returning 0 errors
     def on_kibot_missing(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:

@@ -72,7 +72,7 @@
             class="werk-input sc-path-input"
             type="text"
             spellcheck="false"
-            placeholder="Path to folder, spine.yaml, .gltf/.glb, or .step/.stp"
+            placeholder="Path to folder, spine.yaml, .kicad_pcb, .gltf/.glb, or .step/.stp"
             aria-label="3D Build path"
           />
           <button type="submit" class="werk-btn werk-btn-ghost sc-compact-btn" title="Scan path">
@@ -90,6 +90,17 @@
             <option value="">Scanning…</option>
           </select>
         </div>
+
+        <button
+          type="button"
+          id="elec-toggle-btn"
+          class="werk-btn werk-btn-ghost sc-compact-btn sc-elec-toggle"
+          title="Toggle Electronics & Wiring Inspector"
+          hidden
+        >
+          <span>Electronics</span>
+          <span class="sc-elec-badge" id="elec-badge" hidden></span>
+        </button>
       </header>
 
       <div class="sc-body">
@@ -133,6 +144,20 @@
             </div>
           </div>
         </main>
+
+        <aside class="sc-elec-drawer" id="elec-drawer" hidden>
+          <div class="sc-elec-head">
+            <span class="sc-elec-title">Electronics Inspector</span>
+            <button type="button" class="sc-elec-close" id="elec-close-btn" title="Close inspector">×</button>
+          </div>
+          <div class="sc-elec-tabs" id="elec-tabs">
+            <button type="button" class="sc-elec-tab is-active" data-tab="pcb">PCB & BOM</button>
+            <button type="button" class="sc-elec-tab" data-tab="diag">ERC / DRC</button>
+            <button type="button" class="sc-elec-tab" data-tab="wiring">Wiring</button>
+            <button type="button" class="sc-elec-tab" data-tab="rf">RF & Sim</button>
+          </div>
+          <div class="sc-elec-body" id="elec-body"></div>
+        </aside>
       </div>
     </div>
 

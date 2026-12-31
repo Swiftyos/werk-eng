@@ -51,4 +51,5 @@ if (fs.existsSync(vendorSrc)) {
   fs.cpSync(vendorSrc, path.join(distUiDir, 'vendor'), {recursive: true, force: true});
 }
 
+// Keep dist/ui self-contained for mod preview servers (which serve dist/ui as web root)
 console.log('Built host and UI assets into dist/');

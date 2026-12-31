@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+import re
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -193,6 +196,91 @@ def select_instrument_for_requirement(
     return chosen, reason
 
 
+def _discover_wiring_csv(project_dir: Path | None) -> Path | None:
+    if project_dir is None or not project_dir.is_dir():
+        return None
+    for rel in ("wiring/wiring.csv", "wiring.csv", "electronics/wiring.csv"):
+        cand = project_dir / rel
+        if cand.is_file():
+            return cand
+    runs_dir = project_dir / "runs"
+    if runs_dir.is_dir():
+        candidates = sorted(runs_dir.glob("*/wiring.csv"), reverse=True)
+        if candidates:
+            return candidates[0]
+    return None
+
+
+def _wiring_traveler_steps(
+    project_dir: Path | None,
+    workshop: WorkshopProfile,
+    start_index: int,
+) -> list[TravelerStep]:
+    csv_path = _discover_wiring_csv(project_dir)
+    if csv_path is None:
+        return []
+    dmm = next(
+        (inst for inst in workshop.instruments if str(inst.kind) == "multimeter"),
+        None,
+    )
+    if dmm is None:
+        return []
+    steps: list[TravelerStep] = []
+    idx = start_index
+    rows = list(csv.DictReader(csv_path.read_text(encoding="utf-8", errors="replace").splitlines()))
+    for row in rows:
+        wid = str(row.get("id") or f"W{idx}").strip()
+        from_pin = str(row.get("from_pin") or "").strip()
+        to_pin = str(row.get("to_pin") or "").strip()
+        label = str(row.get("label") or wid).strip()
+        test_txt = str(row.get("test") or "").strip()
+        steps.append(
+            TravelerStep(
+                step_id=f"S{idx:02d}",
+                requirement_id=f"wiring.continuity.{wid}",
+                node_id="wiring_harness",
+                description=f"Verify harness continuity for {wid} ({from_pin} -> {to_pin}, {label})",
+                metric="resistance",
+                operator=ComparisonOperator.LE,
+                target=Quantity(value=0.5, unit="ohm"),
+                expected_unit="ohm",
+                instrument_id=dmm.id,
+                instrument_label=dmm.label or dmm.id,
+                instrument_tier=dmm.tier,
+                instructions=(
+                    f"With power OFF, measure resistance from {from_pin} to {to_pin} "
+                    f"({label}) using {dmm.label or dmm.id}; verify <= 0.5 ohm."
+                ),
+            )
+        )
+        idx += 1
+        m_rail = re.search(r"rail\s+([0-9.]+)\s*V", test_txt, re.IGNORECASE)
+        if m_rail:
+            rail_v = float(m_rail.group(1))
+            steps.append(
+                TravelerStep(
+                    step_id=f"S{idx:02d}",
+                    requirement_id=f"wiring.rail.{wid}",
+                    node_id="wiring_harness",
+                    description=f"Verify power rail voltage on {wid} ({label}, {rail_v:g} V)",
+                    metric="voltage",
+                    operator=ComparisonOperator.EQ,
+                    target=Quantity(value=rail_v, unit="V"),
+                    tolerance=Quantity(value=round(rail_v * 0.05, 3), unit="V"),
+                    expected_unit="V",
+                    instrument_id=dmm.id,
+                    instrument_label=dmm.label or dmm.id,
+                    instrument_tier=dmm.tier,
+                    instructions=(
+                        f"With current-limited bench PSU enabled, measure DC voltage at {to_pin} "
+                        f"({label}) using {dmm.label or dmm.id}; verify {rail_v:g} V +/- 5%."
+                    ),
+                )
+            )
+            idx += 1
+    return steps
+
+
 def generate_traveler(
     spine: Spine,
     workshop: WorkshopProfile,
@@ -200,6 +288,7 @@ def generate_traveler(
     spine_sha256: str,
     workshop_sha256: str,
     node_ids: list[str] | None = None,
+    project_dir: Path | None = None,
 ) -> MeasurementTraveler:
     """Generate a structured Tier B human-in-the-loop measurement traveler from spine + workshop."""
     allowed_nodes = set(node_ids) if node_ids else None
@@ -284,6 +373,9 @@ def generate_traveler(
                 )
             )
             step_index += 1
+
+    if allowed_nodes is None or "wiring_harness" in allowed_nodes:
+        steps.extend(_wiring_traveler_steps(project_dir, workshop, step_index))
 
     return MeasurementTraveler(
         traveler_id=traveler_id,

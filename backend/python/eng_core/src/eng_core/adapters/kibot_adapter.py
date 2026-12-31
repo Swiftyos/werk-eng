@@ -12,6 +12,13 @@ from ..models import Quantity
 from ..units import as_quantity
 from ..workshop import WorkshopProfile, validate_workshop
 from .base import AdapterContext, AdapterError, AdapterResult
+from .kicad_adapter import (
+    DEFAULT_MAX_DIAGNOSTICS,
+    extract_kicad_drc_diagnostics,
+    extract_kicad_erc_diagnostics,
+    stage_kicad_project_companions,
+    summarize_kicad_diagnostics,
+)
 from .runtime import (
     AdapterAvailability,
     ExecutionRuntime,
@@ -293,6 +300,7 @@ def parse_kibot_outputs(
         raise AdapterError(f"KiBot output directory was not created: {out_dir}")
 
     merged: dict[str, Any] = {}
+    diagnostics: list[dict[str, Any]] = []
     discovered: list[Path] = []
     parsed_drc = False
     parsed_erc = False
@@ -305,9 +313,9 @@ def parse_kibot_outputs(
 
     if drc_json_files:
         drc_path = drc_json_files[0]
-        merged.update(
-            parse_kicad_drc_json(json.loads(drc_path.read_text(encoding="utf-8")))
-        )
+        drc_payload = json.loads(drc_path.read_text(encoding="utf-8"))
+        merged.update(parse_kicad_drc_json(drc_payload))
+        diagnostics.extend(extract_kicad_drc_diagnostics(drc_payload))
         discovered.append(drc_path)
         parsed_drc = True
     elif drc_txt_files:
@@ -320,9 +328,9 @@ def parse_kibot_outputs(
 
     if erc_json_files:
         erc_path = erc_json_files[0]
-        merged.update(
-            parse_kicad_erc_json(json.loads(erc_path.read_text(encoding="utf-8")))
-        )
+        erc_payload = json.loads(erc_path.read_text(encoding="utf-8"))
+        merged.update(parse_kicad_erc_json(erc_payload))
+        diagnostics.extend(extract_kicad_erc_diagnostics(erc_payload))
         discovered.append(erc_path)
         parsed_erc = True
     elif erc_txt_files:
@@ -353,6 +361,8 @@ def parse_kibot_outputs(
         raise AdapterError(
             "KiBot completed without writing expected ERC report (*-erc.json or *-erc.txt)."
         )
+    if diagnostics:
+        merged["diagnostics"] = diagnostics
     return merged, discovered
 
 
@@ -476,21 +486,14 @@ def _stage_kicad_companions(
     *,
     include_sibling_schematics: bool = False,
 ) -> None:
-    """Stage KiCad project companions (.kicad_pro, .kicad_dru, .kicad_prl, lib tables)."""
-    parent = source_path.parent
-    stem = source_path.stem
-    for suffix in (".kicad_pro", ".kicad_dru", ".kicad_prl"):
-        candidate = parent / f"{stem}{suffix}"
-        if candidate.is_file() and candidate.name not in staged_files:
-            staged_files[candidate.name] = candidate.read_bytes()
-    for table_name in ("fp-lib-table", "sym-lib-table"):
-        candidate = parent / table_name
-        if candidate.is_file() and table_name not in staged_files:
-            staged_files[table_name] = candidate.read_bytes()
-    if include_sibling_schematics:
-        for sibling in sorted(parent.glob("*.kicad_sch")):
-            if sibling.is_file() and sibling.name not in staged_files:
-                staged_files[sibling.name] = sibling.read_bytes()
+    """Stage KiCad project companions (.kicad_pro, .kicad_dru, libs, sub-sheets, 3D models)."""
+    stage_kicad_project_companions(
+        source_path,
+        source_path.parent,
+        staged_files,
+        inputs=None,
+        include_sibling_schematics=include_sibling_schematics,
+    )
 
 
 class PcbDfmAdapter:
@@ -514,6 +517,9 @@ class PcbDfmAdapter:
         backend = resolve_backend(context.parameters, config)
         timeout_seconds = float(
             config.get("timeout_seconds", KIBOT_SPEC.timeout_seconds)
+        )
+        max_diagnostics = max(
+            0, int(config.get("max_diagnostics", DEFAULT_MAX_DIAGNOSTICS))
         )
 
         workshop = context.workshop
@@ -645,6 +651,14 @@ class PcbDfmAdapter:
             expect_drc=bool(pcb_name),
             expect_erc=bool(sch_name),
         )
+        raw_diagnostics = (
+            raw_data.pop("diagnostics")
+            if isinstance(raw_data.get("diagnostics"), list)
+            else []
+        )
+        diag_summary = summarize_kicad_diagnostics(
+            raw_diagnostics, max_items=max_diagnostics
+        )
         metrics, findings = evaluate_kibot_report(raw_data, workshop=workshop)
 
         prov = provenance_metadata(
@@ -657,6 +671,7 @@ class PcbDfmAdapter:
                     "adapter": self.name,
                     "raw": raw_data,
                     "findings": findings,
+                    **diag_summary,
                     "provenance": prov,
                 },
                 indent=2,
@@ -691,7 +706,10 @@ class PcbDfmAdapter:
                 **provenance_metadata(
                     outcome,
                     verification_status,
-                    {"kibot_returncode": outcome.returncode},
+                    {
+                        "kibot_returncode": outcome.returncode,
+                        **diag_summary,
+                    },
                 ),
             },
             command=outcome.command,

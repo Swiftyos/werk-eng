@@ -172,12 +172,17 @@ def eng_write_source(
 
 @mcp.tool(
     name="eng_inspect",
-    description="Read the recursive spine, validation, freshness, runs, and artifacts.",
+    description="Read the recursive spine, validation, freshness, runs, and artifacts (or pass section='electronics' for a unified PCB/ERC/DRC/wiring/RF/SPICE/traveler snapshot).",
     annotations=_READ_ONLY,
 )
 @_format_mcp_errors
-def eng_inspect(project_path: str) -> dict[str, Any]:
-    return service(project_path).inspect()
+def eng_inspect(
+    project_path: str, section: str | None = None
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        if section == "electronics":
+            return svc.inspect_electronics()
+        return svc.inspect()
 
 
 @mcp.tool(
@@ -394,6 +399,160 @@ def eng_cad_mcp_call_tool(
     project_path: str, tool_name: str, arguments: dict[str, Any]
 ) -> dict[str, Any]:
     return service(project_path).cad_mcp_call_tool(tool_name, arguments)
+
+
+@mcp.tool(
+    name="eng_write_project_file",
+    description="Atomically write a UTF-8 electronics, wiring, simulation, or script file below electronics/, wiring/, sim/, kicad/, or scripts/ with optimistic SHA-256 concurrency checks.",
+    annotations=_WRITE_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_write_project_file(
+    project_path: str,
+    path: str,
+    content: str,
+    expected_sha256: str | None = None,
+) -> dict[str, Any]:
+    return EngineeringService.write_project_file(
+        project_path, path, content, expected_sha256
+    )
+
+
+@mcp.tool(
+    name="eng_eda_inspect",
+    description="Semantically inspect a KiCad schematic (.kicad_sch) and/or PCB (.kicad_pcb): components, connector pinouts, nets, outline, mounting holes, stackup, and keep-out zones.",
+    annotations=_READ_ONLY,
+)
+@_format_mcp_errors
+def eng_eda_inspect(
+    project_path: str,
+    schematic: str | None = None,
+    pcb: str | None = None,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.eda_inspect(schematic=schematic, pcb=pcb)
+
+
+@mcp.tool(
+    name="eng_eda_search_library",
+    description="Search installed KiCad and project-local footprint, symbol, and 3D STEP libraries to find exact Lib:Footprint names.",
+    annotations=_READ_ONLY,
+)
+@_format_mcp_errors
+def eng_eda_search_library(
+    project_path: str,
+    query: str,
+    kind: str = "all",
+    limit: int = 20,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.eda_search_library(query, kind=kind, limit=limit)
+
+
+@mcp.tool(
+    name="eng_eda_get_footprint",
+    description="Inspect a real KiCad .kicad_mod footprint: exact pad coordinates, drills, pin-1 origin, courtyard bounds, and 3D STEP model orientation.",
+    annotations=_READ_ONLY,
+)
+@_format_mcp_errors
+def eng_eda_get_footprint(
+    project_path: str, footprint_id: str
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.eda_get_footprint(footprint_id)
+
+
+@mcp.tool(
+    name="eng_eda_edit",
+    description="Apply constraint-safe semantic edits to a KiCad PCB (set_board_outline, place_footprint with edge/shunt constraints, add_mounting_hole, add_keepout_zone, add_design_rule) with optional closed-loop ERC/DRC + 3D sanity verification.",
+    annotations=_WRITE_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_eda_edit(
+    project_path: str,
+    pcb_path: str,
+    operations: list[dict[str, Any]],
+    verify: bool = True,
+    max_diagnostics: int = 25,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.eda_edit(
+            pcb_path, operations, verify=verify, max_diagnostics=max_diagnostics
+        )
+
+
+@mcp.tool(
+    name="eng_eda_route",
+    description="Run obstacle-aware multi-layer PCB autorouting and optional In1.Cu GND copper pour, with optional closed-loop DRC and 3D sanity verification.",
+    annotations=_WRITE_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_eda_route(
+    project_path: str,
+    pcb_path: str,
+    add_pours: bool = True,
+    verify: bool = True,
+    max_diagnostics: int = 25,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.eda_route(
+            pcb_path,
+            add_pours=add_pours,
+            verify=verify,
+            max_diagnostics=max_diagnostics,
+        )
+
+
+@mcp.tool(
+    name="eng_eda_check_3d",
+    description="Run automated 3D physical sanity checks on a KiCad PCB (edge-mount connector outward direction, 3D component body collisions, Z-height cavity clearance).",
+    annotations=_READ_ONLY,
+)
+@_format_mcp_errors
+def eng_eda_check_3d(
+    project_path: str,
+    pcb_path: str,
+    max_z_mm: float | None = None,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.eda_check_3d(pcb_path, max_z_mm=max_z_mm)
+
+
+@mcp.tool(
+    name="eng_eda_render_preview",
+    description="Render top-assembly, bottom-assembly, and copper-stack SVG/PNG previews of a KiCad PCB for visual self-inspection.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_eda_render_preview(
+    project_path: str,
+    pcb_path: str,
+    output_dir: str = "runs/eda-preview",
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.eda_render_preview(pcb_path, output_dir=output_dir)
+
+
+@mcp.tool(
+    name="eng_build_electronics",
+    description="Compile a declarative YAML/JSON electronics spec (supporting semantic edge/relative_to/shunt placement) into KiCad .kicad_sch, .kicad_pcb, project-local libraries, SPICE .cir, and BOM CSV, with optional closed-loop ERC/DRC + 3D sanity verification.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_build_electronics(
+    project_path: str,
+    spec_path: str,
+    output_dir: str = "electronics",
+    verify: bool = True,
+    max_diagnostics: int = 25,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.build_electronics(
+            spec_path,
+            output_dir=output_dir,
+            verify=verify,
+            max_diagnostics=max_diagnostics,
+        )
 
 
 @mcp.tool(

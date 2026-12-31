@@ -52,7 +52,22 @@ from .models import (
     Verification,
     VerificationStatus,
 )
+from .eda import (
+    build_electronics as core_build_electronics,
+    eda_edit as core_eda_edit,
+    eda_inspect as core_eda_inspect,
+)
+from .eda_3d_check import check_pcb_3d_sanity as core_check_pcb_3d_sanity
+from .kicad_library import (
+    get_footprint_info as core_get_footprint_info,
+    search_library as core_search_library,
+)
+from .router import (
+    render_pcb_preview as core_render_pcb_preview,
+    route_pcb as core_route_pcb,
+)
 from .project_files import create_project as core_create_project
+from .project_files import write_project_file as core_write_project_file
 from .project_files import write_source as core_write_source
 from .spine import (
     find_node,
@@ -427,6 +442,163 @@ class EngineeringService:
         expected_sha256: str | None = None,
     ) -> dict[str, Any]:
         return core_write_source(project_path, path, content, expected_sha256)
+
+    @staticmethod
+    def write_project_file(
+        project_path: str | Path,
+        path: str,
+        content: str,
+        expected_sha256: str | None = None,
+    ) -> dict[str, Any]:
+        return core_write_project_file(project_path, path, content, expected_sha256)
+
+    def eda_inspect(
+        self,
+        *,
+        schematic: str | None = None,
+        pcb: str | None = None,
+    ) -> dict[str, Any]:
+        return core_eda_inspect(self.project_dir, schematic=schematic, pcb=pcb)
+
+    def eda_search_library(
+        self, query: str, *, kind: str = "all", limit: int = 20
+    ) -> dict[str, Any]:
+        return core_search_library(self.project_dir, query, kind=kind, limit=limit)
+
+    def eda_get_footprint(self, footprint_id: str) -> dict[str, Any]:
+        return core_get_footprint_info(self.project_dir, footprint_id)
+
+    def eda_check_3d(
+        self, pcb_path: str, *, max_z_mm: float | None = None
+    ) -> dict[str, Any]:
+        return core_check_pcb_3d_sanity(self.project_dir, pcb_path, max_z_mm=max_z_mm)
+
+    def eda_render_preview(
+        self, pcb_path: str, *, output_dir: str = "runs/eda-preview"
+    ) -> dict[str, Any]:
+        return core_render_pcb_preview(
+            self.project_dir, pcb_path, output_dir=output_dir
+        )
+
+    def _run_eda_verification(
+        self,
+        *,
+        schematic: str | None = None,
+        pcb: str | None = None,
+        max_diagnostics: int = 25,
+    ) -> dict[str, Any]:
+        verification: dict[str, Any] = {}
+        if pcb:
+            verification["sanity_3d"] = core_check_pcb_3d_sanity(self.project_dir, pcb)
+        tasks: list[str] = []
+        if schematic:
+            tasks.append("erc")
+        if pcb:
+            tasks.append("drc")
+        if tasks:
+            try:
+                run_res = self.run(
+                    "pcb_design",
+                    parameters={
+                        **({"schematic": schematic} if schematic else {}),
+                        **({"pcb": pcb} if pcb else {}),
+                        "tasks": tasks,
+                        "max_diagnostics": max_diagnostics,
+                    },
+                )
+                verification["pcb_design_run_id"] = run_res.get("run_id")
+                verification["metrics"] = run_res.get("metrics")
+                meta = run_res.get("metadata") or {}
+                verification["diagnostics_total"] = meta.get("diagnostics_total", 0)
+                verification["diagnostics_by_type"] = meta.get("diagnostics_by_type", {})
+                verification["diagnostics"] = meta.get("diagnostics", [])
+            except Exception as exc:
+                verification["kicad_error"] = str(exc)
+        return verification
+
+    def eda_edit(
+        self,
+        pcb_path: str,
+        operations: list[dict[str, Any]],
+        *,
+        verify: bool = False,
+        max_diagnostics: int = 25,
+    ) -> dict[str, Any]:
+        result = core_eda_edit(self.project_dir, pcb_path, operations)
+        if verify:
+            result["verification"] = self._run_eda_verification(
+                pcb=result["pcb"], max_diagnostics=max_diagnostics
+            )
+        return result
+
+    def eda_route(
+        self,
+        pcb_path: str,
+        *,
+        add_pours: bool = True,
+        verify: bool = False,
+        max_diagnostics: int = 25,
+    ) -> dict[str, Any]:
+        result = core_route_pcb(self.project_dir, pcb_path, add_pours=add_pours)
+        if verify:
+            result["verification"] = self._run_eda_verification(
+                pcb=result["pcb"], max_diagnostics=max_diagnostics
+            )
+        return result
+
+    def build_electronics(
+        self,
+        spec_path: str,
+        *,
+        output_dir: str = "electronics",
+        verify: bool = False,
+        max_diagnostics: int = 25,
+    ) -> dict[str, Any]:
+        result = core_build_electronics(
+            self.project_dir, spec_path, output_dir=output_dir
+        )
+        if verify:
+            result["verification"] = self._run_eda_verification(
+                schematic=result["outputs"]["schematic"]["path"],
+                pcb=result["outputs"]["pcb"]["path"],
+                max_diagnostics=max_diagnostics,
+            )
+        return result
+
+    def inspect_electronics(self) -> dict[str, Any]:
+        """Unified cross-domain electronics snapshot (PCB, ERC/DRC, 3D sanity, wiring, RF, SPICE, antenna, traveler)."""
+        snapshot: dict[str, Any] = {"project_path": str(self.project_dir)}
+        pcbs = sorted(self.project_dir.rglob("*.kicad_pcb"))
+        pcbs = [p for p in pcbs if "runs" not in p.parts]
+        if pcbs:
+            rel_pcb = pcbs[0].relative_to(self.project_dir).as_posix()
+            snapshot["pcb"] = core_eda_inspect(self.project_dir, pcb=rel_pcb).get("pcb")
+            snapshot["sanity_3d"] = core_check_pcb_3d_sanity(self.project_dir, rel_pcb)
+
+        runs_dir = self.project_dir / "runs"
+        if runs_dir.is_dir():
+            for rdir in sorted(runs_dir.iterdir(), reverse=True):
+                if not rdir.is_dir():
+                    continue
+                if "diagnostics" not in snapshot and (rdir / "kicad-report.json").is_file():
+                    snapshot["diagnostics"] = json.loads((rdir / "kicad-report.json").read_text(encoding="utf-8"))
+                if "wiring" not in snapshot and (rdir / "harness-report.json").is_file():
+                    snapshot["wiring"] = json.loads((rdir / "harness-report.json").read_text(encoding="utf-8"))
+                if "spice" not in snapshot and (rdir / "spice-report.json").is_file():
+                    snapshot["spice"] = json.loads((rdir / "spice-report.json").read_text(encoding="utf-8"))
+                if "traveler" not in snapshot and (rdir / "traveler.json").is_file():
+                    snapshot["traveler"] = json.loads((rdir / "traveler.json").read_text(encoding="utf-8"))
+                rj = rdir / "run.json"
+                if rj.is_file():
+                    try:
+                        rdata = json.loads(rj.read_text(encoding="utf-8"))
+                    except json.JSONDecodeError:
+                        rdata = {}
+                    if rdata.get("adapter") == "rf_network" and "rf" not in snapshot:
+                        snapshot["rf"] = rdata.get("metrics")
+                    if rdata.get("adapter") == "antenna_analysis" and "antenna" not in snapshot:
+                        snapshot["antenna"] = rdata.get("metrics")
+        return snapshot
 
     def validate(self) -> ValidationReport:
         _, report = validate_project(self.project_dir)
@@ -1033,6 +1205,7 @@ class EngineeringService:
             spine_sha256=report.spine_sha256,
             workshop_sha256=workshop_sha256,
             node_ids=node_ids,
+            project_dir=self.project_dir,
         )
         traveler_dir = self._run_dir(traveler.traveler_id)
         traveler_dir.mkdir(parents=True, exist_ok=True)

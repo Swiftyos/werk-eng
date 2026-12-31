@@ -6,6 +6,11 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import type {HostModContext} from './types/werk.d.ts';
 import {
+  collectElectronicsSummary,
+  convertKicadPcbToGlb,
+  type ParsedKicadPcb,
+} from './kicad-pcb-glb.ts';
+import {
   getWorkspaceProjectRoots,
   isPathWithin,
   resolveWorkspace,
@@ -66,6 +71,7 @@ interface CachedBuffer {
   buffer: Buffer;
   mimeType: string;
   fileName: string;
+  parsedPcb?: ParsedKicadPcb;
 }
 
 const SKIP_DIRS = new Set([
@@ -166,7 +172,8 @@ function discoverModels(inputPath: string): {rootPath: string; models: Discovere
     if (path.basename(resolved) === 'project.db' && path.basename(path.dirname(resolved)) === '.engbench') {
       return discoverModels(path.dirname(path.dirname(resolved)));
     }
-    throw new Error(`Unsupported file type: ${path.basename(resolved)}. Select a folder, spine.yaml, .gltf, .glb, or .step/.stp file.`);
+    throw new Error(`Unsupported file type: ${path.basename(resolved)}. Select a folder, spine.yaml, .kicad_pcb, .gltf, .glb, or .step/.stp file.`);
+
   }
 
   const found: DiscoveredModel[] = [];
@@ -611,9 +618,19 @@ function isStepFile(filePath: string): boolean {
   return ext === '.step' || ext === '.stp';
 }
 
+function isKicadPcbFile(filePath: string): boolean {
+  return path.extname(filePath).toLowerCase() === '.kicad_pcb';
+}
+
 function isSupportedModelFile(filePath: string): boolean {
   const ext = path.extname(filePath).toLowerCase();
-  return ext === '.gltf' || ext === '.glb' || ext === '.step' || ext === '.stp';
+  return (
+    ext === '.gltf' ||
+    ext === '.glb' ||
+    ext === '.step' ||
+    ext === '.stp' ||
+    ext === '.kicad_pcb'
+  );
 }
 
 interface OcctNode {
@@ -904,10 +921,10 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     id: 'viewer',
     title: '3D Build',
     description:
-      'Interactive 3D CAD viewer for glTF, GLB, and STEP assemblies',
+      'Interactive 3D CAD & Electronics viewer for KiCad PCBs, glTF, GLB, and STEP assemblies',
     icon: 'box',
     when: 'always',
-    filePatterns: ['.gltf', '.glb', '.step', '.stp', 'spine.yaml'],
+    filePatterns: ['.gltf', '.glb', '.step', '.stp', '.kicad_pcb', 'spine.yaml'],
     htmlFile: 'dist/ui/viewer.html',
   });
 
@@ -1104,9 +1121,21 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     if (!cached || cached.mtimeMs !== stat.mtimeMs) {
       const rawBytes = fs.readFileSync(gltfPath);
       const baseName = path.basename(gltfPath);
-      const converted = isStepFile(gltfPath)
-        ? await convertStepToGlb(rawBytes, baseName)
-        : maybeConvertGltfToGlb(rawBytes, baseName);
+      let parsedPcb: ParsedKicadPcb | undefined;
+      let converted: {buffer: Buffer; mimeType: string; fileName: string};
+      if (isKicadPcbFile(gltfPath)) {
+        const occt = await getOcct().catch(() => null);
+        const res = await convertKicadPcbToGlb(rawBytes, baseName, {
+          occt,
+          pcbPath: gltfPath,
+        });
+        parsedPcb = res.parsed;
+        converted = res;
+      } else if (isStepFile(gltfPath)) {
+        converted = await convertStepToGlb(rawBytes, baseName);
+      } else {
+        converted = maybeConvertGltfToGlb(rawBytes, baseName);
+      }
       const token = crypto.randomBytes(12).toString('hex');
       if (cached) bufferCache.delete(cached.token);
       cached = {
@@ -1116,6 +1145,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
         buffer: converted.buffer,
         mimeType: converted.mimeType,
         fileName: converted.fileName,
+        parsedPcb,
       };
       bufferCache.set(token, cached);
       cacheByPath.set(gltfPath, cached);
@@ -1124,6 +1154,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
 
     const spinePath = input.spinePath || findNearestSpine(path.dirname(gltfPath));
     const spine = spinePath ? parseSpineYaml(spinePath) : {parts: {}};
+    const electronics = collectElectronicsSummary(gltfPath, cached.parsedPcb);
 
     // Read revisions & recent studies directly from .engbench/project.db if available
     let revisionCount = 1;
@@ -1219,6 +1250,8 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       revisionCount,
       revisions,
       studies,
+      electronics,
+
     };
   });
 
