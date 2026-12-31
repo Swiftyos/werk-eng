@@ -2,9 +2,9 @@
 /**
  * Install the 3D Build mod into n8n Werk's user mods folder.
  *
- * Copies mod files into <userModsDir>/3d-build (n8n Werk's mod scanner requires
- * real directories rather than symlinks). Preserves any existing backend/node_modules,
- * backend/.venv, and .data state in the installed mod folder on reinstall.
+ * Copies mod files (including compiled dist/ output) into <userModsDir>/3d-build.
+ * Preserves any existing backend/node_modules, backend/.venv, and .data state
+ * in the installed mod folder on reinstall.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,12 +33,31 @@ if (lstat?.isSymbolicLink()) {
   fs.rmSync(target, {force: true});
 }
 
+// Remove legacy root-level source files from earlier pre-src/ installs
+for (const legacy of [
+  'host.ts',
+  'toolkit-host.ts',
+  'viewer-host.ts',
+  'workspace-projects.ts',
+  'sidecar.mjs',
+  'panel.html',
+  'viewer.html',
+  'toolkit.css',
+  'viewer.css',
+  'toolkit-app.js',
+  'viewer-app.js',
+  'viewer.js',
+  'viewbar.js',
+  'viewcube.js',
+]) {
+  fs.rmSync(path.join(target, legacy), {force: true});
+}
+
 const ignoreTop = new Set([
   '.git',
   '.n8n-werk',
   '.data',
   '.types',
-  'dist',
   'node_modules',
   '.DS_Store',
 ]);
@@ -51,6 +70,7 @@ fs.cpSync(repoRoot, target, {
     if (!rel) return true;
     const parts = rel.split(path.sep);
     if (ignoreTop.has(parts[0])) return false;
+    if (rel.endsWith('.werkmod')) return false;
     if (parts[0] === 'backend' && (parts[1] === 'node_modules' || parts[1] === '.venv' || parts[1] === '.turbo')) {
       return false;
     }

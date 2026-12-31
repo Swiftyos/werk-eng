@@ -1,0 +1,1308 @@
+import {execFile, spawn} from 'node:child_process';
+import type {ChildProcess} from 'node:child_process';
+import {randomBytes, randomUUID} from 'node:crypto';
+import {once} from 'node:events';
+import {realpath, stat} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {promisify} from 'node:util';
+import type {
+  HostModContext,
+  ModToolRunContext,
+  ModWorkspaceDir,
+} from './types/werk.d.ts';
+import {
+  collectAllSidecarRoots,
+  existingDirectories,
+  getWorkspaceProjectRoots,
+  isPathWithin,
+  parseRootLines,
+  readSpineSummary,
+  resolveWorkspace,
+  scanWorkspaceProjects,
+} from './workspace-projects.ts';
+
+const execFileAsync = promisify(execFile);
+
+const METHODS = [
+  'eng_create_project',
+  'eng_write_source',
+  'eng_inspect',
+  'eng_validate',
+  'eng_build',
+  'eng_run',
+  'eng_get_run',
+  'eng_update_node',
+  'eng_list_adapters',
+  'eng_probe_adapters',
+  'eng_validate_workshop',
+  'eng_evaluate_workshop',
+  'eng_generate_traveler',
+  'eng_ingest_traveler_readings',
+  'eng_execute_hardware',
+  'eng_list_hardware_drivers',
+  'eng_cad_mcp_list_tools',
+  'eng_cad_mcp_call_tool',
+] as const;
+const METHOD_SET = new Set<string>(METHODS);
+const WRITE_METHODS = new Set([
+  'eng_create_project',
+  'eng_write_source',
+  'eng_build',
+  'eng_run',
+  'eng_update_node',
+  'eng_evaluate_workshop',
+  'eng_generate_traveler',
+  'eng_ingest_traveler_readings',
+  'eng_execute_hardware',
+  'eng_cad_mcp_call_tool',
+]);
+const PROJECT_OPTIONAL = new Set(['eng_list_adapters', 'eng_probe_adapters']);
+const WORKSHOP_ONLY = new Set(['eng_validate_workshop']);
+
+const FORBIDDEN_PARAM_KEYS = new Set([
+  '__trustedAgent',
+  'scope',
+  'trustedScope',
+  'cadMcpApprovalPolicy',
+  'cad_mcp_approval_policy',
+  'onDispatch',
+]);
+
+type Job = {
+  id: string;
+  method: string;
+  projectPath: string;
+  workspaceId?: string;
+  status: 'running' | 'succeeded' | 'failed';
+  createdAt: string;
+  finishedAt?: string;
+  result?: unknown;
+  error?: string;
+};
+
+type SidecarStatus = {
+  status: 'starting' | 'ready' | 'error';
+  error?: string;
+};
+
+type SetupTask = {
+  id: string;
+  action: string;
+  label: string;
+  status: 'running' | 'succeeded' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  exitCode?: number | null;
+  log: string;
+  error?: string;
+};
+
+type ToolCheck = {
+  name: string;
+  found: boolean;
+  path?: string;
+  version?: string;
+};
+
+export async function registerToolkitHost(ctx: HostModContext): Promise<() => Promise<void>> {
+  let child: ChildProcess | undefined;
+  let childStderr = '';
+  let baseUrl = '';
+  let bearerToken = '';
+  let startPromise: Promise<void> | undefined;
+  let stopping = false;
+  let sidecar: SidecarStatus = {status: 'starting'};
+  const jobs = new Map<string, Job>();
+  const jobControllers = new Map<string, AbortController>();
+  const inspectionCache = new Map<string, unknown>();
+  let activeSidecarRoots = new Set<string>();
+  let lastFocusedWorkspaceId = '';
+
+  let activeSetupTask: SetupTask | null = null;
+  let setupChild: ChildProcess | undefined;
+  let setupAborted = false;
+
+  function message(error: unknown): string {
+    const value = error instanceof Error ? error.message : String(error);
+    return value.slice(0, 1200);
+  }
+
+  function record(value: unknown, label = 'Payload'): Record<string, unknown> {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new TypeError(label + ' must be an object');
+    }
+    return value as Record<string, unknown>;
+  }
+
+  function text(value: unknown, label: string, maximum = 4000): string {
+    if (typeof value !== 'string' || !value.trim() || value.length > maximum) {
+      throw new TypeError(label + ' must be a nonempty string of at most ' + maximum + ' characters');
+    }
+    return value.trim();
+  }
+
+  function augmentedEnv(): NodeJS.ProcessEnv {
+    const home = os.homedir();
+    const extraPaths = [
+      path.join(home, '.local', 'bin'),
+      path.join(home, '.cargo', 'bin'),
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+      '/usr/bin',
+      '/bin',
+    ];
+    const current = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+    const merged = [...new Set([...current, ...extraPaths])];
+    return {
+      ...process.env,
+      PATH: merged.join(path.delimiter),
+    };
+  }
+
+  function bundledBackendPath(): string {
+    return path.join(ctx.folderPath, 'backend');
+  }
+
+  type WorkspaceScopeInput = {
+    workspaceId?: string;
+    workspacePath?: string;
+    workspaceDirs?: Array<string | ModWorkspaceDir>;
+  };
+
+  function scopeFromPayload(payload?: Record<string, unknown>): WorkspaceScopeInput {
+    const id = typeof payload?.workspaceId === 'string' && payload.workspaceId.trim()
+      ? payload.workspaceId.trim()
+      : undefined;
+    const wsPath = typeof payload?.workspacePath === 'string' && payload.workspacePath.trim()
+      ? payload.workspacePath.trim()
+      : undefined;
+    return {workspaceId: id, workspacePath: wsPath};
+  }
+
+  function resolveWorkspaceScope(scope?: WorkspaceScopeInput | string) {
+    const input = typeof scope === 'string' ? {workspaceId: scope} : (scope || {});
+    return resolveWorkspace(ctx, {
+      workspaceId: input.workspaceId,
+      workspacePath: input.workspacePath,
+      workspaceDirs: input.workspaceDirs,
+      fallbackWorkspaceId: lastFocusedWorkspaceId || undefined,
+    });
+  }
+
+  function selectedStorage(workspaceId?: string) {
+    return workspaceId ? ctx.storage.forWorkspace(workspaceId) : ctx.storage;
+  }
+
+  function configuration(scope?: WorkspaceScopeInput | string) {
+    const workspace = resolveWorkspaceScope(scope);
+    const workspaceId = workspace.id || undefined;
+    const storedOverride = (ctx.storage.get<string>('config:engbenchPath') || '').trim();
+    const settingOverride = (ctx.settings.get<string>('engbenchPath', workspaceId) || '').trim();
+    const configuredRoot = storedOverride || settingOverride || bundledBackendPath();
+    if (!path.isAbsolute(configuredRoot)) {
+      throw new Error('Engineering backend path must be an absolute path');
+    }
+    const root = path.resolve(configuredRoot);
+    const {roots: projectRoots, rawProjectRoots, hasExplicitRoots} = getWorkspaceProjectRoots(ctx, workspace);
+
+    return {
+      workspace,
+      root,
+      bundledRoot: bundledBackendPath(),
+      usingBundled: path.resolve(root) === path.resolve(bundledBackendPath()),
+      projectRoots,
+      rawProjectRoots,
+      hasExplicitRoots,
+    };
+  }
+
+  async function existingRoots(scope?: WorkspaceScopeInput | string): Promise<string[]> {
+    const {projectRoots} = configuration(scope);
+    return existingDirectories(projectRoots);
+  }
+
+  async function allowedRoots(scope?: WorkspaceScopeInput | string): Promise<string[]> {
+    const roots = await existingRoots(scope);
+    if (!roots.length) {
+      throw new Error('No readable project roots found for this workspace. Open a workspace folder or configure project roots in Settings.');
+    }
+    return roots;
+  }
+
+  async function confinedPath(
+    value: unknown,
+    label: string,
+    options: {allowMissing?: boolean; type?: 'file' | 'directory'; scope?: WorkspaceScopeInput | string} = {},
+  ): Promise<string> {
+    const supplied = text(value, label, 4096);
+    if (!path.isAbsolute(supplied) || supplied.includes('\0')) {
+      throw new Error(label + ' must be an absolute path');
+    }
+    const resolved = path.resolve(supplied);
+    const roots = await allowedRoots(options.scope);
+    let existing = resolved;
+    if (options.allowMissing) {
+      let parent = path.dirname(resolved);
+      while (true) {
+        try {
+          existing = await realpath(parent);
+          break;
+        } catch {
+          const next = path.dirname(parent);
+          if (next === parent) throw new Error(label + ' has no existing parent directory');
+          parent = next;
+        }
+      }
+    } else {
+      try {
+        existing = await realpath(resolved);
+      } catch {
+        throw new Error(label + ' does not exist: ' + resolved);
+      }
+    }
+    if (!roots.some(root => isPathWithin(root, existing))) {
+      throw new Error(label + ' is outside the active workspace project roots');
+    }
+    if (options.type) {
+      const info = await stat(existing);
+      if (options.type === 'directory' && !info.isDirectory()) {
+        throw new Error(label + ' must be a directory');
+      }
+      if (options.type === 'file' && !info.isFile()) {
+        throw new Error(label + ' must be a file');
+      }
+    }
+    return resolved;
+  }
+
+  async function validateEngineering(method: string, params: Record<string, unknown>, scope?: WorkspaceScopeInput | string): Promise<void> {
+    if (!METHOD_SET.has(method)) throw new Error('Unknown engineering method: ' + method);
+    for (const key of Object.keys(params)) {
+      if (FORBIDDEN_PARAM_KEYS.has(key)) throw new Error('Trusted engineering options are not allowed: ' + key);
+    }
+    if (method === 'eng_execute_hardware' && 'approval' in params) {
+      throw new Error('Caller-supplied hardware approval is forbidden');
+    }
+    const hasProject = params.project_path !== undefined || params.projectPath !== undefined;
+    if (!PROJECT_OPTIONAL.has(method) && !WORKSHOP_ONLY.has(method) && !hasProject) {
+      throw new Error(method + ' requires project_path');
+    }
+    if (hasProject) {
+      await confinedPath(params.project_path ?? params.projectPath, 'project_path', {
+        allowMissing: method === 'eng_create_project',
+        type: method === 'eng_create_project' ? undefined : 'directory',
+        scope,
+      });
+    }
+    if (params.workshop_path !== undefined) {
+      await confinedPath(params.workshop_path, 'workshop_path', {type: 'file', scope});
+    }
+  }
+
+  async function scanConfiguration(scope?: WorkspaceScopeInput | string) {
+    const cfg = configuration(scope);
+    const storage = selectedStorage(cfg.workspace.id || undefined);
+    const selected = storage.get<string>('selectedProject') || null;
+    const scan = await scanWorkspaceProjects(cfg.projectRoots, {selectedProject: selected});
+    return {
+      workspace: {
+        id: cfg.workspace.id,
+        name: cfg.workspace.name,
+        dirs: cfg.workspace.dirs,
+      },
+      roots: scan.roots,
+      projects: scan.projects,
+      workshops: scan.workshops,
+    };
+  }
+
+  function publicJob(job: Job): Job {
+    return {...job};
+  }
+
+  function jobList(workspaceId?: string): Job[] {
+    return [...jobs.values()]
+      .filter(job => !workspaceId || !job.workspaceId || job.workspaceId === workspaceId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 40)
+      .map(publicJob);
+  }
+
+  function updatePill() {
+    const running = [...jobs.values()].filter(job => job.status === 'running').length;
+    const setupRunning = activeSetupTask?.status === 'running';
+    ctx.ui.setStatusPill('engbench-status', {
+      slot: 'windowbar',
+      label: setupRunning ? '3D Build: Setup' : running ? '3D Build (' + running + ')' : '3D Build',
+      detail: setupRunning
+        ? activeSetupTask!.label
+        : sidecar.status === 'ready'
+          ? running
+            ? running + ' background job' + (running === 1 ? '' : 's') + ' running'
+            : 'Engineering backend ready'
+          : sidecar.error || 'Engineering backend ' + sidecar.status + ' — click to configure',
+      icon: 'box',
+      tone: setupRunning
+        ? 'warn'
+        : sidecar.status === 'error'
+          ? 'warn'
+          : sidecar.status === 'starting'
+            ? 'warn'
+            : running
+              ? 'warn'
+              : 'good',
+      rpcMethod: 'open.engineering',
+      rpcPayload: {},
+    });
+  }
+
+  function emitUpdate() {
+    ctx.emit('updated', {sidecar, jobs: jobList(), setupTask: activeSetupTask});
+    updatePill();
+  }
+
+  function emitSetupUpdate() {
+    ctx.emit('setup', {task: activeSetupTask, sidecar});
+    updatePill();
+  }
+
+  async function checkTool(name: string, versionArgs: string[] = ['--version']): Promise<ToolCheck> {
+    const env = augmentedEnv();
+    try {
+      const {stdout: whichOut} = await execFileAsync('which', [name], {env, timeout: 4000});
+      const binPath = whichOut.trim().split('\n')[0] || undefined;
+      let version: string | undefined;
+      try {
+        const {stdout, stderr} = await execFileAsync(binPath || name, versionArgs, {env, timeout: 4000});
+        version = (stdout || stderr).trim().split('\n')[0]?.slice(0, 100);
+      } catch {
+        // Binary exists even if --version fails
+      }
+      return {name, found: true, path: binPath, version};
+    } catch {
+      return {name, found: false};
+    }
+  }
+
+  async function pathExists(p: string, type: 'file' | 'directory'): Promise<boolean> {
+    try {
+      const info = await stat(p);
+      return type === 'file' ? info.isFile() : info.isDirectory();
+    } catch {
+      return false;
+    }
+  }
+
+  async function getSetupStatus(scope?: WorkspaceScopeInput | string) {
+    const cfg = configuration(scope);
+    const [
+      backendDirExists,
+      hostSourceExists,
+      installerExists,
+      tsxReady,
+      venvReady,
+      pnpmTool,
+      uvTool,
+      pythonTool,
+      dockerTool,
+      brewTool,
+    ] = await Promise.all([
+      pathExists(cfg.root, 'directory'),
+      pathExists(path.join(cfg.root, 'packages/host/src/engineering.ts'), 'file'),
+      pathExists(path.join(cfg.root, 'scripts/install_engineering_tools.py'), 'file'),
+      pathExists(path.join(cfg.root, 'node_modules/tsx/dist/loader.mjs'), 'file'),
+      Promise.any([
+        pathExists(path.join(cfg.root, '.venv/bin/python'), 'file').then(ok => (ok ? true : Promise.reject())),
+        pathExists(path.join(cfg.root, '.venv/Scripts/python.exe'), 'file').then(ok => (ok ? true : Promise.reject())),
+      ]).catch(() => false),
+      checkTool('pnpm'),
+      checkTool('uv'),
+      checkTool('python3'),
+      checkTool('docker'),
+      checkTool('brew'),
+    ]);
+
+    const rootChecks = await Promise.all(
+      cfg.projectRoots.map(async p => ({
+        path: p,
+        exists: await pathExists(p, 'directory'),
+      })),
+    );
+
+    const ready = backendDirExists && hostSourceExists && tsxReady && venvReady && sidecar.status === 'ready';
+
+    return {
+      ready,
+      backendPath: cfg.root,
+      bundledBackendPath: cfg.bundledRoot,
+      usingBundled: cfg.usingBundled,
+      backendDirExists,
+      hostSourceExists,
+      installerExists,
+      jsDepsReady: tsxReady,
+      pythonVenvReady: Boolean(venvReady),
+      tools: {
+        pnpm: pnpmTool,
+        uv: uvTool,
+        python3: pythonTool,
+        docker: dockerTool,
+        brew: brewTool,
+      },
+      workspace: {id: cfg.workspace.id, name: cfg.workspace.name, dirs: cfg.workspace.dirs},
+      projectRoots: rootChecks,
+      rawProjectRoots: cfg.rawProjectRoots,
+      sidecar,
+      activeTask: activeSetupTask,
+    };
+  }
+
+  async function sidecarFetch(endpoint: string, init: {method?: string; body?: unknown; signal?: AbortSignal} = {}) {
+    if (!baseUrl || !bearerToken) throw new Error('The local engineering bridge is not ready. Open the Settings tab to finish backend setup.');
+    const response = await fetch(baseUrl + endpoint, {
+      method: init.method || (init.body === undefined ? 'GET' : 'POST'),
+      headers: {
+        authorization: 'Bearer ' + bearerToken,
+        ...(init.body === undefined ? {} : {'content-type': 'application/json'}),
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: init.signal,
+    });
+    const data = await response.json().catch(() => null) as Record<string, unknown> | null;
+    if (!response.ok) {
+      const error = data?.error;
+      const detail = typeof error === 'string'
+        ? error
+        : record(error || {}, 'Sidecar error').message || data?.code || response.statusText;
+      throw new Error(String(detail || ('Sidecar request failed with HTTP ' + response.status)));
+    }
+    return data || {};
+  }
+
+  async function stopSidecar(): Promise<void> {
+    const processToStop = child;
+    child = undefined;
+    baseUrl = '';
+    bearerToken = '';
+    if (!processToStop) return;
+    if (processToStop.exitCode === null && processToStop.signalCode === null) {
+      const exited = once(processToStop, 'exit').catch(() => undefined);
+      processToStop.kill('SIGTERM');
+      const timeout = new Promise<void>(resolve => setTimeout(resolve, 5000));
+      await Promise.race([exited, timeout]);
+      if (processToStop.exitCode === null && processToStop.signalCode === null) {
+        processToStop.kill('SIGKILL');
+        await exited;
+      }
+    }
+  }
+
+  async function ensureSidecar(scope?: WorkspaceScopeInput | string): Promise<void> {
+    const cfg = configuration(scope);
+    const neededRoots = await existingDirectories(cfg.projectRoots);
+    const missingRoot = neededRoots.some(r => !activeSidecarRoots.has(r));
+    if (child && baseUrl && sidecar.status === 'ready' && !missingRoot) return;
+    if (startPromise) {
+      await startPromise;
+      const stillMissing = neededRoots.some(r => !activeSidecarRoots.has(r));
+      if (!stillMissing && child && baseUrl && sidecar.status === 'ready') return;
+    }
+    startPromise = (async () => {
+      await stopSidecar();
+      sidecar = {status: 'starting'};
+      emitUpdate();
+      const {root} = cfg;
+      const rootInfo = await stat(root).catch(() => undefined);
+      if (!rootInfo?.isDirectory()) {
+        throw new Error('Backend directory not found: ' + root);
+      }
+      const tsxLoader = path.join(root, 'node_modules/tsx/dist/loader.mjs');
+      const loaderInfo = await stat(tsxLoader).catch(() => undefined);
+      if (!loaderInfo?.isFile()) {
+        throw new Error('Backend JS dependencies are not installed yet. Open Settings and run Setup.');
+      }
+      const roots = await collectAllSidecarRoots(ctx, {
+        backendRoot: root,
+        extraRoots: neededRoots,
+      });
+      if (!roots.length) {
+        throw new Error('No readable project roots found. Open a workspace folder or configure project roots in Settings.');
+      }
+      activeSidecarRoots = new Set(roots);
+
+      bearerToken = randomBytes(32).toString('hex');
+      childStderr = '';
+      const processHandle = spawn(
+        process.execPath,
+        ['--import', tsxLoader, path.join(ctx.folderPath, 'dist', 'sidecar.js')],
+        {
+          cwd: root,
+          env: {
+            ...augmentedEnv(),
+            ELECTRON_RUN_AS_NODE: '1',
+            ENGBENCH_ROOT: root,
+            ENGBENCH_DATA_DIR: path.join(ctx.folderPath, '.data'),
+            ENGBENCH_PROJECT_ROOTS: roots.join(path.delimiter),
+            ENGBENCH_MOD_TOKEN: bearerToken,
+            ENGBENCH_MOD_PORT: '0',
+          },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
+      );
+      child = processHandle;
+      if (!processHandle.stdout || !processHandle.stderr) {
+        throw new Error('Could not capture sidecar output');
+      }
+      processHandle.stderr.on('data', chunk => {
+        childStderr = (childStderr + String(chunk)).slice(-8000);
+      });
+      processHandle.once('exit', (code, signal) => {
+        if (child !== processHandle || stopping) return;
+        child = undefined;
+        baseUrl = '';
+        bearerToken = '';
+        sidecar = {
+          status: 'error',
+          error: 'Bridge exited (' + (signal || code) + ')' + (childStderr ? ': ' + childStderr.split('\n').slice(-2).join(' ') : ''),
+        };
+        emitUpdate();
+      });
+
+      const port = await new Promise<number>((resolve, reject) => {
+        let buffer = '';
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Bridge startup timed out' + (childStderr ? ': ' + childStderr.slice(-500) : '')));
+        }, 20000);
+        const onData = (chunk: Buffer) => {
+          buffer += String(chunk);
+          const newline = buffer.indexOf('\n');
+          if (newline < 0) return;
+          const line = buffer.slice(0, newline);
+          buffer = buffer.slice(newline + 1);
+          try {
+            const data = JSON.parse(line) as {type?: string; port?: number};
+            if (data.type === 'ready' && Number.isInteger(data.port)) {
+              cleanup();
+              resolve(data.port!);
+            }
+          } catch {
+            // Ignore unrelated output
+          }
+        };
+        const onError = (error: Error) => {
+          cleanup();
+          reject(error);
+        };
+        const onExit = (code: number | null, signal: string | null) => {
+          cleanup();
+          reject(new Error('Bridge exited before ready (' + (signal || code) + ')' + (childStderr ? ': ' + childStderr.slice(-500) : '')));
+        };
+        const cleanup = () => {
+          clearTimeout(timer);
+          processHandle.stdout!.off('data', onData);
+          processHandle.off('error', onError);
+          processHandle.off('exit', onExit);
+        };
+        processHandle.stdout!.on('data', onData);
+        processHandle.once('error', onError);
+        processHandle.once('exit', onExit);
+      });
+
+      baseUrl = 'http://127.0.0.1:' + port;
+      await sidecarFetch('/health', {signal: AbortSignal.timeout(5000)});
+      sidecar = {status: 'ready'};
+      emitUpdate();
+    })().catch(async error => {
+      sidecar = {status: 'error', error: message(error)};
+      await stopSidecar();
+      emitUpdate();
+      throw error;
+    }).finally(() => {
+      startPromise = undefined;
+    });
+    return startPromise;
+  }
+
+  async function restartSidecar(scope?: WorkspaceScopeInput | string): Promise<void> {
+    for (const [id, controller] of jobControllers) {
+      controller.abort();
+      const job = jobs.get(id);
+      if (job?.status === 'running') {
+        job.status = 'failed';
+        job.error = 'The engineering bridge was restarted after a settings change';
+        job.finishedAt = new Date().toISOString();
+      }
+    }
+    jobControllers.clear();
+    activeSidecarRoots = new Set();
+    await stopSidecar();
+    await ensureSidecar(scope);
+  }
+
+  function runCommandStreaming(
+    cmd: string,
+    args: string[],
+    cwd: string,
+    onOutput: (chunk: string) => void,
+  ): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const proc = spawn(cmd, args, {
+        cwd,
+        env: augmentedEnv(),
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      setupChild = proc;
+      proc.stdout?.on('data', d => onOutput(String(d)));
+      proc.stderr?.on('data', d => onOutput(String(d)));
+      proc.once('error', err => {
+        if (setupChild === proc) setupChild = undefined;
+        reject(err);
+      });
+      proc.once('exit', (code, signal) => {
+        if (setupChild === proc) setupChild = undefined;
+        if (setupAborted) {
+          reject(new Error('Setup cancelled by user'));
+        } else {
+          resolve(code ?? (signal ? 1 : 0));
+        }
+      });
+    });
+  }
+
+  async function executeSetupSteps(
+    task: SetupTask,
+    steps: Array<{title: string; cmd: string; args: string[]; cwd: string}>,
+    restartAfter: boolean,
+    workspaceId?: string,
+  ): Promise<void> {
+    const appendLog = (chunk: string) => {
+      task.log = (task.log + chunk).slice(-32000);
+      emitSetupUpdate();
+    };
+    try {
+      for (const step of steps) {
+        if (setupAborted) throw new Error('Setup cancelled by user');
+        appendLog(`\n$ ${step.cmd} ${step.args.join(' ')}\n`);
+        const code = await runCommandStreaming(step.cmd, step.args, step.cwd, appendLog);
+        if (code !== 0) {
+          throw new Error(`${step.title} exited with code ${code}`);
+        }
+      }
+      if (restartAfter && !setupAborted) {
+        appendLog('\nRestarting engineering bridge…\n');
+        await restartSidecar(workspaceId);
+        appendLog('Engineering bridge is ready.\n');
+      }
+      task.status = 'succeeded';
+      task.exitCode = 0;
+    } catch (error) {
+      task.status = 'failed';
+      task.exitCode = 1;
+      task.error = message(error);
+      appendLog(`\n[error] ${task.error}\n`);
+    } finally {
+      task.finishedAt = new Date().toISOString();
+      emitSetupUpdate();
+    }
+  }
+
+  async function runJob(job: Job, params: Record<string, unknown>): Promise<void> {
+    const controller = new AbortController();
+    jobControllers.set(job.id, controller);
+    try {
+      const response = await sidecarFetch('/engineering', {
+        method: 'POST',
+        body: {method: job.method, params},
+        signal: controller.signal,
+      });
+      job.result = response.result;
+      job.status = 'succeeded';
+      if (job.method === 'eng_inspect' && job.projectPath) {
+        inspectionCache.set(job.projectPath, response.result);
+      }
+    } catch (error) {
+      job.status = 'failed';
+      job.error = message(error);
+    } finally {
+      job.finishedAt = new Date().toISOString();
+      jobControllers.delete(job.id);
+      if (!stopping) emitUpdate();
+    }
+  }
+
+  async function directEngineering(
+    method: string,
+    params: Record<string, unknown>,
+    context?: ModToolRunContext,
+  ): Promise<unknown> {
+    const scope: WorkspaceScopeInput | undefined = context
+      ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
+      : undefined;
+    await ensureSidecar(scope);
+    await validateEngineering(method, params, scope);
+    const response = await sidecarFetch('/engineering', {
+      method: 'POST',
+      body: {method, params},
+      signal: context?.signal,
+    });
+    const projectPath = params.project_path ?? params.projectPath;
+    if (method === 'eng_inspect' && typeof projectPath === 'string') {
+      inspectionCache.set(projectPath, response.result);
+    }
+    return response.result;
+  }
+
+  function registerRpc() {
+    ctx.rpc.handle('bootstrap', async payload => {
+      const body = payload && typeof payload === 'object' ? record(payload) : {};
+      const scope = scopeFromPayload(body);
+      const cfg = configuration(scope);
+      const workspaceId = cfg.workspace.id || undefined;
+      if (workspaceId) lastFocusedWorkspaceId = workspaceId;
+      try {
+        await ensureSidecar(scope);
+      } catch (error) {
+        ctx.log.warn('Sidecar not ready on bootstrap:', message(error));
+      }
+      const {projects, workshops, roots} = await scanConfiguration(scope);
+      const storage = selectedStorage(workspaceId);
+      let selected = storage.get<string>('selectedProject') || null;
+      if (selected && !projects.some(project => project.path === selected)) selected = null;
+      if (!selected && projects[0]) {
+        selected = projects[0].path;
+        storage.set('selectedProject', selected);
+      }
+      const projectsWithSelection = projects.map(project => ({
+        ...project,
+        selected: project.path === selected,
+      }));
+      const setup = await getSetupStatus(scope);
+      return {
+        workspaceId: cfg.workspace.id,
+        workspacePath: cfg.workspace.dirs[0] || '',
+        workspace: {
+          id: cfg.workspace.id,
+          name: cfg.workspace.name,
+          dirs: cfg.workspace.dirs,
+        },
+        workspaces: cfg.workspace.allWorkspaces
+          .filter(w => !w.name.endsWith('[bot]'))
+          .map(w => ({id: w.id, name: w.name, dirs: w.dirs})),
+        engbenchPath: cfg.root,
+        projectRoots: roots.length ? roots : cfg.projectRoots,
+        projects: projectsWithSelection,
+        workshops,
+        selectedProject: selected,
+        sidecar,
+        setup,
+        jobs: jobList(workspaceId),
+      };
+    });
+
+    ctx.rpc.handle('setup.status', async payload => {
+      const body = payload && typeof payload === 'object' ? record(payload) : {};
+      return getSetupStatus(scopeFromPayload(body));
+    });
+
+    ctx.rpc.handle('setup.saveConfig', async payload => {
+      const body = record(payload);
+      const scope = scopeFromPayload(body);
+      const workspace = resolveWorkspaceScope(scope);
+      const workspaceId = workspace.id || undefined;
+      if (typeof body.engbenchPath === 'string') {
+        const trimmed = body.engbenchPath.trim();
+        if (trimmed && !path.isAbsolute(trimmed)) {
+          throw new Error('Backend path must be an absolute path (or blank to use bundled backend/)');
+        }
+        if (trimmed) ctx.storage.set('config:engbenchPath', trimmed);
+        else ctx.storage.delete('config:engbenchPath');
+      }
+      if (typeof body.projectRoots === 'string') {
+        const trimmed = body.projectRoots.trim();
+        const wsStorage = selectedStorage(workspaceId);
+        if (trimmed) {
+          parseRootLines(trimmed);
+          wsStorage.set('config:projectRoots', trimmed);
+        } else {
+          wsStorage.delete('config:projectRoots');
+        }
+      }
+      if (body.restart !== false) {
+        await restartSidecar(scope).catch(() => undefined);
+      }
+      return getSetupStatus(scope);
+    });
+
+    ctx.rpc.handle('setup.run', async payload => {
+      const body = record(payload);
+      const scope = scopeFromPayload(body);
+      const workspaceId = resolveWorkspaceScope(scope).id || undefined;
+      const action = text(body.action, 'action', 60);
+      const group = typeof body.group === 'string' && ['dfm', 'solvers', 'all'].includes(body.group)
+        ? body.group
+        : 'all';
+
+      if (action === 'restart_bridge') {
+        await restartSidecar(workspaceId).catch(() => undefined);
+        return {setup: await getSetupStatus(workspaceId)};
+      }
+
+      if (activeSetupTask?.status === 'running') {
+        throw new Error('A setup task is already running: ' + activeSetupTask.label);
+      }
+
+      const cfg = configuration(workspaceId);
+      const root = cfg.root;
+      if (!(await pathExists(root, 'directory'))) {
+        throw new Error('Backend directory does not exist: ' + root);
+      }
+
+      const installerScript = path.join(root, 'scripts/install_engineering_tools.py');
+      const steps: Array<{title: string; cmd: string; args: string[]; cwd: string}> = [];
+      let label = '';
+      let needsConfirm = true;
+      let restartAfter = true;
+
+      if (action === 'install_js') {
+        label = 'Install JS sidecar dependencies (pnpm install)';
+        steps.push({title: 'pnpm install', cmd: 'pnpm', args: ['install'], cwd: root});
+      } else if (action === 'sync_python') {
+        label = 'Sync Python environment (uv sync --all-packages)';
+        steps.push({title: 'uv sync', cmd: 'uv', args: ['sync', '--all-packages'], cwd: root});
+      } else if (action === 'sync_python_extras') {
+        label = 'Sync optional Python solver extras (meshing, rf, mdo)';
+        steps.push({
+          title: 'uv sync extras',
+          cmd: 'uv',
+          args: ['sync', '--all-packages', '--extra', 'all-python'],
+          cwd: root,
+        });
+      } else if (action === 'install_adapters_dry_run') {
+        label = `Preview adapter install plan (${group})`;
+        needsConfirm = false;
+        restartAfter = false;
+        steps.push({
+          title: 'Adapter install dry-run',
+          cmd: 'python3',
+          args: [installerScript, group, '--dry-run', '--project-root', root],
+          cwd: root,
+        });
+      } else if (action === 'install_adapters') {
+        label = `Install engineering adapters (${group})`;
+        steps.push({
+          title: `Install adapters (${group})`,
+          cmd: 'python3',
+          args: [installerScript, group, '--project-root', root],
+          cwd: root,
+        });
+      } else if (action === 'full_setup') {
+        label = 'Full backend & adapter setup (pnpm + uv + all adapters)';
+        steps.push(
+          {title: 'pnpm install', cmd: 'pnpm', args: ['install'], cwd: root},
+          {title: 'uv sync', cmd: 'uv', args: ['sync', '--all-packages'], cwd: root},
+          {
+            title: 'Install all adapters',
+            cmd: 'python3',
+            args: [installerScript, 'all', '--project-root', root],
+            cwd: root,
+          },
+        );
+      } else {
+        throw new Error('Unsupported setup action: ' + action);
+      }
+
+      if (needsConfirm) {
+        const commandSummary = steps.map(s => `${s.cmd} ${s.args.join(' ')}`).join('\n');
+        const approved = await ctx.ui.confirm({
+          title: label + '?',
+          message: `Working directory: ${root}\n\nCommands:\n${commandSummary}`,
+          confirmLabel: 'Run setup',
+        });
+        if (!approved) return {cancelled: true};
+      }
+
+      setupAborted = false;
+      const task: SetupTask = {
+        id: randomUUID(),
+        action,
+        label,
+        status: 'running',
+        startedAt: new Date().toISOString(),
+        log: `Starting: ${label}\nDirectory: ${root}\n`,
+      };
+      activeSetupTask = task;
+      emitSetupUpdate();
+
+      void executeSetupSteps(task, steps, restartAfter, workspaceId);
+      return {task};
+    });
+
+    ctx.rpc.handle('setup.cancel', async () => {
+      if (activeSetupTask?.status === 'running') {
+        setupAborted = true;
+        setupChild?.kill('SIGTERM');
+      }
+      return {ok: true};
+    });
+
+    ctx.rpc.handle('projects.refresh', async payload => {
+      const body = payload && typeof payload === 'object' ? record(payload) : {};
+      const scope = scopeFromPayload(body);
+      await ensureSidecar(scope).catch(() => undefined);
+      const scan = await scanConfiguration(scope);
+      const storage = selectedStorage(scan.workspace.id || undefined);
+      let selected = storage.get<string>('selectedProject') || null;
+      if (selected && !scan.projects.some(p => p.path === selected)) selected = null;
+      return {
+        ...scan,
+        selectedProject: selected,
+        projects: scan.projects.map(p => ({...p, selected: p.path === selected})),
+      };
+    });
+
+    ctx.rpc.handle('project.select', async payload => {
+      const body = record(payload);
+      const scope = scopeFromPayload(body);
+      const workspace = resolveWorkspaceScope(scope);
+      const workspaceId = workspace.id || undefined;
+      const selected = await confinedPath(body.path, 'path', {type: 'directory', scope});
+      const canonical = await realpath(selected);
+      await stat(path.join(canonical, 'spine.yaml')).then(info => {
+        if (!info.isFile()) throw new Error('spine.yaml is not a file');
+      }).catch(() => {
+        throw new Error('Selected project does not contain spine.yaml');
+      });
+      selectedStorage(workspaceId).set('selectedProject', canonical);
+      const summary = await readSpineSummary(canonical);
+      const project = {path: canonical, name: summary.name, ...(summary.description ? {description: summary.description} : {})};
+      ctx.emit('project-selected', {workspaceId: workspace.id, projectPath: canonical});
+      return {project, selectedProject: canonical};
+    });
+
+    ctx.rpc.handle('engineering.start', async payload => {
+      const body = record(payload);
+      const scope = scopeFromPayload(body);
+      const workspaceId = resolveWorkspaceScope(scope).id || undefined;
+      const method = text(body.method, 'method', 80);
+      const params = record(body.params, 'params');
+      await ensureSidecar(scope);
+      await validateEngineering(method, params, scope);
+      let actor = '';
+      let reason = '';
+      if (WRITE_METHODS.has(method)) {
+        const hardware = method === 'eng_execute_hardware';
+        actor = hardware
+          ? text(body.actor, 'Approver name', 200)
+          : typeof body.actor === 'string' && body.actor.trim()
+            ? body.actor.trim().slice(0, 200)
+            : 'werk-local-user';
+        reason = hardware
+          ? text(body.reason, 'Approval reason', 1000)
+          : typeof body.reason === 'string' && body.reason.trim()
+            ? body.reason.trim().slice(0, 1000)
+            : 'Approved in n8n Werk for ' + method;
+        const approved = await ctx.ui.confirm({
+          title: hardware ? 'Approve hardware execution?' : 'Approve engineering write?',
+          message:
+            method + '\n\n' + JSON.stringify(params, null, 2) +
+            '\n\nApprover: ' + actor + '\nReason: ' + reason +
+            (hardware ? '\n\nHardware actuation also requires declared safety limits and driver validation.' : ''),
+          confirmLabel: hardware ? 'Approve hardware operation' : 'Approve exact input',
+          destructive: hardware,
+        });
+        if (!approved) return {cancelled: true};
+        await sidecarFetch('/approval', {
+          method: 'POST',
+          body: {method, params, actor, reason, approved: true},
+          signal: AbortSignal.timeout(15000),
+        });
+      }
+      const projectValue = params.project_path ?? params.projectPath ?? '';
+      const job: Job = {
+        id: randomUUID(),
+        method,
+        projectPath: typeof projectValue === 'string' ? projectValue : '',
+        workspaceId,
+        status: 'running',
+        createdAt: new Date().toISOString(),
+      };
+      jobs.set(job.id, job);
+      if (jobs.size > 60) {
+        const oldestFinished = [...jobs.values()].find(candidate => candidate.status !== 'running');
+        if (oldestFinished) jobs.delete(oldestFinished.id);
+      }
+      emitUpdate();
+      void runJob(job, params);
+      return {jobId: job.id, job: publicJob(job)};
+    });
+
+    ctx.rpc.handle('jobs.list', payload => {
+      const body = payload && typeof payload === 'object' ? record(payload) : {};
+      const workspaceId = scopeFromPayload(body).workspaceId;
+      return {jobs: jobList(workspaceId)};
+    });
+
+    ctx.rpc.handle('jobs.get', payload => {
+      const body = record(payload);
+      const job = jobs.get(text(body.jobId, 'jobId', 100));
+      if (!job) throw new Error('Job not found');
+      return {job: publicJob(job)};
+    });
+
+    ctx.rpc.handle('jobs.clear', () => {
+      for (const [id, job] of jobs) {
+        if (job.status !== 'running') jobs.delete(id);
+      }
+      emitUpdate();
+      return {jobs: jobList()};
+    });
+
+    ctx.rpc.handle('file.read', async payload => {
+      const body = record(payload);
+      const scope = scopeFromPayload(body);
+      await ensureSidecar(scope);
+      const projectPath = await confinedPath(body.projectPath, 'projectPath', {type: 'directory', scope});
+      const relative = text(body.path, 'path', 4096);
+      const sha256 = body.sha256 === undefined || body.sha256 === null ? undefined : text(body.sha256, 'sha256', 64);
+      return sidecarFetch('/file', {
+        method: 'POST',
+        body: {projectPath, path: relative, ...(sha256 ? {sha256} : {})},
+        signal: AbortSignal.timeout(30000),
+      });
+    });
+
+    ctx.rpc.handle('agent.draft', async payload => {
+      const body = record(payload);
+      const workspaceId = resolveWorkspaceScope(scopeFromPayload(body)).id || undefined;
+      const prompt = text(body.prompt, 'prompt', 30000);
+      await ctx.threads.draft({prompt, ...(workspaceId ? {workspaceId} : {})});
+      return {ok: true};
+    });
+
+    ctx.rpc.handle('open.engineering', async payload => {
+      const body = payload && typeof payload === 'object' ? record(payload) : {};
+      const scope = scopeFromPayload(body);
+      if (scope.workspaceId) {
+        lastFocusedWorkspaceId = scope.workspaceId;
+        ctx.emit('workspace-changed', {
+          workspaceId: scope.workspaceId,
+          workspacePath: scope.workspacePath || '',
+        });
+      }
+      await ctx.ui.openRailPage('engineering');
+      return {ok: true};
+    });
+
+    ctx.rpc.handle('open.project', async payload => {
+      const body = record(payload);
+      const scope = scopeFromPayload(body);
+      const projectPath = await confinedPath(body.path, 'path', {type: 'directory', scope});
+      await ctx.ui.openFile(path.join(projectPath, 'spine.yaml'));
+      return {ok: true};
+    });
+  }
+
+  function registerTools() {
+    ctx.tools.register({
+      name: 'engbench_list_projects',
+      description: 'List engineering projects (spine.yaml) and workshops available in the current workspace, including which project is currently selected and how many 3D models each project contains. Read-only.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          workspaceId: {type: 'string', description: 'Optional workspace ID; defaults to the active thread workspace.'},
+        },
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: async (input, context) => {
+        const requestedId = typeof input.workspaceId === 'string' && input.workspaceId.trim()
+          ? input.workspaceId.trim()
+          : context.workspaceId;
+        const scope: WorkspaceScopeInput = {
+          workspaceId: requestedId,
+          workspaceDirs: requestedId === context.workspaceId ? context.workspaceDirs : undefined,
+        };
+        const scan = await scanConfiguration(scope);
+        const storage = selectedStorage(scan.workspace.id || undefined);
+        let selected = storage.get<string>('selectedProject') || null;
+        if (selected && !scan.projects.some(p => p.path === selected)) selected = null;
+        return {
+          workspace: scan.workspace,
+          roots: scan.roots,
+          selectedProject: selected,
+          projects: scan.projects.map(p => ({...p, selected: p.path === selected})),
+          workshops: scan.workshops,
+        };
+      },
+    });
+    const projectSchema = {
+      type: 'object',
+      properties: {projectPath: {type: 'string', description: 'Absolute engineering project directory'}},
+      required: ['projectPath'],
+      additionalProperties: false,
+    };
+    ctx.tools.register({
+      name: 'engbench_inspect',
+      description: 'Inspect an allowed eng-bench project, including its recursive spine, validation, runs, artifacts, and stale state. Read-only.',
+      inputSchema: projectSchema,
+      readOnly: true,
+      run: (input, context) => directEngineering('eng_inspect', {project_path: text(input.projectPath, 'projectPath', 4096)}, context),
+    });
+    ctx.tools.register({
+      name: 'engbench_list_adapters',
+      description: 'List the 22 public eng-bench functional adapter IDs. Read-only; listing does not prove solver readiness.',
+      inputSchema: {type: 'object', properties: {}, additionalProperties: false},
+      readOnly: true,
+      run: (_input, context) => directEngineering('eng_list_adapters', {}, context),
+    });
+    ctx.tools.register({
+      name: 'engbench_probe_adapters',
+      description: 'Probe eng-bench adapter availability and backends. Read-only; availability does not prove production readiness.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string'},
+          backend: {type: 'string', enum: ['auto', 'native', 'docker']},
+        },
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: (input, context) => directEngineering('eng_probe_adapters', {
+        ...(input.projectPath ? {project_path: text(input.projectPath, 'projectPath', 4096)} : {}),
+        ...(input.backend ? {backend: text(input.backend, 'backend', 20)} : {}),
+      }, context),
+    });
+    ctx.tools.register({
+      name: 'engbench_get_run',
+      description: 'Read immutable eng-bench run evidence, hashes, metrics, artifacts, and requirement results. Read-only.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string'},
+          runId: {type: 'string'},
+        },
+        required: ['projectPath', 'runId'],
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: (input, context) => directEngineering('eng_get_run', {
+        project_path: text(input.projectPath, 'projectPath', 4096),
+        run_id: text(input.runId, 'runId', 200),
+      }, context),
+    });
+  }
+
+  function registerUi() {
+    ctx.ui.registerRailPage({
+      id: 'engineering',
+      title: '3D Build',
+      icon: 'box',
+      order: 20,
+      htmlFile: 'dist/ui/panel.html',
+    });
+    ctx.ui.registerPanel({
+      id: 'project-pulse',
+      title: '3D Build',
+      icon: 'box',
+      railPage: 'engineering',
+      render: async context => {
+        const scope: WorkspaceScopeInput = {
+          workspaceId: context.workspaceId,
+          workspacePath: context.workspacePath,
+        };
+        const scan = await scanConfiguration(scope);
+        const wsId = scan.workspace.id || undefined;
+        const storedSelected = selectedStorage(wsId).get<string>('selectedProject') || '';
+        const selected = scan.projects.some(p => p.path === storedSelected)
+          ? storedSelected
+          : scan.projects[0]?.path || '';
+        const selectedInfo = scan.projects.find(p => p.path === selected);
+        const inspection = selected ? inspectionCache.get(selected) as Record<string, unknown> | undefined : undefined;
+        const validation = inspection?.validation as Record<string, unknown> | undefined;
+        const running = [...jobs.values()].filter(job => job.status === 'running' && (!wsId || !job.workspaceId || job.workspaceId === wsId)).length;
+        return {
+          title: 'Project Pulse',
+          icon: 'box',
+          spec: {
+            root: 'stack',
+            elements: {
+              stack: {type: 'Stack', props: {}, children: ['stats', 'open', 'viewer']},
+              stats: {
+                type: 'Stats',
+                props: {
+                  items: [
+                    {label: 'Workspace', value: scan.workspace.name},
+                    {label: 'Projects', value: String(scan.projects.length), tone: scan.projects.length ? 'good' : 'neutral'},
+                    {label: 'Selected', value: selectedInfo?.name || (selected ? path.basename(selected) : 'None')},
+                    {
+                      label: running ? 'Background' : 'Bridge',
+                      value: running ? running + ' running' : sidecar.status,
+                      tone: running ? 'warn' : sidecar.status === 'ready' ? 'good' : sidecar.status === 'error' ? 'bad' : 'warn',
+                    },
+                  ],
+                },
+              },
+              open: {
+                type: 'Button',
+                props: {label: 'Open Engineering Workbench'},
+                on: {press: {action: 'rpc', params: {method: 'open.engineering', payload: {workspaceId: scan.workspace.id, workspacePath: scan.workspace.dirs[0] || ''}}}},
+              },
+              viewer: {
+                type: 'Button',
+                props: {label: 'Open 3D Build Viewer'},
+                on: {press: {action: 'rpc', params: {method: 'open.viewer', payload: {workspaceId: scan.workspace.id, workspacePath: scan.workspace.dirs[0] || '', ...(selected ? {path: selected} : {})}}}},
+              },
+            },
+          },
+        };
+      },
+    });
+    ctx.ui.registerCommand({
+      id: 'open-engineering',
+      title: 'Open 3D Build Workbench',
+      subtitle: 'Projects, spine, verification, runs, artifacts, adapters, and backend setup',
+      icon: 'wrench',
+      group: '3D Build',
+      run: async () => ctx.ui.openRailPage('engineering'),
+    });
+    ctx.ui.registerWorkspaceMenu({
+      id: 'open-engineering',
+      label: 'Open 3D Build Workbench',
+      icon: 'box',
+      run: async context => {
+        if (context?.workspaceId) {
+          lastFocusedWorkspaceId = context.workspaceId;
+          ctx.emit('workspace-changed', {
+            workspaceId: context.workspaceId,
+            workspacePath: context.workspacePath || '',
+          });
+        }
+        await ctx.ui.openRailPage('engineering');
+      },
+    });
+    updatePill();
+  }
+
+  registerRpc();
+  registerTools();
+  registerUi();
+
+  ctx.settings.onChange(() => {
+    void restartSidecar().catch(error => ctx.log.error('Engineering bridge restart failed:', message(error)));
+  });
+
+  // Attempt sidecar startup non-fatally so fresh installs open cleanly to Settings
+  void ensureSidecar().catch(error => {
+    ctx.log.warn('Engineering bridge startup pending setup:', message(error));
+  });
+
+  return async () => {
+    stopping = true;
+    setupAborted = true;
+    setupChild?.kill('SIGTERM');
+    for (const controller of jobControllers.values()) controller.abort();
+    jobControllers.clear();
+    await stopSidecar();
+  };
+}

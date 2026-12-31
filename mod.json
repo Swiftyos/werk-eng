@@ -4,7 +4,7 @@
   "description": "3D Build CAD viewer (glTF, GLB, STEP) and Engineering Toolkit workbench with bundled eng-bench backend and one-click adapter setup.",
   "icon": "box",
   "group": "Workspace",
-  "host": "host.ts",
+  "host": "dist/host.js",
   "permissions": [
     "ui.slots",
     "workspace.read",
@@ -24,7 +24,7 @@
       "key": "projectRoots",
       "type": "string",
       "label": "Allowed project roots",
-      "description": "One absolute directory per line. Leave blank to automatically allow bundled examples and your active workspace.",
+      "description": "One absolute directory per line. Leave blank to automatically scope to the active workspace directories.",
       "default": ""
     },
     {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Package the 3D Build mod (including bundled eng-bench backend source) as dist/3d-build.werkmod.
+ * Package the 3D Build mod (including compiled dist/ and bundled eng-bench backend source)
+ * as dist/3d-build.werkmod.
  */
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -26,7 +27,7 @@ execFileSync(
     '.n8n-werk/*',
     '.data/*',
     '.types/*',
-    'dist/*',
+    'dist/*.werkmod',
     'node_modules/*',
     'backend/node_modules/*',
     'backend/.venv/*',

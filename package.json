@@ -5,8 +5,16 @@
   "description": "3D Build — n8n Werk mod combining the 3D Build CAD viewer and Engineering Toolkit backend setup",
   "type": "module",
   "scripts": {
-    "install:mod": "node scripts/install.mjs",
-    "install:mod:copy": "node scripts/install.mjs --copy",
-    "pack": "node scripts/pack.mjs"
-  }
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "install:mod": "npm run build && node scripts/install.mjs",
+    "install:mod:copy": "npm run build && node scripts/install.mjs --copy",
+    "pack": "npm run build && node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2"
+  },
+  "main": "dist/host.js"
 }

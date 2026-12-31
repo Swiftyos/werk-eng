@@ -2,9 +2,19 @@
 
 Unified n8n Werk mod combining:
 
-- **3D Build viewer** (`viewer.html`): Interactive 3D CAD artifact tab for glTF, GLB, STEP (`.step`/`.stp` via OpenCASCADE WASM), and `spine.yaml` materials with studio lighting, X-Ray, exploded view, section cuts, and saved views.
-- **Engineering Toolkit workbench** (`panel.html`): Full-page rail view, Project Pulse sidebar panel, read-only agent tools (`mod:3d-build`), and a bundled `eng-bench` backend (`backend/`).
+- **3D Build viewer** (`src/ui/viewer.html`): Interactive 3D CAD artifact tab for glTF, GLB, STEP (`.step`/`.stp` via OpenCASCADE WASM), and `spine.yaml` materials with studio lighting, X-Ray, exploded view, section cuts, and saved views.
+- **Engineering Toolkit workbench** (`src/ui/panel.html`): Full-page rail view, Project Pulse sidebar panel, read-only agent tools (`mod:3d-build`), and a bundled `eng-bench` backend (`backend/`).
 - **In-Werk Settings & Adapter Setup**: A dedicated **Settings** tab inside the workbench to install JS/Python backend dependencies (`pnpm install`, `uv sync --all-packages`), install pinned engineering adapters (`dfm`, `solvers`, or `all`), probe all 22 adapters, and configure project roots directly from n8n Werk.
+
+## Development
+
+All host, sidecar, and UI source files live in `src/` (TypeScript) and compile into `dist/`:
+
+```sh
+npm install
+npm run typecheck
+npm run build
+```
 
 ## Install into n8n Werk
 
