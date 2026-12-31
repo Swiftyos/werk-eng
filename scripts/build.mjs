@@ -27,7 +27,28 @@ execFileSync(tscBin, ['-p', 'tsconfig.json'], {cwd: repoRoot, stdio: 'inherit'})
 execFileSync(tscBin, ['-p', 'tsconfig.ui.json'], {cwd: repoRoot, stdio: 'inherit'});
 
 for (const asset of ['panel.html', 'viewer.html', 'toolkit.css', 'viewer.css']) {
-  fs.copyFileSync(path.join(srcUiDir, asset), path.join(distUiDir, asset));
+  const raw = fs.readFileSync(path.join(srcUiDir, asset), 'utf8');
+  fs.writeFileSync(
+    path.join(distUiDir, asset),
+    raw.replaceAll('../../vendor/', './vendor/'),
+    'utf8',
+  );
+}
+
+// Rewrite relative vendor imports in compiled UI modules so dist/ui/ is self-contained
+for (const entry of fs.readdirSync(distUiDir)) {
+  if (!entry.endsWith('.js')) continue;
+  const filePath = path.join(distUiDir, entry);
+  const content = fs.readFileSync(filePath, 'utf8');
+  if (content.includes('../../vendor/')) {
+    fs.writeFileSync(filePath, content.replaceAll('../../vendor/', './vendor/'), 'utf8');
+  }
+}
+
+// Copy vendor/ into dist/ui/vendor/ so Werk HTML slot staging serves all 3D assets
+const vendorSrc = path.join(repoRoot, 'vendor');
+if (fs.existsSync(vendorSrc)) {
+  fs.cpSync(vendorSrc, path.join(distUiDir, 'vendor'), {recursive: true, force: true});
 }
 
 console.log('Built host and UI assets into dist/');

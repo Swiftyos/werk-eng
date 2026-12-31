@@ -71,7 +71,7 @@ fs.cpSync(repoRoot, target, {
     const parts = rel.split(path.sep);
     if (ignoreTop.has(parts[0])) return false;
     if (rel.endsWith('.werkmod')) return false;
-    if (parts[0] === 'backend' && (parts[1] === 'node_modules' || parts[1] === '.venv' || parts[1] === '.turbo')) {
+    if (parts.includes('node_modules') || (parts[0] === 'backend' && (parts[1] === '.venv' || parts[1] === '.turbo'))) {
       return false;
     }
     if (parts[0] === 'backend' && parts[1] === 'rust' && parts[2] === 'target') {
