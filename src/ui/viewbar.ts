@@ -1268,15 +1268,25 @@ export function createViewBar({
 
     const cleanPartId = (id: string): string => {
       if (data.spine?.parts?.[id]) return id;
-      const noColon = id.replace(/:d+$/, '');
+      const noColon = id.replace(/:\d+$/, '');
       if (data.spine?.parts?.[noColon]) return noColon;
-      const noOne = id.replace(/1$/, '');
-      if (noOne !== id && data.spine?.parts?.[noOne]) return noOne;
+      // SolidCraft GLB exports turn ":1" occurrence suffixes into trailing "1" (e.g. "base_upper_shell1", "m31")
+      const noOne = noColon.replace(/1$/, '');
+      if (noOne !== noColon && (data.spine?.parts?.[noOne] || /[a-z0-9]1$/i.test(noColon))) {
+        return noOne;
+      }
       return noColon;
     };
 
     const groupBaseKey = (part: ViewBarPart): {key: string; label: string} => {
       const norm = cleanPartId(part.id);
+      // Group fastener kits of the same metric size (e.g. fasteners_*_m3 -> "M3 fasteners ×4")
+      const fastMatch = /^fasteners_.*_(m\d+(?:\.\d+)?)$/i.exec(norm);
+      if (fastMatch) {
+        const sz = fastMatch[1].toUpperCase();
+        return {key: `fasteners_${sz}`, label: `${sz} fasteners`};
+      }
+      // Group numbered repeated parts (e.g. blade_0..6 -> "Blade ×7", rubber_foot_0..3 -> "Rubber foot ×4")
       const stripped = norm.replace(/(?:[_:\s-]\d+)$/, '');
       if (stripped !== norm && stripped.length >= 2 && !data.spine?.parts?.[norm]) {
         return {key: stripped, label: formatPartLabel({...part, id: stripped, label: undefined})};
