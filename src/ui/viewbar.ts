@@ -197,6 +197,9 @@ export function createViewBar({
     partsQuery: string;
     expandedParts: Set<string>;
     expandedSubRows: Set<string>;
+    jointsOpen: boolean;
+    jointValues: Record<string, number>;
+    paramOverrides: Record<string, string>;
     renamingPartId: string | null;
     previewSolid: string | null;
     previewXray: string | null;
@@ -229,6 +232,9 @@ export function createViewBar({
     partsQuery: '',
     expandedParts: new Set(),
     expandedSubRows: new Set(),
+    jointsOpen: true,
+    jointValues: {},
+    paramOverrides: {},
     renamingPartId: null,
     previewSolid: null,
     previewXray: null,
@@ -1221,6 +1227,41 @@ export function createViewBar({
       hiddenParts: new Set(),
     };
 
+    const inferMaterial = (part: ViewBarPart, meta: any): {label: string; densityGCm3: number} => {
+      const explicit = meta.material || (part.material && !part.material.startsWith('step_mat_') && part.material !== 'default' ? part.material : '');
+      const id = (part.id || '').toLowerCase();
+      if (explicit) {
+        const lower = explicit.toLowerCase();
+        const d = lower.includes('steel') || lower.includes('stainless') ? 7.85
+          : lower.includes('alum') ? 2.7
+          : lower.includes('carbon') ? 1.55
+          : lower.includes('tpu') ? 1.21
+          : lower.includes('pla') || lower.includes('petg') || lower.includes('asa') || lower.includes('pa12') ? 1.24
+          : 1.3;
+        return {label: explicit, densityGCm3: d};
+      }
+      if (id.includes('fastener') || id.includes('screw') || id.includes('bolt') || id.includes('washer') || id.includes('nut')) {
+        return {label: 'Stainless A2', densityGCm3: 7.9};
+      }
+      if (id.includes('bearing')) return {label: 'Bearing steel', densityGCm3: 7.85};
+      if (id.includes('ballast') || id.includes('shaft') || id.includes('steel')) return {label: 'Steel', densityGCm3: 7.85};
+      if (id.includes('rubber') || id.includes('foot') || id.includes('feet') || id.includes('grommet')) return {label: 'TPU', densityGCm3: 1.21};
+      if (id.includes('esp32') || id.includes('pcb') || id.includes('encoder') || id.includes('jack') || id.includes('motor') || id.includes('led') || id.includes('ic')) {
+        return {label: 'Electronics', densityGCm3: 2.1};
+      }
+      if (id.includes('blade') || id.includes('impeller') || id.includes('rotor')) return {label: 'PETG', densityGCm3: 1.27};
+      return {label: 'PETG', densityGCm3: 1.24};
+    };
+
+    const groupBaseKey = (part: ViewBarPart): {key: string; label: string} => {
+      const stripped = part.id.replace(/(?:[_:\s-]\d+)$/, '');
+      if (stripped !== part.id && stripped.length >= 2) {
+        return {key: stripped, label: formatPartLabel({...part, id: stripped, label: undefined})};
+      }
+      const lbl = formatPartLabel(part);
+      return {key: part.id, label: lbl};
+    };
+
     const listEl = document.createElement('div');
     listEl.className = 'v-parts-list';
     listEl.addEventListener('scroll', hidePartTooltip, {passive: true});
@@ -1230,16 +1271,34 @@ export function createViewBar({
       hidePartTooltip();
       const frag = document.createDocumentFragment();
 
+      // Group repeated / numbered parts (e.g. blade_0..6 -> Blade ×7)
+      type PartBucket = {key: string; label: string; parts: ViewBarPart[]};
+      const buckets: PartBucket[] = [];
+      const bucketMap = new Map<string, PartBucket>();
       for (const part of data.parts) {
-        const meta = data.spine?.parts?.[part.id] || {};
-        const label = formatPartLabel(part);
-        const matName = meta.material || (part.material && !part.material.startsWith('step_mat_') ? part.material : '');
+        const {key, label} = groupBaseKey(part);
+        let bucket = bucketMap.get(key);
+        if (!bucket) {
+          bucket = {key, label, parts: []};
+          bucketMap.set(key, bucket);
+          buckets.push(bucket);
+        }
+        bucket.parts.push(part);
+      }
 
-        const isSelected = data.selectedPartId === part.id;
-        const isHidden = data.hiddenParts.has(part.id);
-        const isSuppressed = data.suppressedParts?.has(part.id);
-        const isExpanded = s.expandedParts.has(part.id);
-        const isRenaming = s.renamingPartId === part.id;
+      for (const bucket of buckets) {
+        const part = bucket.parts[0];
+        const count = bucket.parts.length;
+        const meta = data.spine?.parts?.[part.id] || {};
+        const label = count > 1 ? bucket.label : formatPartLabel(part);
+        const matInfo = inferMaterial(part, meta);
+        const matName = matInfo.label;
+
+        const isSelected = bucket.parts.some(p => data.selectedPartId === p.id);
+        const isHidden = bucket.parts.every(p => data.hiddenParts.has(p.id));
+        const isSuppressed = bucket.parts.every(p => data.suppressedParts?.has(p.id));
+        const isExpanded = s.expandedParts.has(bucket.key);
+        const isRenaming = count === 1 && s.renamingPartId === part.id;
 
         const group = document.createElement('div');
         group.className = 'v-part-group';
@@ -1254,8 +1313,8 @@ export function createViewBar({
         chev.innerHTML = ICONS.chevronRight;
         chev.addEventListener('click', ev => {
           ev.stopPropagation();
-          if (s.expandedParts.has(part.id)) s.expandedParts.delete(part.id);
-          else s.expandedParts.add(part.id);
+          if (s.expandedParts.has(bucket.key)) s.expandedParts.delete(bucket.key);
+          else s.expandedParts.add(bucket.key);
           populateList();
         });
 
@@ -1296,6 +1355,12 @@ export function createViewBar({
           nameEl.textContent = label;
         }
 
+        const multEl = count > 1 ? document.createElement('span') : null;
+        if (multEl) {
+          multEl.className = 'v-part-mult';
+          multEl.textContent = `×${count}`;
+        }
+
         const rightWrap = document.createElement('div');
         rightWrap.className = 'v-part-right';
 
@@ -1311,14 +1376,18 @@ export function createViewBar({
         eye.addEventListener('click', ev => {
           ev.stopPropagation();
           hidePartTooltip();
-          onTogglePartVisibility?.(part.id);
+          for (const member of bucket.parts) {
+            const memberHidden = data.hiddenParts.has(member.id);
+            if (isHidden && memberHidden) onTogglePartVisibility?.(member.id);
+            else if (!isHidden && !memberHidden) onTogglePartVisibility?.(member.id);
+          }
           render();
         });
 
         rightWrap.append(matEl, eye);
 
         row.addEventListener('mouseenter', () => {
-          showPartTooltip(row, label, matName || meta.partNumber || '');
+          showPartTooltip(row, count > 1 ? `${label} ×${count}` : label, matName || meta.partNumber || '');
         });
         row.addEventListener('mouseleave', hidePartTooltip);
 
@@ -1338,7 +1407,8 @@ export function createViewBar({
           openContextMenu(part.id, ev.clientX, ev.clientY);
         });
 
-        row.append(chev, swatch, nameEl, rightWrap);
+        if (multEl) row.append(chev, swatch, nameEl, multEl, rightWrap);
+        else row.append(chev, swatch, nameEl, rightWrap);
         group.appendChild(row);
 
         if (isExpanded) {
@@ -1430,10 +1500,33 @@ export function createViewBar({
 
                 const pill = document.createElement('span');
                 pill.className = 'v-val-pill';
-                const num = document.createElement('span');
-                num.className = 'v-val-num';
-                num.textContent = f.value;
-                pill.appendChild(num);
+                const overrideKey = `${part.id}::${sr.id}::${f.label}`;
+                const currentVal = s.paramOverrides[overrideKey] ?? String(f.value);
+                const isNumeric = Number.isFinite(Number(currentVal)) && currentVal !== '';
+                if (isNumeric) {
+                  const inp = document.createElement('input');
+                  inp.type = 'text';
+                  inp.inputMode = 'decimal';
+                  inp.className = 'v-val-input';
+                  inp.value = currentVal;
+                  inp.addEventListener('click', ev => ev.stopPropagation());
+                  inp.addEventListener('keydown', ev => {
+                    ev.stopPropagation();
+                    if (ev.key === 'Enter') inp.blur();
+                  });
+                  inp.addEventListener('change', () => {
+                    const trimmed = inp.value.trim();
+                    if (trimmed && Number.isFinite(Number(trimmed))) {
+                      s.paramOverrides[overrideKey] = trimmed;
+                    }
+                  });
+                  pill.appendChild(inp);
+                } else {
+                  const num = document.createElement('span');
+                  num.className = 'v-val-num';
+                  num.textContent = currentVal;
+                  pill.appendChild(num);
+                }
                 if (f.unit) {
                   const u = document.createElement('span');
                   u.className = 'v-val-unit';
@@ -1466,6 +1559,120 @@ export function createViewBar({
     };
 
     populateList();
+
+    // ── Bottom Summary Footer (Total weight, Overall size, Units) ──
+    const summaryEl = document.createElement('div');
+    summaryEl.className = 'v-parts-summary';
+
+    let estMassG = 0;
+    for (const p of data.parts) {
+      if (p.sizeMm) {
+        const meta = data.spine?.parts?.[p.id] || {};
+        const {densityGCm3} = inferMaterial(p, meta);
+        const bboxCm3 = (p.sizeMm[0] * p.sizeMm[1] * p.sizeMm[2]) / 1000;
+        // Hollow / non-brick fill factor estimate (~0.18 of bounding box)
+        estMassG += bboxCm3 * 0.18 * densityGCm3;
+      }
+    }
+    const weightText = estMassG >= 1000
+      ? `About ${(estMassG / 1000).toFixed(2)} kg`
+      : estMassG > 0
+        ? `About ${Math.round(estMassG)} g`
+        : '—';
+
+    const b = viewport.bounds;
+    const scale = viewport.worldToMm || 1000;
+    const isImp = s.units === 'imperial';
+    const dimUnit = isImp ? 'in' : 'mm';
+    const fmtDim = (mm: number) => (isImp ? (mm / MM_PER_IN).toFixed(2) : Number(mm.toFixed(1)).toString());
+    const sizeText = b
+      ? `${fmtDim((b.max[0] - b.min[0]) * scale)} × ${fmtDim((b.max[1] - b.min[1]) * scale)} × ${fmtDim((b.max[2] - b.min[2]) * scale)} ${dimUnit}`
+      : '—';
+
+    const addSummaryRow = (label: string, valueEl: HTMLElement | string) => {
+      const r = document.createElement('div');
+      r.className = 'v-parts-summary-row';
+      const l = document.createElement('span');
+      l.className = 'v-parts-summary-label';
+      l.textContent = label;
+      r.appendChild(l);
+      if (typeof valueEl === 'string') {
+        const v = document.createElement('span');
+        v.className = 'v-parts-summary-val';
+        v.textContent = valueEl;
+        r.appendChild(v);
+      } else {
+        r.appendChild(valueEl);
+      }
+      summaryEl.appendChild(r);
+    };
+
+    addSummaryRow('Total weight', weightText);
+    addSummaryRow('Overall size', sizeText);
+
+    const unitsSel = document.createElement('select');
+    unitsSel.className = 'v-parts-units-select';
+    unitsSel.innerHTML = `<option value="metric"${s.units === 'metric' ? ' selected' : ''}>Metric</option><option value="imperial"${s.units === 'imperial' ? ' selected' : ''}>Imperial</option>`;
+    unitsSel.addEventListener('change', () => {
+      s.units = unitsSel.value === 'imperial' ? 'imperial' : 'metric';
+      persistPrefs();
+      render();
+    });
+    addSummaryRow('Units', unitsSel);
+    pop.appendChild(summaryEl);
+
+    // ── Collapsible Joints Section ──
+    const joints: Array<{id: string; name: string; value: number; unit: string}> =
+      Array.isArray((data.spine as any)?.joints) ? (data.spine as any).joints : [];
+    if (joints.length > 0) {
+      const jointsEl = document.createElement('div');
+      jointsEl.className = 'v-joints-section';
+
+      const jHead = document.createElement('button');
+      jHead.type = 'button';
+      jHead.className = 'v-joints-head';
+      jHead.innerHTML = `<span class="v-joints-title">Joints <span class="v-joints-count">${joints.length}</span></span><span class="v-joints-chev${s.jointsOpen ? ' is-open' : ''}">${ICONS.chevronDown}</span>`;
+      jHead.addEventListener('click', () => {
+        s.jointsOpen = !s.jointsOpen;
+        render();
+      });
+      jointsEl.appendChild(jHead);
+
+      if (s.jointsOpen) {
+        const jList = document.createElement('div');
+        jList.className = 'v-joints-list';
+        for (const j of joints) {
+          const jr = document.createElement('div');
+          jr.className = 'v-joint-row';
+          const jl = document.createElement('span');
+          jl.className = 'v-joint-name';
+          jl.textContent = j.name;
+
+          const pill = document.createElement('span');
+          pill.className = 'v-val-pill';
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.inputMode = 'decimal';
+          inp.className = 'v-val-input';
+          inp.value = String(s.jointValues[j.id] ?? j.value ?? 0);
+          inp.addEventListener('click', ev => ev.stopPropagation());
+          inp.addEventListener('change', () => {
+            const n = Number(inp.value.trim());
+            if (Number.isFinite(n)) s.jointValues[j.id] = n;
+          });
+          const u = document.createElement('span');
+          u.className = 'v-val-unit';
+          u.textContent = j.unit || '°';
+          pill.append(inp, u);
+
+          jr.append(jl, pill);
+          jList.appendChild(jr);
+        }
+        jointsEl.appendChild(jList);
+      }
+      pop.appendChild(jointsEl);
+    }
+
     return pop;
   };
 

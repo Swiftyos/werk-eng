@@ -44,11 +44,19 @@ interface SpinePartMeta {
   ports?: SpinePort[];
 }
 
+interface SpineJointMeta {
+  id: string;
+  name: string;
+  value: number;
+  unit: string;
+}
+
 interface ParsedSpine {
   projectName?: string;
   projectDescription?: string;
   defaultLengthUnit?: string;
   parts: Record<string, SpinePartMeta>;
+  joints?: SpineJointMeta[];
 }
 
 interface CachedBuffer {
@@ -210,7 +218,7 @@ function discoverModels(inputPath: string): {rootPath: string; models: Discovere
  * material, color, part_number, and description without external YAML dependencies.
  */
 function parseSpineSqlite(dbPath: string): ParsedSpine {
-  const result: ParsedSpine = {parts: {}};
+  const result: ParsedSpine = {parts: {}, joints: []};
   let db: DatabaseSync | undefined;
   try {
     db = new DatabaseSync(dbPath, {readOnly: true});
@@ -248,13 +256,17 @@ function parseSpineSqlite(dbPath: string): ParsedSpine {
     for (const row of rows) {
       try {
         const payload = JSON.parse(row.payload_json) as {
+          kind?: unknown;
           description?: unknown;
           metadata?: Record<string, unknown>;
           parameters?: Record<string, unknown>;
+          ports?: Array<{id?: string; kind?: string}>;
+          connections?: Array<{id?: string; kind?: string; metadata?: Record<string, unknown>}>;
         };
         const meta = payload.metadata && typeof payload.metadata === 'object' ? payload.metadata : {};
         const params = payload.parameters && typeof payload.parameters === 'object' ? payload.parameters : {};
         const entry: ParsedSpine['parts'][string] = {id: row.node_id};
+        if (typeof payload.kind === 'string') entry.kind = payload.kind;
         if (typeof payload.description === 'string' && payload.description.trim()) entry.description = payload.description.trim();
         const mat = meta.material ?? params.material;
         if (typeof mat === 'string' && mat.trim()) entry.material = mat.trim();
@@ -262,6 +274,50 @@ function parseSpineSqlite(dbPath: string): ParsedSpine {
         if (typeof col === 'string' && col.trim()) entry.color = col.trim();
         const pn = meta.part_number ?? meta.partNumber ?? params.part_number;
         if (typeof pn === 'string' && pn.trim()) entry.partNumber = pn.trim();
+        const parsedParams: SpineParam[] = [];
+        for (const [k, v] of Object.entries(params)) {
+          if (v && typeof v === 'object' && 'value' in (v as Record<string, unknown>)) {
+            const q = v as {value: unknown; unit?: unknown};
+            parsedParams.push({
+              key: k,
+              value: String(q.value),
+              ...(typeof q.unit === 'string' && q.unit ? {unit: q.unit} : {}),
+            });
+          } else if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') {
+            parsedParams.push({key: k, value: String(v)});
+          }
+        }
+        if (parsedParams.length > 0) entry.parameters = parsedParams;
+        if (Array.isArray(payload.ports) && payload.ports.length > 0) {
+          entry.ports = payload.ports
+            .filter(pt => typeof pt?.id === 'string')
+            .map(pt => ({id: pt.id!, kind: pt.kind}));
+        }
+        if (Array.isArray(meta.joints)) {
+          for (const j of meta.joints as Array<Record<string, unknown>>) {
+            if (typeof j?.name === 'string' || typeof j?.id === 'string') {
+              result.joints!.push({
+                id: String(j.id ?? j.name),
+                name: String(j.name ?? j.id),
+                value: Number.isFinite(Number(j.value)) ? Number(j.value) : 0,
+                unit: typeof j.unit === 'string' ? j.unit : '°',
+              });
+            }
+          }
+        }
+        if (Array.isArray(payload.connections)) {
+          for (const c of payload.connections) {
+            if (typeof c?.id === 'string' && !result.joints!.some(j => j.id === c.id)) {
+              const cmeta = c.metadata && typeof c.metadata === 'object' ? c.metadata : {};
+              result.joints!.push({
+                id: c.id,
+                name: typeof cmeta.label === 'string' ? cmeta.label : c.id.replace(/[_-]+/g, ' '),
+                value: Number.isFinite(Number(cmeta.angle)) ? Number(cmeta.angle) : 0,
+                unit: typeof cmeta.unit === 'string' ? cmeta.unit : '°',
+              });
+            }
+          }
+        }
         if (Object.keys(entry).length > 1) {
           result.parts[row.node_id] = entry;
         }
