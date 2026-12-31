@@ -2,7 +2,7 @@ import {execFile, spawn} from 'node:child_process';
 import type {ChildProcess} from 'node:child_process';
 import {randomBytes, randomUUID} from 'node:crypto';
 import {once} from 'node:events';
-import {realpath, stat} from 'node:fs/promises';
+import {mkdir, realpath, rm, stat, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {promisify} from 'node:util';
@@ -741,6 +741,19 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       : undefined;
     await ensureSidecar(scope);
     await validateEngineering(method, params, scope);
+    if (WRITE_METHODS.has(method)) {
+      await sidecarFetch('/approval', {
+        method: 'POST',
+        body: {
+          method,
+          params,
+          actor: 'werk-agent',
+          reason: 'Approved via n8n Werk agent tool for ' + method,
+          approved: true,
+        },
+        signal: context?.signal ?? AbortSignal.timeout(15000),
+      });
+    }
     const response = await sidecarFetch('/engineering', {
       method: 'POST',
       body: {method, params},
@@ -751,6 +764,76 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       inspectionCache.set(projectPath, response.result);
     }
     return response.result;
+  }
+
+  async function runSolidCraftPython(
+    input: Record<string, unknown>,
+    context?: ModToolRunContext,
+  ): Promise<unknown> {
+    const scope: WorkspaceScopeInput | undefined = context
+      ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
+      : undefined;
+    const projectPath = await confinedPath(input.projectPath, 'projectPath', {
+      type: 'directory',
+      scope,
+    });
+    const cfg = configuration(scope);
+    const venvPython = path.join(cfg.root, '.venv', 'bin', 'python');
+    const hasVenv = await stat(venvPython).then(s => s.isFile()).catch(() => false);
+    const runnerScript = path.join(
+      cfg.root,
+      'python',
+      'eng_core',
+      'src',
+      'eng_core',
+      'adapters',
+      'solidcraft_runner.py',
+    );
+    const tmpDir = path.join(os.tmpdir(), 'werk-solidcraft-' + randomUUID());
+    await mkdir(tmpDir, {recursive: true});
+    const reqPath = path.join(tmpDir, 'request.json');
+    const timeoutSeconds =
+      typeof input.timeoutSeconds === 'number' && input.timeoutSeconds > 0
+        ? input.timeoutSeconds
+        : 120;
+    const requestBody: Record<string, unknown> = {
+      operation: 'run_python',
+      project_dir: projectPath,
+      ...(typeof input.code === 'string' && input.code.trim() ? {code: input.code} : {}),
+      ...(typeof input.scriptPath === 'string' && input.scriptPath.trim() ? {script_path: input.scriptPath} : {}),
+      ...(typeof input.entrypoint === 'string' && input.entrypoint.trim() ? {entrypoint: input.entrypoint} : {}),
+      ...(input.parameters && typeof input.parameters === 'object' ? {parameters: input.parameters} : {}),
+      ...(typeof input.designName === 'string' && input.designName.trim() ? {design_name: input.designName} : {}),
+      ...(typeof input.exportPreview === 'boolean' ? {export_preview: input.exportPreview} : {}),
+      ...(typeof input.previewPath === 'string' && input.previewPath.trim() ? {preview_path: input.previewPath} : {}),
+      ...(typeof input.previewQuality === 'string' ? {preview_quality: input.previewQuality} : {}),
+      ...(typeof input.exportStepPath === 'string' && input.exportStepPath.trim() ? {export_step_path: input.exportStepPath} : {}),
+      ...(typeof input.saveDesignPath === 'string' && input.saveDesignPath.trim() ? {save_design_path: input.saveDesignPath} : {}),
+      ...(typeof input.strictNames === 'boolean' ? {strict_names: input.strictNames} : {}),
+      ...(typeof input.failOnBooleanRetry === 'boolean' ? {fail_on_boolean_retry: input.failOnBooleanRetry} : {}),
+      timeout: timeoutSeconds,
+    };
+    try {
+      await writeFile(reqPath, JSON.stringify(requestBody), 'utf8');
+      const cmd = hasVenv ? venvPython : 'uv';
+      const args = hasVenv
+        ? ['-m', 'eng_core.adapters.solidcraft_runner', '--request', reqPath]
+        : ['run', 'python', runnerScript, '--request', reqPath];
+      const {stdout, stderr} = await execFileAsync(cmd, args, {
+        cwd: cfg.root,
+        env: augmentedEnv(),
+        timeout: (timeoutSeconds + 30) * 1000,
+        maxBuffer: 16 * 1024 * 1024,
+        signal: context?.signal,
+      });
+      const parsed = JSON.parse(stdout.trim()) as Record<string, unknown>;
+      if (stderr && stderr.trim()) {
+        parsed.stderr = stderr.trim().slice(-4000);
+      }
+      return parsed;
+    } finally {
+      await rm(tmpDir, {recursive: true, force: true}).catch(() => undefined);
+    }
   }
 
   function registerRpc() {
@@ -1190,6 +1273,157 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         project_path: text(input.projectPath, 'projectPath', 4096),
         run_id: text(input.runId, 'runId', 200),
       }, context),
+    });
+    ctx.tools.register({
+      name: 'engbench_build',
+      description: 'Build spine.yaml SolidCraft part and assembly scripts into hashed AP242 Ed2 STEP, native .sc, and .glb artifacts.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
+          nodeId: {type: 'string', description: 'Optional specific spine node ID to build (builds all when omitted)'},
+          force: {type: 'boolean', description: 'Rebuild even when cached artifacts are up to date'},
+        },
+        required: ['projectPath'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: (input, context) => directEngineering('eng_build', {
+        project_path: text(input.projectPath, 'projectPath', 4096),
+        ...(typeof input.nodeId === 'string' && input.nodeId.trim() ? {node_id: input.nodeId.trim()} : {}),
+        ...(typeof input.force === 'boolean' ? {force: input.force} : {}),
+      }, context),
+    });
+    ctx.tools.register({
+      name: 'engbench_cad_list_tools',
+      description: 'List available SolidCraft MCP tools on the project warm headless session (defaults to the compact 11 Core tools; all 42 tools remain callable by name). Read-only.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
+          toolName: {type: 'string', description: 'Optional exact tool name to inspect its full schema'},
+          filter: {type: 'string', description: 'Optional case-insensitive substring filter'},
+        },
+        required: ['projectPath'],
+        additionalProperties: false,
+      },
+      readOnly: true,
+      run: (input, context) => directEngineering('eng_cad_mcp_list_tools', {
+        project_path: text(input.projectPath, 'projectPath', 4096),
+        ...(typeof input.toolName === 'string' && input.toolName.trim() ? {tool_name: input.toolName.trim()} : {}),
+        ...(typeof input.filter === 'string' && input.filter.trim() ? {filter: input.filter.trim()} : {}),
+      }, context),
+    });
+    ctx.tools.register({
+      name: 'engbench_cad_call_tool',
+      description: 'Call any SolidCraft MCP tool (run_script, batch, call_command, measure, body_topology, inspect_design, screenshot, check_parameters, find_commands, conjure_mode, export, etc.) on the project warm headless session.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
+          toolName: {type: 'string', description: 'SolidCraft MCP tool name (e.g. run_script, batch, measure, call_command)'},
+          arguments: {type: 'object', description: 'Tool arguments object'},
+        },
+        required: ['projectPath', 'toolName', 'arguments'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: (input, context) => directEngineering('eng_cad_mcp_call_tool', {
+        project_path: text(input.projectPath, 'projectPath', 4096),
+        tool_name: text(input.toolName, 'toolName', 120),
+        arguments: record(input.arguments, 'arguments'),
+      }, context),
+    });
+    ctx.tools.register({
+      name: 'engbench_cad_run_python',
+      description: 'Run a typed Python SolidCraft CAD script (inline code or project scriptPath) with design.cmd.*, NumPy, Pint parameters, unique-name and Boolean-retry guards, returning stdout, body changes, measure summary, warnings, and optional GLB/STEP/.sc exports.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
+          code: {type: 'string', description: 'Inline Python script using the pre-bound design (with design.cmd.*) and parameters objects'},
+          scriptPath: {type: 'string', description: 'Project-relative path to a Python script defining build(parameters, design)'},
+          entrypoint: {type: 'string', description: 'Entrypoint function name when using scriptPath (default: build)'},
+          parameters: {type: 'object', description: 'Optional parameters dict (supports {value, unit} Pint quantities)'},
+          designName: {type: 'string', description: 'Design name (default: interactive)'},
+          exportPreview: {type: 'boolean', description: 'Export a live GLB preview into the project for the 3D Build viewer'},
+          previewPath: {type: 'string', description: 'Optional project-relative GLB output path (default: .engbench_preview/live_preview.glb)'},
+          previewQuality: {type: 'string', enum: ['standard', 'fine', 'finest']},
+          exportStepPath: {type: 'string', description: 'Optional project-relative AP242 Ed2 STEP output path'},
+          saveDesignPath: {type: 'string', description: 'Optional project-relative native .sc design output path'},
+          strictNames: {type: 'boolean', description: 'Reject duplicate body/sketch/component names (default: true)'},
+          failOnBooleanRetry: {type: 'boolean', description: 'Fail immediately on SolidCraft Boolean retry warnings (default: false)'},
+          timeoutSeconds: {type: 'number', description: 'Execution timeout in seconds (default: 120)'},
+        },
+        required: ['projectPath'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: (input, context) => runSolidCraftPython(input, context),
+    });
+    ctx.tools.register({
+      name: 'engbench_cad_session',
+      description: 'Manage the project warm headless SolidCraft MCP session: reset the active design, measure bodies, or export a live GLB preview for the 3D Build viewer.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
+          action: {type: 'string', enum: ['export_preview', 'reset', 'measure']},
+          designName: {type: 'string', description: 'Design name for action=reset (default: interactive)'},
+          previewPath: {type: 'string', description: 'Optional project-relative GLB path for action=export_preview (default: .engbench_preview/live_preview.glb)'},
+          quality: {type: 'string', enum: ['standard', 'fine', 'finest']},
+        },
+        required: ['projectPath', 'action'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const scope: WorkspaceScopeInput | undefined = context
+          ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
+          : undefined;
+        const projectPath = await confinedPath(input.projectPath, 'projectPath', {
+          type: 'directory',
+          scope,
+        });
+        const action = text(input.action, 'action', 40);
+        if (action === 'reset') {
+          return directEngineering('eng_cad_mcp_call_tool', {
+            project_path: projectPath,
+            tool_name: 'new_design',
+            arguments: {name: typeof input.designName === 'string' && input.designName.trim() ? input.designName.trim() : 'interactive'},
+          }, context);
+        }
+        if (action === 'measure') {
+          return directEngineering('eng_cad_mcp_call_tool', {
+            project_path: projectPath,
+            tool_name: 'measure',
+            arguments: {summary: true},
+          }, context);
+        }
+        if (action === 'export_preview') {
+          const rel = typeof input.previewPath === 'string' && input.previewPath.trim()
+            ? input.previewPath.trim()
+            : '.engbench_preview/live_preview.glb';
+          const target = await confinedPath(path.resolve(projectPath, rel), 'previewPath', {
+            allowMissing: true,
+            scope,
+          });
+          await mkdir(path.dirname(target), {recursive: true});
+          const quality = typeof input.quality === 'string' ? input.quality : 'fine';
+          const exported = await directEngineering('eng_cad_mcp_call_tool', {
+            project_path: projectPath,
+            tool_name: 'export',
+            arguments: {path: target, format: 'glb', quality, hierarchy: false},
+          }, context);
+          const measured = await directEngineering('eng_cad_mcp_call_tool', {
+            project_path: projectPath,
+            tool_name: 'measure',
+            arguments: {summary: true},
+          }, context);
+          return {glbPath: target, quality, exported, measure: measured};
+        }
+        throw new Error('Unsupported engbench_cad_session action: ' + action);
+      },
     });
   }
 

@@ -472,10 +472,10 @@ def test_solidcraft_generic_session_cwd_schemas_results_and_errors(
     assert {
         "--headless",
         "--structured",
-        "--all-tools",
         "--param-check",
         "strict",
     } <= set(server.args)
+    assert "--all-tools" not in server.args
 
 
 @pytest.mark.slow
@@ -490,9 +490,9 @@ def test_real_cad_mcp_bridge_persists_and_confines_project(tmp_path: Path) -> No
         listed = service.cad_mcp_list_tools()
         assert listed["server_version"]
         assert listed["protocol_version"]
-        assert {"new_design", "call_command", "measure", "save"} <= {
-            tool["name"] for tool in listed["tools"]
-        }
+        listed_names = {tool["name"] for tool in listed["tools"]}
+        assert {"call_command", "batch", "run_script", "measure"} <= listed_names
+        assert len(listed_names) <= 15
 
         service.cad_mcp_call_tool("new_design", {"name": "Bridge probe"})
         service.cad_mcp_call_tool(
@@ -510,6 +510,27 @@ def test_real_cad_mcp_bridge_persists_and_confines_project(tmp_path: Path) -> No
         with pytest.raises(RuntimeError, match="outside the folders"):
             service.cad_mcp_call_tool("save", {"path": str(outside / "escape.sc")})
         assert not (outside / "escape.sc").exists()
+
+        status = service.cad_mcp_session_status()
+        assert status["active"] is True
+        assert status["server_version"]
+
+        py_res = service.cad_mcp_run_python(
+            code=(
+                "design.cmd.solid.box(length=10, width=10, height=5, body_name='py_block')\n"
+                "design.assert_closed()\n"
+                "design.assert_volume(500.0, body='py_block')\n"
+                "print('built py_block')\n"
+            ),
+            reset_design=True,
+            design_name="Python warm test",
+            export_preview=True,
+        )
+        assert "built py_block" in py_res["stdout"]
+        assert "+ py_block:" in py_res["changes"]
+        assert py_res["preview_glb_path"] is not None
+        assert Path(py_res["preview_glb_path"]).is_file()
+        assert py_res["warnings"] == []
     finally:
         pool.close_all()
 
