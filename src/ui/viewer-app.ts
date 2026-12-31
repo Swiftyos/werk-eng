@@ -91,6 +91,7 @@ const el = {
   revPill: document.getElementById('rev-pill') as HTMLButtonElement | null,
   shareBtn: document.getElementById('share-btn') as HTMLButtonElement | null,
   modebarPopover: document.getElementById('modebar-popover') as HTMLElement | null,
+  modeToast: document.getElementById('mode-toast') as HTMLElement | null,
   modeView: document.getElementById('mode-view') as HTMLElement | null,
   elecToggleBtn: document.getElementById('elec-toggle-btn') as HTMLButtonElement | null,
   elecBadge: document.getElementById('elec-badge') as HTMLElement | null,
@@ -619,6 +620,28 @@ mod.onEvent?.((eventName: string, payload: unknown) => {
 });
 
 /* ── Mode Top Bar (Editor · Try it · Build it · Studies · vN · Share) ── */
+let modeToastTimer: number | null = null;
+
+function showModeToast(message: string, anchor?: HTMLElement) {
+  if (!el.modeToast) return;
+  el.modeToast.textContent = message;
+  el.modeToast.hidden = false;
+  if (anchor) {
+    const rect = anchor.getBoundingClientRect();
+    const toastWidth = el.modeToast.offsetWidth;
+    const left = Math.max(10, Math.min(rect.left, window.innerWidth - toastWidth - 10));
+    el.modeToast.style.left = `${left}px`;
+    el.modeToast.style.top = `${Math.round(rect.bottom + 6)}px`;
+  }
+  if (modeToastTimer !== null) {
+    window.clearTimeout(modeToastTimer);
+  }
+  modeToastTimer = window.setTimeout(() => {
+    if (el.modeToast) el.modeToast.hidden = true;
+    modeToastTimer = null;
+  }, 2200);
+}
+
 function closeModePopover() {
   if (el.modebarPopover) {
     el.modebarPopover.hidden = true;
@@ -719,7 +742,8 @@ function renderModeBar() {
     el.revPill.textContent = `v${projectRevisionCount}`;
   }
   el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn').forEach(btn => {
-    btn.classList.toggle('is-active', btn.dataset.mode === activeMode);
+    const isDisabled = btn.classList.contains('is-disabled') || btn.getAttribute('aria-disabled') === 'true';
+    btn.classList.toggle('is-active', !isDisabled && btn.dataset.mode === activeMode);
   });
   if (el.studyTabs) {
     el.studyTabs.replaceChildren();
@@ -742,6 +766,11 @@ function renderModeBar() {
 
 el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn').forEach(btn => {
   btn.addEventListener('click', () => {
+    if (btn.classList.contains('is-disabled') || btn.getAttribute('aria-disabled') === 'true') {
+      closeModePopover();
+      showModeToast('Not implemented yet', btn);
+      return;
+    }
     activeMode = (btn.dataset.mode as 'editor' | 'try' | 'build') || 'editor';
     closeModePopover();
     renderModeBar();
