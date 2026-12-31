@@ -1286,13 +1286,11 @@ export function createViewBar({
         const sz = fastMatch[1].toUpperCase();
         return {key: `fasteners_${sz}`, label: `${sz} fasteners`};
       }
-      // Group numbered repeated parts (e.g. blade_0..6 -> "Blade ×7", rubber_foot_0..3 -> "Rubber foot ×4")
+      // Group any numbered/instanced repeated parts (e.g. blade_0..6 -> "Blade ×7", rubber_foot_0..3 -> "Rubber foot ×4")
       const stripped = norm.replace(/(?:[_:\s-]\d+)$/, '');
-      if (stripped !== norm && stripped.length >= 2 && !data.spine?.parts?.[norm]) {
-        return {key: stripped, label: formatPartLabel({...part, id: stripped, label: undefined})};
-      }
-      const lbl = formatPartLabel({...part, id: norm, label: part.label});
-      return {key: norm, label: lbl};
+      const baseId = stripped.length >= 2 ? stripped : norm;
+      const lbl = formatPartLabel({...part, id: baseId, label: part.label ? part.label.replace(/(?:[_:\s-]\d+)$/, '').trim() : undefined});
+      return {key: lbl.toLowerCase(), label: lbl};
     };
 
     const listEl = document.createElement('div');
