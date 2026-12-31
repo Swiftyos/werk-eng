@@ -385,16 +385,42 @@ export function createViewBar({
   };
 
   const toggleTool = (tool: ViewBarTool) => {
+    if (tool === 'explode') {
+      stopSectionDrag();
+      if (s.explode > 0) {
+        s.explode = 0;
+        viewport.setExplode(0);
+        s.openTool = null;
+      } else if (s.openTool === 'explode') {
+        s.openTool = null;
+      } else {
+        s.openTool = 'explode';
+        s.explode = 0.5;
+        viewport.setExplode(0.5);
+      }
+      render();
+      return;
+    }
+    if (tool === 'section') {
+      stopSectionDrag();
+      if (s.section.active) {
+        s.section.active = false;
+        applySection();
+        s.openTool = null;
+      } else {
+        s.openTool = 'section';
+        s.section.active = true;
+        applySection();
+      }
+      render();
+      return;
+    }
     if (s.openTool === tool) {
       s.openTool = null;
       stopSectionDrag();
     } else {
       stopSectionDrag();
       s.openTool = tool;
-      if (tool === 'section' && !s.section.active) {
-        s.section.active = true;
-        applySection();
-      }
       if (tool === 'display') {
         captureDisplayThumbnails();
       }
