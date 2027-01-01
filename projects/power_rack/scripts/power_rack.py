@@ -360,3 +360,75 @@ def build(parameters: dict[str, Quantity], design: Design) -> None:
         operation="new",
         body_name="pullup_bar",
     )
+
+    # ── Olympic Barbell (20 kg IWF standard) + 180 kg Bumper Plates = 200 kg total ──
+    # Positioned at mid-span (Y = yc = 500 mm) resting directly on the two spotter bars (Z_center = spotter_z + 14 mm)
+    bar_y = yc
+    bar_z = spotter_z + 14.0
+
+    # Central 28 mm spring-steel shaft (1310 mm between collar shoulders)
+    design.call(
+        "solid.cylinder",
+        diameter=28.0,
+        height=1310.0,
+        base=[-655.0, bar_y, bar_z],
+        axis="X",
+        operation="new",
+        body_name="olympic_bar_shaft",
+    )
+
+    # Left & right collar shoulders (Ø75 mm x 30 mm) and loadable 50 mm sleeves (415 mm each)
+    for side, sign in (("left", -1.0), ("right", +1.0)):
+        c_x0 = -685.0 if sign < 0 else 655.0
+        design.call(
+            "solid.cylinder",
+            diameter=75.0,
+            height=30.0,
+            base=[c_x0, bar_y, bar_z],
+            axis="X",
+            operation="new",
+            body_name=f"olympic_collar_{side}",
+        )
+        s_x0 = -1100.0 if sign < 0 else 685.0
+        design.call(
+            "solid.cylinder",
+            diameter=50.0,
+            height=415.0,
+            base=[s_x0, bar_y, bar_z],
+            axis="X",
+            operation="new",
+            body_name=f"olympic_sleeve_{side}",
+        )
+
+        # 90 kg of bumper plates per sleeve: 3 x 25 kg (Ø450 mm, 45 mm thick) + 1 x 15 kg (Ø450 mm, 32 mm thick)
+        plate_specs = [
+            ("25kg_1", 450.0, 45.0),
+            ("25kg_2", 450.0, 45.0),
+            ("25kg_3", 450.0, 45.0),
+            ("15kg", 450.0, 32.0),
+        ]
+        offset = 688.0
+        for pname, pdia, pthick in plate_specs:
+            px0 = -(offset + pthick) if sign < 0 else offset
+            design.call(
+                "solid.cylinder",
+                diameter=pdia,
+                height=pthick,
+                base=[px0, bar_y, bar_z],
+                axis="X",
+                operation="new",
+                body_name=f"olympic_plate_{side}_{pname}",
+            )
+            offset += pthick + 2.0
+
+        # Lock collar outboard of the plates (Ø76 mm x 35 mm)
+        lx0 = -(offset + 35.0) if sign < 0 else offset
+        design.call(
+            "solid.cylinder",
+            diameter=76.0,
+            height=35.0,
+            base=[lx0, bar_y, bar_z],
+            axis="X",
+            operation="new",
+            body_name=f"olympic_lock_{side}",
+        )

@@ -1,0 +1,45 @@
+# Generated from spine.yaml; do not edit this review view.
+schema_version: 1
+source: spine.yaml
+requirements:
+- id: rack_height_envelope
+  description: Overall rack height must remain within standard gym ceiling clearance
+    (<= 2200 mm).
+  category: dimensional
+  metric: bounding_box.z
+  operator: <=
+  target:
+    value: 2200.0
+    unit: mm
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: power_rack_assembly
+- id: rack_width_envelope
+  description: Overall outer width must accommodate a standard Olympic barbell (<=
+    1300 mm).
+  category: dimensional
+  metric: bounding_box.x
+  operator: <=
+  target:
+    value: 1300.0
+    unit: mm
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: power_rack_assembly
+- id: frame_minimum_volume
+  description: Ensure solid structural frame geometry is non-empty.
+  category: performance
+  metric: volume
+  operator: '>='
+  target:
+    value: 1000000.0
+    unit: mm**3
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: power_rack_frame

@@ -1,0 +1,50 @@
+schema_version: 1
+project:
+  name: power_rack
+  description: Parametric 4-post commercial/home gym power rack designed for 200 kg rated working load with 3x safety margin (600 kg ultimate).
+  default_length_unit: mm
+root:
+  id: power_rack_assembly
+  kind: assembly
+  description: Complete 4-post structural steel gym power rack assembly (ASTM A36).
+  ports: []
+  connections: []
+  requirements:
+    - id: rack_height_envelope
+      description: Overall rack height must remain within standard gym ceiling clearance (<= 2200 mm).
+      category: dimensional
+      metric: bounding_box.z
+      operator: "<="
+      target: { value: 2200, unit: mm }
+    - id: rack_width_envelope
+      description: Overall outer width must accommodate a standard Olympic barbell (<= 1300 mm).
+      category: dimensional
+      metric: bounding_box.x
+      operator: "<="
+      target: { value: 1300, unit: mm }
+  children:
+    - id: power_rack_frame
+      kind: part
+      description: Full 4-post hollow structural steel power rack with safety spotter bars, pull-up bar, J-cups, and footplates.
+      source:
+        script: scripts/power_rack.py
+        entrypoint: build
+        length_unit: mm
+      parameters:
+        tube_width: { value: 60.0, unit: mm }
+        wall_thickness: { value: 2.5, unit: mm }
+        spotter_height: { value: 75.0, unit: mm }
+        spotter_wall: { value: 4.5, unit: mm }
+        rack_height: { value: 2150.0, unit: mm }
+        rack_depth: { value: 900.0, unit: mm }
+        frame_half_x: { value: 575.0, unit: mm }
+        spotter_z: { value: 850.0, unit: mm }
+      ports: []
+      requirements:
+        - id: frame_minimum_volume
+          description: Ensure solid structural frame geometry is non-empty.
+          category: performance
+          metric: volume
+          operator: ">="
+          target: { value: 1000000, unit: mm^3 }
+      children: []
