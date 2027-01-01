@@ -29,9 +29,13 @@ test('open the bench, edit a physical route and re-inspect through the agent too
   const {physical, revision} = await edit('inspect');
   assert.equal(physical.routes.length, 6);
   assert.deepEqual(physical.issues, []);
-  await edit('update', {id: 'P', color: 'purple'});
+  assert.ok(tools.size <= 25);
+  const context = {workspaceId: 'test', workspaceDirs: [dir]};
+  await assert.rejects(tools.get('engbench_inspect').run({projectPath: dir, wiringAction: 'update'}, context), /engbench_run/);
+  await tools.get('engbench_run').run({projectPath: dir, adapter: 'physical_wiring',
+    parameters: {action: 'update', patch: {id: 'P', color: 'purple'}}}, context);
   await assert.rejects(rpc.get('wiringEdit')({projectPath: dir, action: 'update',
     patch: {id: 'P', color: 'orange'}, expectedRevision: revision}), /Harness changed/);
-  const result = await tools.get('engbench_wiring_validate').run({projectPath: dir}, {workspaceId: 'test', workspaceDirs: [dir]});
+  const result = await tools.get('engbench_inspect').run({projectPath: dir, wiringAction: 'validate'}, context);
   assert.equal(result.physical.routes[0].color, 'purple');
 });
