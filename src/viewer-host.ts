@@ -1,3 +1,4 @@
+import {nativeCache} from './native-cache.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -229,6 +230,8 @@ function makeModelLabel(relPath: string, spineName?: string): string {
 }
 
 function scoreModel(relPath: string): number {
+  if (/(^|\/)runs_archive\//.test(relPath)) return 100;
+  if (/\.sc$/i.test(relPath) && !relPath.includes('/')) return 0;
   const stepPenalty = isStepFile(relPath) ? 20 : 0;
   const baseName = path.basename(relPath).toLowerCase();
   const isRootAssembly = baseName.startsWith('root.') || baseName.startsWith('asm-');
@@ -274,7 +277,7 @@ function discoverModels(inputPath: string): {rootPath: string; models: Discovere
     if (path.basename(resolved) === 'project.db' && path.basename(path.dirname(resolved)) === '.engbench') {
       return discoverModels(path.dirname(path.dirname(resolved)));
     }
-    throw new Error(`Unsupported file type: ${path.basename(resolved)}. Select a folder, spine.yaml, .kicad_pcb, .gltf, .glb, or .step/.stp file.`);
+    throw new Error(`Unsupported file type: ${path.basename(resolved)}. Select a folder, spine.yaml, .sc, .kicad_pcb, .gltf, .glb, or .step/.stp file.`);
 
   }
 
@@ -511,7 +514,7 @@ function parseSpineYaml(spinePath: string): ParsedSpine {
     const line = lines[i];
     if (!line.trim() || line.trim().startsWith('#')) continue;
 
-    const itemMatch = line.match(/^(\s*)-\s+id:\s*([A-Za-z0-9_.-]+)\s*$/);
+    const itemMatch = line.match(/^(\s*)-\s+id:\s*([A-Za-z0-9_.:-]+)\s*$/);
     if (itemMatch) {
       const indent = itemMatch[1].length;
       const id = itemMatch[2].trim();
@@ -714,7 +717,7 @@ let occtPromise: Promise<any> | null = null;
 function getOcct(): Promise<any> {
   if (!occtPromise) {
     const req = createRequire(import.meta.url);
-    const modPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'vendor', 'occt', 'node_modules', 'occt-import-js');
+    const modPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'occt', 'occt-import-js.js');
     const factory = req(modPath);
     occtPromise = Promise.resolve(factory());
   }
@@ -733,6 +736,7 @@ function isKicadPcbFile(filePath: string): boolean {
 function isSupportedModelFile(filePath: string): boolean {
   const ext = path.extname(filePath).toLowerCase();
   return (
+    ext === '.sc' ||
     ext === '.gltf' ||
     ext === '.glb' ||
     ext === '.step' ||
@@ -1013,6 +1017,7 @@ async function convertStepToGlb(
 }
 
 export function registerViewerHost(ctx: HostModContext): () => void {
+  const builds = nativeCache();
   const bufferCache = new Map<string, CachedBuffer>();
   const cacheByPath = new Map<string, CachedBuffer>();
 
@@ -1029,17 +1034,17 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     id: 'viewer',
     title: '3D Build',
     description:
-      'Interactive 3D CAD & Electronics viewer for KiCad PCBs, glTF, GLB, and STEP assemblies',
+      'Interactive 3D CAD & Electronics viewer for SolidCraft, KiCad PCBs, glTF, GLB, and STEP assemblies',
     icon: 'box',
     when: 'always',
-    filePatterns: ['.gltf', '.glb', '.step', '.stp', '.kicad_pcb', 'spine.yaml'],
+    filePatterns: ['.sc', '.gltf', '.glb', '.step', '.stp', '.kicad_pcb', 'spine.yaml'],
     htmlFile: 'dist/ui/viewer.html',
   });
 
   ctx.ui.registerCommand({
     id: 'open-3d-build',
     title: 'Open 3D Build',
-    subtitle: 'Inspect a glTF, GLB, STEP assembly, or KiCad PCB in a 3D Build artifact tab',
+    subtitle: 'Inspect a SolidCraft, glTF, GLB, STEP assembly, or KiCad PCB in a 3D Build artifact tab',
     icon: 'box',
     group: '3D Build',
     run: async () => {
@@ -1204,6 +1209,13 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     };
   });
 
+  ctx.rpc.handle('solidcraft.saveCopy', async payload => {
+    const {gltfPath, revision, edit, step} = payload as {
+      gltfPath: string; revision: string; edit?: Parameters<typeof builds.save>[2]; step?: boolean;
+    };
+    return builds.save(path.resolve(gltfPath), revision, edit, step);
+  });
+
   ctx.rpc.handle('solidcraft.prepare', async payload => {
     const input = (payload && typeof payload === 'object' ? payload : {}) as {
       gltfPath?: string;
@@ -1225,13 +1237,17 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     }
 
     const stat = fs.statSync(gltfPath);
+    const built = /\.sc$/i.test(gltfPath) ? await builds.prepare(gltfPath) : undefined;
+    const native = built?.native;
     let cached = cacheByPath.get(gltfPath);
-    if (!cached || cached.mtimeMs !== stat.mtimeMs) {
-      const rawBytes = fs.readFileSync(gltfPath);
+    if (!cached || cached.mtimeMs !== stat.mtimeMs || (built && built.buffer !== cached.buffer)) {
+      const rawBytes = built?.buffer ?? fs.readFileSync(gltfPath);
       const baseName = path.basename(gltfPath);
       let parsedPcb: ParsedKicadPcb | undefined;
       let converted: {buffer: Buffer; mimeType: string; fileName: string};
-      if (isKicadPcbFile(gltfPath)) {
+      if (built) {
+        converted = {buffer: built.buffer, mimeType: 'model/gltf-binary', fileName: path.parse(baseName).name + '.glb'};
+      } else if (isKicadPcbFile(gltfPath)) {
         const occt = await getOcct().catch(() => null);
         const res = await convertKicadPcbToGlb(rawBytes, baseName, {
           occt,
@@ -1288,15 +1304,41 @@ export function registerViewerHost(ctx: HostModContext): () => void {
         ctx.log.warn('Invalid visual finishes', {file, error: String(error)});
       }
     }
+    if (native) {
+      // Only attach project facts to exact identities. Don't inherit an assembly's
+      // first material, solver material, or unrelated connections across bodies.
+      const parts: ParsedSpine['parts'] = {};
+      for (const body of native.bodies) {
+        const features = native.features.filter(f => f.bodyIds.length === 1 && f.bodyIds[0] === body.id);
+        const aliases = [body.id, body.name, ...features.map(f => 'feature:' + f.id)];
+        const matches = aliases.filter(id => Object.hasOwn(spine.parts, id));
+        const part = matches.length === 1 ? spine.parts[matches[0]] : undefined;
+        if (matches.length > 1) native.warnings.push('Ambiguous project metadata: ' + body.name);
+        parts[body.id] = {finish: body.finish, ...part, id: body.id};
+        const rules = spine.finishes;
+        if (rules) {
+          const key = aliases.find(id => Object.hasOwn(rules, id)) ?? Object.keys(rules)
+            .filter(k => k.endsWith('*') && aliases.slice(0, 2).some(id => id.startsWith(k.slice(0, -1))))
+            .sort((a, b) => b.length - a.length)[0];
+          if (key) rules[body.id] = rules[key];
+        }
+        body.finish = rules?.[body.id] ?? part?.finish ?? body.finish;
+      }
+      spine.parts = parts;
+      spine.defaultLengthUnit = native.units;
+      delete spine.joints;
+    }
     let firstPartMat = Object.values(spine.parts).find(p => p.material)?.material;
-    if (!firstPartMat && spinePath?.endsWith('.db')) {
+    if (!native && !firstPartMat && spinePath?.endsWith('.db')) {
       const yamlFallback = path.join(simProjectRoot, 'spine.yaml');
       if (fs.existsSync(yamlFallback)) {
         const yamlSpine = parseSpineYaml(yamlFallback);
         firstPartMat = Object.values(yamlSpine.parts).find(p => p.material)?.material;
       }
     }
-    if (firstPartMat) {
+    if (native) {
+      delete spine.defaultMaterial;
+    } else if (firstPartMat) {
       spine.defaultMaterial = resolveMaterialFromCatalog(firstPartMat) || {label: firstPartMat, densityGCm3: 1.0};
     } else {
       const runsDir = path.join(simProjectRoot, 'runs');
@@ -1318,7 +1360,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
         // ignore
       }
     }
-    const electronics = collectElectronicsSummary(gltfPath, cached.parsedPcb);
+    const electronics = native ? null : collectElectronicsSummary(gltfPath, cached.parsedPcb);
 
     // Read revisions & recent studies directly from .engbench/project.db if available
     let revisionCount = 1;
@@ -1412,6 +1454,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     }
 
     return {
+      native,
       token: cached.token,
       byteLength: cached.buffer.length,
       mimeType: cached.mimeType,
@@ -1421,7 +1464,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       spine,
       revisionCount,
       revisions,
-      studies,
+      studies: native ? [] : studies,
       electronics,
     };
   });

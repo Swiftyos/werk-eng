@@ -2,9 +2,23 @@
 
 Unified n8n Werk mod combining:
 
-- **3D Build viewer** (`src/ui/viewer.html`): Interactive 3D CAD artifact tab for glTF, GLB, STEP (`.step`/`.stp` via OpenCASCADE WASM), and `spine.yaml` materials with studio lighting, X-Ray, exploded view, section cuts, and saved views.
+- **3D Build viewer** (`src/ui/viewer.html`): Interactive 3D CAD artifact tab for SolidCraft (`.sc`), glTF, GLB, STEP (`.step`/`.stp` via OpenCASCADE WASM), and `spine.yaml` materials with studio lighting, X-Ray, exploded view, section cuts, and saved views.
 - **Engineering Toolkit workbench** (`src/ui/panel.html`): Full-page rail view, Project Pulse sidebar panel, read-only agent tools (`mod:3d-build`), and a bundled `eng-bench` backend (`backend/`).
 - **In-Werk Settings & Adapter Setup**: A dedicated **Settings** tab inside the workbench to install JS/Python backend dependencies (`pnpm install`, `uv sync --all-packages`), install pinned engineering adapters (`dfm`, `solvers`, or `all`), probe all 22 adapters, and configure project roots directly from n8n Werk.
+
+## Native SolidCraft workbench
+
+Open a ZIP-format .sc file with **3D Build**, or open a project and choose an SC entry from its model menu. The toolkit's Artifacts tab also opens recorded native files. A project-root native document ranks ahead of previews; archives rank behind current models. An explicit file always opens that file. Discovery skips managed runs; use the artifact link or file path for a run snapshot.
+
+- **History** lists named parameters and native timeline features. Select a feature to highlight its first linked body, or use the body links. Pick the model to inspect a linked feature. **Parts** shows the engineering metadata. Displayed dimensions are measured from the metre-based GLB; native expressions retain the document's own units.
+- Change one supported scalar, named expression or suppression flag and choose **Save edited copy**. SolidCraft saves, reopens, checks the edit, and tessellates before publishing a unique sibling. The viewer switches to the copy with the previous camera. **Export STEP** writes a unique sibling from the saved source, not unsaved fields. No write-back to the original, generator, spine, database, or run records. Use a working copy outside managed runs.
+- Complex or ambiguous fields are read-only. Not a sketch editor or dependency solver: invalid expressions, failing features, unidentifiable meshes and empty exports can prevent a save. Only exact named body links and known native feature associations are available. Implicit multi-body targets may not link. Body IDs use unique native names (e.g. `body:Plate`), stable across dimension changes but not renames. Timeline IDs are document-local.
+- Use exact body IDs, raw body names or `feature:2` for a single-body feature as part IDs in the nearest project.db (preferred) or spine.yaml. Conflicting matches remain unassigned. No inferred material, density-based weight, joint or solver overlay. Native files are not proof of a matching solver revision. Prior results stay unverified; rerun against verified inputs. Script-generated projects still use the explicit engineering build flow. Opening a native snapshot does not run the project build or change its sources.
+- Visual rules in `<stem>.finishes.json` use the same names or prefixes, separate from materials. Exact rules override prefixes and project/embedded finishes. Reopen after changing metadata. A saved copy has its own stem; copy the sidecar under that stem to reuse external styling.
+
+**Runtime:** tested on macOS with SolidCraft 0.76.0 at `/Applications/SolidCraft.app` and sandbox-exec. The isolated CLI uses fixed commands and a private temporary directory, not the backend Python SDK (which pins 0.78.x). No Python environment is required to open a design. Only regular native files up to 128 MiB are accepted. Save has a 25-second rebuild window and requires a writable directory with hard-link support. No external reference resolution. The three-entry, in-memory native cache shares in-flight builds and keys geometry and history by source bytes plus engine fingerprint. Project metadata is re-read on prepare. A sibling GLB is never used as the native source.
+
+**Regression:** on Node 22.21+ run `npm ci`, `npm run build`, `npm run typecheck` and `node --test scripts/test-*.mjs`. The native test skips without the app. It works in temporary directories on a generated two-body model and a copy of the historical 91-feature rack, not the current assembly. None of these commands install or reload the mod.
 
 ## Visual finishes
 

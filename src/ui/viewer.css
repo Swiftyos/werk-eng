@@ -4048,3 +4048,72 @@ body {
   background: rgba(255, 255, 255, 0.18) !important;
   border-color: rgba(255, 255, 255, 0.28) !important;
 }
+
+/* SolidCraft document rail. Keep the CAD canvas and its controls in their own stage. */
+.sc-modebar.is-native .is-disabled { display: none; }
+.sc-modebar.is-native .sc-modebar-right { min-width: 0; flex-shrink: 1; }
+.sc-modebar.is-native .sc-model-pill { min-width: 0; }
+#native-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 clamp(270px, 25vw, 340px);
+  margin: 54px 0 12px 12px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--sc-border-strong);
+  border-radius: 14px;
+  background: var(--sc-card-bg);
+  color: var(--sc-text);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#native-panel header, #native-panel footer, #native-scroll { padding: 12px 14px; }
+#native-panel header { border-bottom: 1px solid var(--sc-border); }
+#native-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+#native-panel footer { border-top: 1px solid var(--sc-border); }
+#native-scroll { flex: 1; min-height: 0; overflow: auto; }
+#native-status:not(:empty) { margin-bottom: 8px; max-height: 65px; overflow: auto; user-select: text; }
+#native-freshness, #native-panel small, #native-status { font-size: 11px; color: var(--sc-text-muted); }
+#native-freshness { margin-top: 5px; }
+#native-warnings { margin-bottom: 12px; }
+#native-warnings summary { cursor: pointer; }
+.native-caption { font-size: 10px; letter-spacing: .07em; text-transform: uppercase; font-weight: 600; color: var(--sc-text-muted); margin-bottom: 6px; }
+#native-panel button, #native-panel input {
+  border-radius: 7px;
+  border: 1px solid var(--sc-border);
+  background: var(--sc-subcard-bg);
+  color: inherit;
+  font: inherit;
+  padding: 6px 8px;
+  accent-color: var(--sc-blue);
+}
+#native-panel button { cursor: pointer; width: 100%; }
+#native-panel button:not(:disabled):hover { background: var(--sc-control-hover); }
+#native-panel button:disabled { cursor: default; opacity: .6; }
+#native-panel input:disabled { color: var(--sc-text-muted); background: transparent; }
+#native-panel button[aria-pressed="true"] { background: var(--sc-blue-soft); border-color: var(--sc-blue-ring); }
+#native-history { max-height: 29vh; overflow: auto; }
+#native-history button { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; background: transparent; text-align: left; }
+#native-history small { max-width: 45%; text-align: right; }
+#native-detail:not(:empty) { border-top: 1px solid var(--sc-border); margin-top: 12px; padding-top: 12px; }
+#native-detail, #native-detail form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+#native-detail form { margin-top: 4px; }
+#native-detail label { display: grid; grid-template-columns: 1fr minmax(65px, 36%) minmax(22px, auto); align-items: center; gap: 6px; }
+#native-detail input { min-width: 0; font-variant-numeric: tabular-nums; }
+#native-detail input[type="checkbox"] { justify-self: end; }
+.sc-body:has(#native-panel:not([hidden])) { background: var(--sc-stage-bg, var(--color-canvas)); }
+#native-panel #native-save { background: var(--color-ink, var(--sc-text)); color: var(--color-canvas, var(--sc-card-bg)); font-weight: 600; }
+#native-panel #native-save:enabled:hover { opacity: .86; }
+.sc-body:has(#native-panel:not([hidden])) #hud-meta:not([hidden]) {
+  display: flex !important;
+  top: auto;
+  bottom: 14px;
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 820px) {
+  #native-panel { position: absolute; inset: 0 auto 0 0; width: min(310px, calc(100vw - 24px)); z-index: 25; box-shadow: var(--sc-shadow); }
+  .sc-modebar.is-native .sc-share-btn, .sc-modebar.is-native .sc-modebar-sep { display: none; }
+}

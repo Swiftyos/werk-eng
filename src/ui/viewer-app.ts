@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {CadViewport, type ViewportPart} from '../../vendor/viewport/viewport.js';
 import {createViewBar} from './viewbar.ts';
+import {createNativePanel} from './native-panel.ts';
 
 interface ViewerWorkspaceInfo {
   id?: string;
@@ -196,7 +197,7 @@ function formatBytes(bytes: number): string {
 }
 
 function formatPartLabel(part: ViewerPart): string {
-  return (part.name || part.id || 'Part').replace(/_/g, ' ');
+  return part.label || (part.name || part.id || 'Part').replace(/_/g, ' ');
 }
 
 function base64ToUint8Array(base64: string): Uint8Array {
@@ -246,23 +247,39 @@ function updateHudDims() {
   const dx = Math.max(0, maxX - minX);
   const dy = Math.max(0, maxY - minY);
   const dz = Math.max(0, maxZ - minZ);
-  const scaleMm = Math.max(dx, dy, dz) < 5 ? 1000 : 1;
+  const scaleMm = viewport.worldToMm || (Math.max(dx, dy, dz) < 5 ? 1000 : 1);
   const units = viewbar?.getUnits?.() || 'metric';
   const dimsText =
     units === 'imperial'
       ? `${((dx * scaleMm) / MM_PER_IN).toFixed(2)} × ${((dy * scaleMm) / MM_PER_IN).toFixed(2)} × ${((dz * scaleMm) / MM_PER_IN).toFixed(2)} in`
       : `${Math.round(dx * scaleMm)} × ${Math.round(dy * scaleMm)} × ${Math.round(dz * scaleMm)} mm`;
-  el.hudDims.textContent = `${state.parts.length} parts · ${dimsText}`;
+  const count = state.parts.length;
+  const noun = isNative() ? (count === 1 ? 'body' : 'bodies') : (count === 1 ? 'part' : 'parts');
+  el.hudDims.textContent = `${count} ${noun} · ${dimsText}`;
   el.hudMeta.hidden = false;
 }
 
 let viewbar: ReturnType<typeof createViewBar> | null = null;
+const nativePanel = createNativePanel(partId => {
+  state.selectedPartId = partId;
+  viewport.setSelectedPart(partId);
+  viewbar?.render();
+});
+
+function isNative(model = state.activeModel) {
+  return /\.sc$/i.test(model?.gltfPath || '');
+}
+
 const viewport = new CadViewport(el.viewportHost, {
-  onSelect: (partId: string | null) => {
+  onSelectPart: (partId: string | null) => {
+    nativePanel.selectBody(partId);
     state.selectedPartId = partId;
     viewbar?.render();
   },
-  onHover: (partId: string | null) => {
+  onDoubleClickPart: (partId: string | null) => {
+    if (partId && isNative()) viewport.focusPart(partId);
+  },
+  onHoverPart: (partId: string | null) => {
     state.hoveredPartId = partId;
     if (partId) {
       const p = state.parts.find(x => x.id === partId);
@@ -334,6 +351,7 @@ function initViewBar(initialPrefs: Record<string, unknown>): void {
       updateHudDims();
     },
     getPartsData: () => ({
+      native: isNative(),
       parts: state.parts,
       spine: state.spine,
       selectedPartId: state.selectedPartId,
@@ -341,10 +359,12 @@ function initViewBar(initialPrefs: Record<string, unknown>): void {
       suppressedParts: state.suppressedParts,
     }),
     onSelectPart: (partId: string | null) => {
+      nativePanel.selectBody(partId);
       state.selectedPartId = partId;
       viewport.setSelectedPart(partId);
     },
     onFocusPart: (partId: string) => {
+      nativePanel.selectBody(partId);
       state.selectedPartId = partId;
       viewport.setSelectedPart(partId);
       viewport.focusPart(partId);
@@ -422,6 +442,7 @@ function initViewBar(initialPrefs: Record<string, unknown>): void {
     const hitId = viewport.pickPartAtEvent?.(ev);
     if (hitId) {
       ev.preventDefault();
+      nativePanel.selectBody(hitId);
       state.selectedPartId = hitId;
       viewport.setSelectedPart(hitId);
       viewbar?.openContextMenu(hitId, ev.clientX, ev.clientY);
@@ -441,17 +462,33 @@ interface LoadModelOptions {
   preserveCamera?: boolean;
   silent?: boolean;
   toastMessage?: string;
+  featureId?: string;
 }
 
 async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Promise<void> {
   const seq = ++state.loadSeq;
   const preserveCamera = Boolean(options?.preserveCamera);
-  const silent = Boolean(options?.silent);
+  const native = isNative(model);
+  const silent = Boolean(options?.silent) && !native;
+  const leavingNative = isNative() && !native;
+  nativePanel.reset();
+  if (native) {
+    closeModePopover();
+    if (activeMode === 'simulation') exitSimulationMode();
+    activeMode = 'editor';
+    ++simLoadSeq;
+    activeSimField = null;
+    activeSimRunId = null;
+    simRuns = [];
+    renderModeView();
+  }
   if (model.gltfPath !== lastPolledGltfPath) {
     lastPolledGltfPath = model.gltfPath || '';
     lastObservedGlbMtimeMs = null;
   }
   state.activeModel = model;
+  if (native || leavingNative) renderModeBar();
+  if (leavingNative) void refreshSimulationList();
   state.selectedPartId = null;
   state.hiddenParts.clear();
   state.suppressedParts.clear();
@@ -462,7 +499,7 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
   if (!silent) {
     showLoading(
       `Loading ${model.label}…`,
-      isKicad ? 'Building 3D KiCad PCB & components…' : isStep ? 'Tessellating STEP geometry…' : 'Preparing 3D geometry',
+      native ? 'Rebuilding SolidCraft history…' : isKicad ? 'Building 3D KiCad PCB & components…' : isStep ? 'Tessellating STEP geometry…' : 'Preparing 3D geometry',
       6,
     );
   }
@@ -480,6 +517,7 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
       lastObservedGlbMtimeMs = prep.mtimeMs;
     }
 
+    if (native && !prep.native) throw new Error('Missing SolidCraft document metadata.');
     state.spine = prep.spine || {parts: {}};
     projectRevisionCount = typeof prep.revisionCount === 'number' ? prep.revisionCount : 1;
     projectRevisions = Array.isArray(prep.revisions) ? prep.revisions : [];
@@ -521,30 +559,35 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
     const blob = new Blob([combined], {type: prep.mimeType || 'model/gltf-binary'});
     activeBlobUrl = URL.createObjectURL(blob);
 
-    const vp = getInternalViewport();
-    const savedCam = preserveCamera
-      ? {
-          position: vp.camera.position.clone(),
-          up: vp.camera.up.clone(),
-          target: vp.controls.target.clone(),
-        }
-      : null;
-
+    const savedCam = preserveCamera ? viewport.getCameraPose() : null;
     const declarations = Object.entries(state.spine.parts ?? {}).map(([id, meta]) => ({...meta, id}));
     await viewport.loadGltf(activeBlobUrl, declarations, state.spine.materialCatalog, state.spine.finishes);
     if (seq !== state.loadSeq) return;
 
-    if (savedCam) {
-      vp.camera.position.copy(savedCam.position);
-      vp.camera.up.copy(savedCam.up);
-      vp.controls.target.copy(savedCam.target);
-      vp.controls.update();
-      vp.dirty = true;
-    }
-
     state.parts = viewport.getParts();
+    if (native) {
+      const info: Parameters<typeof nativePanel.mount>[0] = prep.native;
+      const labels = new Map(info.bodies.map(body => [body.id, body.name]));
+      for (const part of state.parts) part.label = labels.get(part.id) || part.id;
+      nativePanel.mount(info, model.gltfPath, async edit => {
+        const {path} = await mod.rpc<{path: string}>('solidcraft.saveCopy', {
+          gltfPath: model.gltfPath,
+          revision: info.revision,
+          ...(edit ? {edit} : {step: true}),
+        });
+        if (edit && seq === state.loadSeq) {
+          const copy = {...model, id: path, gltfPath: path, label: path.split('/').pop() || path};
+          state.models.push(copy);
+          el.modelSelect.add(new Option(copy.label, copy.id));
+          el.modelSelect.value = copy.id;
+          await loadModel(copy, {preserveCamera: true, featureId: edit.id});
+        }
+        return path;
+      }, options?.featureId, options?.featureId ? 'Edited copy saved. Prior simulations are stale.' : '');
+    }
     updateHudDims();
     viewbar?.onModelLoaded();
+    if (savedCam) viewport.setCameraPose(savedCam);
     activeElectronics = prep.electronics || null;
     activeCircuitSubView = 'pcb';
     renderModeBar();
@@ -650,7 +693,7 @@ async function discoverAndLoad(options?: string | DiscoverOptions): Promise<void
         : state.workspace?.name
           ? `workspace "${state.workspace.name}" (${res.rootPath || 'no directory'})`
           : (res.rootPath || 'the active workspace');
-      showError(`No .kicad_pcb, .gltf, .glb, or .step/.stp models were found in ${scopeLabel}.`);
+      showError(`No .sc, .kicad_pcb, .gltf, .glb, or .step/.stp models were found in ${scopeLabel}.`);
       return;
     }
 
@@ -880,6 +923,10 @@ function renderModeView() {
 }
 
 function renderModeBar() {
+  const native = isNative();
+  el.modebar?.classList.toggle('is-native', native);
+  if (el.studyAddBtn) el.studyAddBtn.hidden = native;
+  if (el.revPill) el.revPill.hidden = native;
   if (el.modelPill) {
     if (state.models.length > 1 && state.activeModel) {
       const isPcb = /\.kicad_pcb$/i.test(state.activeModel.gltfPath || '');
@@ -895,12 +942,13 @@ function renderModeBar() {
   if (el.revPill) {
     el.revPill.textContent = `v${projectRevisionCount}`;
   }
-  el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn').forEach(btn => {
+  el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn[data-mode]').forEach(btn => {
     const isDisabled = btn.classList.contains('is-disabled') || btn.getAttribute('aria-disabled') === 'true';
     btn.classList.toggle('is-active', !isDisabled && btn.dataset.mode === activeMode);
   });
   if (el.studyTabs) {
     el.studyTabs.replaceChildren();
+    if (native) return;
 
     // Curate at most 3 key FEA simulation tabs for the top bar:
     // deduplicate by caseKey || normalized(caseLabel) (keeping newest per key),
@@ -1003,7 +1051,7 @@ function renderModeBar() {
   }
 }
 
-el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn').forEach(btn => {
+el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn[data-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
     if (btn.classList.contains('is-disabled') || btn.getAttribute('aria-disabled') === 'true') {
       closeModePopover();
@@ -1071,7 +1119,7 @@ el.modelPill?.addEventListener('click', ev => {
   el.modebarPopover.innerHTML = `<div class="sc-pop-title">Models & PCBs (${state.models.length})</div>${
     state.models
       .map(m => {
-        const badge = /\.kicad_pcb$/i.test(m.gltfPath)
+        const badge = isNative(m) ? 'SC' : /\.kicad_pcb$/i.test(m.gltfPath)
           ? 'PCB'
           : /\.(step|stp)$/i.test(m.gltfPath)
             ? 'STEP'
@@ -1120,7 +1168,7 @@ el.shareBtn?.addEventListener('click', ev => {
   el.modebarPopover.hidden = false;
   el.modebarPopover.innerHTML = `
     <div class="sc-pop-title">Share & Export</div>
-    <button type="button" class="sc-pop-item" id="pop-copy-path"><span>Copy model path</span><span class="sc-pop-sub">GLB</span></button>
+    <button type="button" class="sc-pop-item" id="pop-copy-path"><span>Copy model path</span><span class="sc-pop-sub">${isNative() ? 'SC' : 'GLB'}</span></button>
     <button type="button" class="sc-pop-item" id="pop-open-wb"><span>Open Engineering Workbench</span><span class="sc-pop-sub">→</span></button>
   `;
   el.modebarPopover.querySelector('#pop-copy-path')?.addEventListener('click', () => {
@@ -2994,6 +3042,7 @@ function updateSimBadge(): void {
 
 async function refreshSimulationList(options?: {preferNewerForActiveCase?: boolean}): Promise<void> {
   const projectPath = getActiveProjectPath();
+  if (isNative()) return;
   const prevActiveRun = activeSimRunId ? simRuns.find(r => r.runId === activeSimRunId) : undefined;
   const prevActiveCaseKey = prevActiveRun ? getSimCaseKey(prevActiveRun) : null;
   if (!projectPath) {
@@ -3010,6 +3059,7 @@ async function refreshSimulationList(options?: {preferNewerForActiveCase?: boole
     const res = await mod.rpc<{projectPath: string; simulations: SimulationRunSummary[]}>('viewer.listSimulations', {
       projectPath,
     });
+    if (isNative() || projectPath !== getActiveProjectPath()) return;
     simListProjectPath = res?.projectPath || projectPath;
     simRuns = Array.isArray(res?.simulations) ? res.simulations : [];
     updateSimBadge();
@@ -3073,6 +3123,7 @@ async function selectSimulationRun(runId: string): Promise<void> {
 }
 
 async function enterSimulationMode(preferredRunId?: string): Promise<void> {
+  if (isNative()) return;
   if (preferredRunId) {
     activeSimRunId = preferredRunId;
   }
@@ -3209,7 +3260,7 @@ async function pollForLiveUpdates(): Promise<void> {
       projectPath: projectPath || undefined,
       gltfPath: gltfPath || undefined,
     });
-    if (!res) return;
+    if (!res || gltfPath !== (state.activeModel?.gltfPath || '')) return;
 
     const nextMtime = typeof res.glbMtimeMs === 'number' ? res.glbMtimeMs : null;
     if (nextMtime !== null) {

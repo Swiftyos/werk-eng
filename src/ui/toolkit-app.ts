@@ -730,7 +730,7 @@
   function renderArtifactRows(artifacts: any, role = ''): string {
     const rows = asArray(artifacts).map(normalizeArtifact).filter(artifact => artifact.path);
     if (!rows.length) return '<div class="empty-inline">No artifact paths recorded.</div>';
-    const is3dExt = (p: string) => ['gltf', 'glb', 'step', 'stp'].includes(extension(p));
+    const is3dExt = (p: string) => ['sc', 'gltf', 'glb', 'step', 'stp'].includes(extension(p));
     return `<div class="artifact-list">${rows.map(artifact => `<div class="artifact-row">${icon(is3dExt(artifact.path) ? 'box' : 'file')}<span class="artifact-path" title="${esc(artifact.path)}">${esc(artifact.path)}</span><div class="artifact-actions">${is3dExt(artifact.path) ? `<button type="button" class="werk-btn werk-btn-ghost" data-action="open-viewer-artifact" data-path="${esc(artifact.path)}" title="Open in 3D Build viewer">${icon('box')}3D Build</button>` : ''}<button type="button" class="werk-btn werk-btn-ghost" data-action="preview-artifact" data-path="${esc(artifact.path)}" data-sha="${esc(artifact.sha256 || '')}" data-media="${esc(artifact.media_type || '')}">Preview</button><button type="button" class="werk-btn werk-btn-ghost" data-action="download-artifact" data-path="${esc(artifact.path)}" data-sha="${esc(artifact.sha256 || '')}" data-media="${esc(artifact.media_type || '')}" aria-label="Download ${esc(baseName(artifact.path))}">${icon('download')}</button></div></div>`).join('')}</div>`;
   }
 

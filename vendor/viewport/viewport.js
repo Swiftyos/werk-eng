@@ -227,6 +227,7 @@ export class CadViewport {
         const loader = new GLTFLoader();
         const gltf = await loader.loadAsync(url);
         restoreZUpFromGltf(gltf.scene, gltf.asset.extras);
+        gltf.scene.userData.nativeMetres = gltf.parser.json.asset.extras?.nativeMetres === true;
         return this.setSceneObject(gltf.scene, explicitParts, catalog, finishes);
     }
     /** Update material appearances for already-mounted parts (e.g. from spine.yaml metadata). */
@@ -287,7 +288,7 @@ export class CadViewport {
             const sz = rootBox.getSize(new THREE.Vector3());
             const diag = Math.hypot(sz.x, sz.y, sz.z);
             // Compiled glTF scenes are in metres (typically < 5 units); procedural scenes are in mm.
-            this.worldToMm = diag > 0 && diag < 5 ? 1000 : 1;
+            this.worldToMm = root.userData.nativeMetres || diag > 0 && diag < 5 ? 1000 : 1;
         }
         else {
             this.worldToMm = 1;
@@ -337,7 +338,7 @@ export class CadViewport {
                     (!gltfMatName || componentLabel || gltfMatName === "default") ? inherited : undefined;
                 // Component names such as "plate" are not material names (PLA).
                 const declared = override?.material ?? nodeUserMaterial ?? fallback?.material;
-                const meshMatName = declared ?? (componentLabel ? undefined : gltfMatName);
+                const meshMatName = declared ?? (root.userData.nativeMetres || componentLabel ? undefined : gltfMatName);
                 resolvedMaterialName ??= meshMatName;
                 const label = catalog?.[meshMatName?.toLowerCase()]?.label;
                 const engineeringName = label && !resolveEngineeringMaterial(meshMatName) ? label : meshMatName;

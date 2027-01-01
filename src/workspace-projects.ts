@@ -57,7 +57,7 @@ const SKIPPED_SCAN_DIRS = new Set([
   'e2e-smoke-2',
 ]);
 
-const MODEL_EXTENSIONS = new Set(['.gltf', '.glb', '.step', '.stp', '.kicad_pcb']);
+const MODEL_EXTENSIONS = new Set(['.sc', '.gltf', '.glb', '.step', '.stp', '.kicad_pcb']);
 
 function normalizeDir(candidate: string): string | null {
   const trimmed = candidate.trim();
