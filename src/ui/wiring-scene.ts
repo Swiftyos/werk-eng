@@ -100,13 +100,7 @@ export function createWiringScene(host: HTMLElement, pick: (kind: string, id: st
     if (hit) pick(hit.userData.kind, hit.userData.id);
   };
   function clear() {
-    model.traverse(obj => {
-      if (obj instanceof T.Mesh || obj instanceof T.Line) {
-        obj.geometry.dispose();
-        for (const m of [obj.material].flat()) m.dispose();
-      }
-    });
-    model.clear();
+    releaseHarness(model);
     labels.forEach(({el}) => el.remove());
     labels.length = targets.length = animate.length = 0;
   }
@@ -116,17 +110,7 @@ export function createWiringScene(host: HTMLElement, pick: (kind: string, id: st
     host.append(el);
     labels.push({el, at});
   }
-  function mesh(geometry: T.BufferGeometry, color: string, at: T.Vector3, alpha = 1, metalness = .12) {
-    const obj = new T.Mesh(geometry, new T.MeshStandardMaterial({color, roughness: .42, metalness,
-      transparent: alpha < 1, opacity: alpha, depthWrite: alpha === 1}));
-    obj.position.copy(at);
-    model.add(obj);
-    return obj;
-  }
-  function target(obj: T.Object3D, kind: string, id: string) {
-    obj.userData = {kind, id};
-    targets.push(obj);
-  }
+  const {mesh} = harnessPrimitives(model, targets);
   function build(p: Physical, opts: Options, step: number) {
     clear();
     bounds.makeEmpty();
@@ -151,117 +135,7 @@ export function createWiringScene(host: HTMLElement, pick: (kind: string, id: st
       body.add(edges);
       if (opts.labels && !opts.isolate && !p.routes.some(w => w.id === opts.selected)) label(box.id, body.position);
     }
-    const focal = p.routes.find(w => w.id === opts.selected);
-    for (const [kind, entries] of [['port', p.ports], ['clip', p.features]] as const) {
-      for (const [id, item] of Object.entries(entries)) {
-        const at = vec(item.position_mm), port = kind === 'port';
-        const hot = focal && [focal.from, focal.to].includes(id);
-        const r = size * .008;
-        const shape = port ? new T.CylinderGeometry(r, r, 1.3 * r, 12) : new T.TorusGeometry(r * 1.6, r * .35, 8, 20);
-        const obj = mesh(shape, hot ? '#fff1a0' : port ? '#efb260' : '#6ee1dc', at, 1, .4);
-        const direction = item.direction;
-        if (!port && direction) obj.quaternion.setFromUnitVectors(new T.Vector3(0,0,1), vec(direction).normalize());
-        if (port && direction) obj.quaternion.setFromUnitVectors(y, vec(direction).normalize());
-        target(obj, kind, id);
-        if (opts.labels && (hot || !port || (!focal && !opts.isolate && Object.keys(p.ports).length <= 8))) label(id, at);
-      }
-    }
-    const installed = new Set(p.steps.slice(0, step + 1).map(s => s.wire));
-    const bundles = new Map<string, {wire: Wire; points: T.Vector3[]}[]>();
-    for (const w of p.routes) {
-      const active = w.id === opts.selected;
-      if (!w.points || w.points.length < 2 || (step >= 0 ? !installed.has(w.id) : opts.isolate && !active)) continue;
-      const current = step >= 0 && p.steps[step].wire === w.id;
-      const alpha = step < 0 && focal && !active ? .36 : 1;
-      const color = wireColor(w, opts.color);
-      const path = new T.CatmullRomCurve3(w.points.map(vec));
-      const length = path.getLength();
-      if (!length) continue;
-      const r = Math.max(.01, w.diameter_mm / 2 || .5);
-      const segments = Math.min(1800, Math.max(32, w.points.length * 4, Math.ceil(length / r)));
-      const detailed = opts.detail === 'Detail';
-      function reveal(obj: T.Mesh | T.Line, count: number, stride: number) {
-        target(obj, 'wire', w.id);
-        if (current) animate.push(t => obj.geometry.setDrawRange(0, Math.floor(t * count) * stride));
-      }
-      function tube(curve: T.Curve<T.Vector3>, radius: number, tint: string, opacity = alpha, sides = detailed ? 14 : 8) {
-        const obj = mesh(new T.TubeGeometry(curve, segments, radius, sides, false), tint, new T.Vector3(), opacity);
-        reveal(obj, segments, sides * 6);
-      }
-      if (opts.detail === 'Paths') {
-        const line = new T.Line(new T.BufferGeometry().setFromPoints(path.getPoints(segments)),
-          new T.LineBasicMaterial({color, opacity: alpha, transparent: alpha < 1}));
-        model.add(line);
-        reveal(line, segments + 1, 1);
-      } else {
-        const twist = /twist/i.test(w.style || '');
-        if (detailed && (twist || /ribbon/i.test(w.style || ''))) {
-          const frames = path.computeFrenetFrames(segments, false);
-          const count = twist ? 2 : 5;
-          for (let k = 0; k < count; k++) {
-            const centers = path.getSpacedPoints(segments).map((pt, i) => {
-              const a = Math.PI * k + i / segments * length / (r * 9) * Math.PI;
-              return pt.addScaledVector(frames.normals[i], twist ? Math.cos(a) * r * .5 : (k - 2) * r * .4)
-                .addScaledVector(frames.binormals[i], twist ? Math.sin(a) * r * .5 : 0);
-            });
-            tube(new T.CatmullRomCurve3(centers), r / count, k === 1 && twist ? '#dde4ea' : color, alpha, 8);
-          }
-        } else tube(path, r, color);
-        if (w.bundle && w.covering !== 'none' && !opts.isolate) {
-          const members = bundles.get(w.bundle) || [];
-          members.push({wire: w, points: path.getSpacedPoints(80)});
-          bundles.set(w.bundle, members);
-        } else if (w.covering && w.covering !== 'none') {
-          const sleeve = new T.CatmullRomCurve3(path.getSpacedPoints(50).slice(5, 46));
-          tube(sleeve, r * 1.32, '#99b3c8', alpha * (opts.xray ? .24 : .78));
-        }
-        if (detailed) for (const end of [0, 1]) {
-          const axis = path.getTangentAt(end).multiplyScalar(end ? -1 : 1);
-          for (const [offset, radius, height, tint] of [[1, 1.16, 2, '#eab778'], [2.7, 1.38, 1.4, '#465669']] as const) {
-            const collar = mesh(new T.CylinderGeometry(r * radius, r * radius, r * height, 16), tint,
-              path.getPointAt(end).addScaledVector(axis, offset * r), alpha, .48);
-            collar.quaternion.setFromUnitVectors(y, axis);
-            if (current && end) animate.push(t => { collar.visible = t >= .99; });
-          }
-        }
-      }
-    }
-    // Only cover common spans. Diverging branches must remain visible at both ends.
-    for (const [id, members] of bundles) {
-      if (members.length < 2 || !members.some(m => m.wire.covering)) continue;
-      const anchor = members[0];
-      const diameter = Math.max(...members.map(m => m.wire.diameter_mm || 1));
-      const tolerance = diameter * Math.sqrt(members.length) * 1.7;
-      const owner = members.find(m => m.wire.id === opts.selected) || anchor;
-      let centers: T.Vector3[] = [], radius = 0;
-      function flush() {
-        if (centers.length >= 3) {
-          const path = new T.CatmullRomCurve3(centers);
-          const sleeve = mesh(new T.TubeGeometry(path, centers.length * 2, radius + diameter * .16, 16),
-            '#8ca9ba', new T.Vector3(), opts.xray ? .32 : .94);
-          target(sleeve, 'wire', owner.wire.id);
-          if (opts.labels && owner.wire.id === opts.selected) label(id, path.getPointAt(.5));
-          if (step >= 0 && members.some(m => m.wire.id === p.steps[step].wire)) {
-            animate.push(t => { sleeve.visible = t === 1; });
-          }
-        }
-        centers = []; radius = 0;
-      }
-      for (const pt of anchor.points.slice(5, -5)) {
-        const nearest = members.map(m => m.points.reduce((a,b) => a.distanceToSquared(pt) < b.distanceToSquared(pt) ? a : b));
-        if (nearest.some(q => q.distanceTo(pt) > tolerance)) { flush(); continue; }
-        const center = nearest.reduce((sum, q) => sum.add(q), new T.Vector3()).divideScalar(nearest.length);
-        centers.push(center);
-        nearest.forEach((q,i) => { radius = Math.max(radius, center.distanceTo(q) + (members[i].wire.diameter_mm || 1) / 2); });
-      }
-      flush();
-    }
-    for (const issue of p.issues) {
-      if (!issue.point || step >= 0 || (opts.isolate && issue.wire !== opts.selected)) continue;
-      const dot = mesh(new T.OctahedronGeometry(size * .012), '#ff6035', vec(issue.point));
-      dot.material.emissive.set('#ce2600');
-      if (issue.wire) target(dot, 'wire', issue.wire);
-    }
+    drawHarness(model, p, opts, targets, size, step, animate, label);
     resize();
   }
   function focus(point: XYZ) {
@@ -275,4 +149,149 @@ export function createWiringScene(host: HTMLElement, pick: (kind: string, id: st
     observer.disconnect(); orbit.removeEventListener('change', draw); orbit.dispose(); clear();
     renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
   }};
+}
+
+// Both viewports share the exact same millimetre geometry. No camera, grid or proxy solids here.
+export function releaseHarness(model: T.Group) {
+  model.traverse(obj => {
+    if (obj instanceof T.Mesh || obj instanceof T.Line) {
+      obj.geometry.dispose();
+      for (const m of [obj.material].flat()) m.dispose();
+    }
+  });
+  model.clear();
+}
+
+function harnessPrimitives(model: T.Group, targets: T.Object3D[]) {
+  function mesh(geometry: T.BufferGeometry, color: string, at: T.Vector3, alpha = 1, metalness = .12) {
+    const obj = new T.Mesh(geometry, new T.MeshStandardMaterial({color, roughness: .42, metalness,
+      transparent: alpha < 1, opacity: alpha, depthWrite: alpha === 1}));
+    obj.position.copy(at);
+    model.add(obj);
+    return obj;
+  }
+  function target(obj: T.Object3D, kind: string, id: string) {
+    obj.userData = {kind, id};
+    targets.push(obj);
+  }
+  return {mesh, target};
+}
+
+export function drawHarness(model: T.Group, p: Physical, opts: Options, targets: T.Object3D[],
+  size: number, step = -1, animate: ((fraction: number) => void)[] = [],
+  label: (text: string, at: T.Vector3) => void = () => {}) {
+  const {mesh, target} = harnessPrimitives(model, targets);
+  const focal = p.routes.find(w => w.id === opts.selected);
+  for (const [kind, entries] of [['port', p.ports], ['clip', p.features]] as const) {
+    for (const [id, item] of Object.entries(entries)) {
+      const at = vec(item.position_mm), port = kind === 'port';
+      const hot = focal && [focal.from, focal.to].includes(id);
+      const r = Math.min(2, Math.max(.4, size * .008));
+      const bore = p.features[id]?.bore_mm;
+      const shape = port ? new T.CylinderGeometry(r, r, 1.3 * r, 12)
+        : new T.TorusGeometry(bore ? bore / 2 + r * .35 : r * 1.6, r * .35, 8, 24);
+      const obj = mesh(shape, hot ? '#fff1a0' : port ? '#efb260' : '#6ee1dc', at, 1, .4);
+      const direction = item.direction;
+      if (!port && direction) obj.quaternion.setFromUnitVectors(new T.Vector3(0,0,1), vec(direction).normalize());
+      if (port && direction) obj.quaternion.setFromUnitVectors(y, vec(direction).normalize());
+      target(obj, kind, id);
+      if (opts.labels && (hot || !port || (!focal && !opts.isolate && Object.keys(p.ports).length <= 8))) label(id, at);
+    }
+  }
+  const installed = new Set(p.steps.slice(0, step + 1).map(s => s.wire));
+  const bundles = new Map<string, {wire: Wire; points: T.Vector3[]}[]>();
+  for (const w of p.routes) {
+    const active = w.id === opts.selected;
+    if (!w.points || w.points.length < 2 || (step >= 0 ? !installed.has(w.id) : opts.isolate && !active)) continue;
+    const current = step >= 0 && p.steps[step].wire === w.id;
+    const alpha = step < 0 && focal && !active ? .36 : 1;
+    const color = wireColor(w, opts.color);
+    const path = new T.CatmullRomCurve3(w.points.map(vec));
+    const length = path.getLength();
+    if (!length) continue;
+    const r = Math.max(.01, w.diameter_mm / 2 || .5);
+    const segments = Math.min(1800, Math.max(32, w.points.length * 4, Math.ceil(length / r)));
+    const detailed = opts.detail === 'Detail';
+    function reveal(obj: T.Mesh | T.Line, count: number, stride: number) {
+      target(obj, 'wire', w.id);
+      if (current) animate.push(t => obj.geometry.setDrawRange(0, Math.floor(t * count) * stride));
+    }
+    function tube(curve: T.Curve<T.Vector3>, radius: number, tint: string, opacity = alpha, sides = detailed ? 14 : 8) {
+      const obj = mesh(new T.TubeGeometry(curve, segments, radius, sides, false), tint, new T.Vector3(), opacity);
+      reveal(obj, segments, sides * 6);
+    }
+    if (opts.detail === 'Paths') {
+      const line = new T.Line(new T.BufferGeometry().setFromPoints(path.getPoints(segments)),
+        new T.LineBasicMaterial({color, opacity: alpha, transparent: alpha < 1}));
+      model.add(line);
+      reveal(line, segments + 1, 1);
+    } else {
+      const twist = /twist/i.test(w.style || '');
+      if (detailed && (twist || /ribbon/i.test(w.style || ''))) {
+        const frames = path.computeFrenetFrames(segments, false);
+        const count = twist ? 2 : 5;
+        for (let k = 0; k < count; k++) {
+          const centers = path.getSpacedPoints(segments).map((pt, i) => {
+            const a = Math.PI * k + i / segments * length / (r * 9) * Math.PI;
+            return pt.addScaledVector(frames.normals[i], twist ? Math.cos(a) * r * .5 : (k - 2) * r * .4)
+              .addScaledVector(frames.binormals[i], twist ? Math.sin(a) * r * .5 : 0);
+          });
+          tube(new T.CatmullRomCurve3(centers), r / count, k === 1 && twist ? '#dde4ea' : color, alpha, 8);
+        }
+      } else tube(path, r, color);
+      if (w.bundle && w.covering !== 'none' && !opts.isolate) {
+        const members = bundles.get(w.bundle) || [];
+        members.push({wire: w, points: path.getSpacedPoints(80)});
+        bundles.set(w.bundle, members);
+      } else if (w.covering && w.covering !== 'none') {
+        const sleeve = new T.CatmullRomCurve3(path.getSpacedPoints(50).slice(5, 46));
+        tube(sleeve, r * 1.32, '#99b3c8', alpha * (opts.xray ? .24 : .78));
+      }
+      if (detailed) for (const end of [0, 1]) {
+        const axis = path.getTangentAt(end).multiplyScalar(end ? -1 : 1);
+        for (const [offset, radius, height, tint] of [[1, 1.16, 2, '#eab778'], [2.7, 1.38, 1.4, '#465669']] as const) {
+          const collar = mesh(new T.CylinderGeometry(r * radius, r * radius, r * height, 16), tint,
+            path.getPointAt(end).addScaledVector(axis, offset * r), alpha, .48);
+          collar.quaternion.setFromUnitVectors(y, axis);
+          if (current && end) animate.push(t => { collar.visible = t >= .99; });
+        }
+      }
+    }
+  }
+  // Only cover common spans. Diverging branches must remain visible at both ends.
+  for (const [id, members] of bundles) {
+    if (members.length < 2 || !members.some(m => m.wire.covering)) continue;
+    const anchor = members[0];
+    const diameter = Math.max(...members.map(m => m.wire.diameter_mm || 1));
+    const tolerance = diameter * Math.sqrt(members.length) * 1.7;
+    const owner = members.find(m => m.wire.id === opts.selected) || anchor;
+    let centers: T.Vector3[] = [], radius = 0;
+    function flush() {
+      if (centers.length >= 3) {
+        const path = new T.CatmullRomCurve3(centers);
+        const sleeve = mesh(new T.TubeGeometry(path, centers.length * 2, radius + diameter * .16, 16),
+          '#8ca9ba', new T.Vector3(), opts.xray ? .32 : .94);
+        target(sleeve, 'wire', owner.wire.id);
+        if (opts.labels && owner.wire.id === opts.selected) label(id, path.getPointAt(.5));
+        if (step >= 0 && members.some(m => m.wire.id === p.steps[step].wire)) {
+          animate.push(t => { sleeve.visible = t === 1; });
+        }
+      }
+      centers = []; radius = 0;
+    }
+    for (const pt of anchor.points.slice(5, -5)) {
+      const nearest = members.map(m => m.points.reduce((a,b) => a.distanceToSquared(pt) < b.distanceToSquared(pt) ? a : b));
+      if (nearest.some(q => q.distanceTo(pt) > tolerance)) { flush(); continue; }
+      const center = nearest.reduce((sum, q) => sum.add(q), new T.Vector3()).divideScalar(nearest.length);
+      centers.push(center);
+      nearest.forEach((q,i) => { radius = Math.max(radius, center.distanceTo(q) + (members[i].wire.diameter_mm || 1) / 2); });
+    }
+    flush();
+  }
+  for (const issue of p.issues) {
+    if (!issue.point || step >= 0 || (opts.isolate && issue.wire !== opts.selected)) continue;
+    const dot = mesh(new T.OctahedronGeometry(size * .012), '#ff6035', vec(issue.point));
+    dot.material.emissive.set('#ce2600');
+    if (issue.wire) target(dot, 'wire', issue.wire);
+  }
 }

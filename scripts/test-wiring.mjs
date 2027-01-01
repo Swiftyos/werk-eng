@@ -24,6 +24,7 @@ test('open the bench, edit a physical route and re-inspect through the agent too
   t.after(() => mod.onStop());
   const model = await rpc.get('solidcraft.prepare')({gltfPath: join(dir, 'bench.gltf')});
   assert.equal(model.wiringProjectPath, dir);
+  assert.equal(model.wiringFrame.model, 'bench.gltf');
   const edit = (action, patch) => rpc.get('wiringEdit')({projectPath: dir, action, patch});
   const {physical, revision} = await edit('inspect');
   assert.equal(physical.routes.length, 6);

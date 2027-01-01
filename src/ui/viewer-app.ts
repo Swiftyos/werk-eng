@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createCadWiring} from './cad-wiring.ts';
 import {mountWiring, type WiringReply} from './wiring.ts';
 import {CadViewport, type ViewportPart} from '../../vendor/viewport/viewport.js';
 import {createBuildMode} from './build-mode.ts';
@@ -168,6 +169,7 @@ async function inspectWiring(projectPath: string, seq: number) {
     if (!source || typeof source !== 'object' || Array.isArray(source) || !reply.physical || reply.error) return;
     if (seq !== state.loadSeq) return;
     liveWiring = {projectPath, reply, seq};
+    cadWiring?.show(reply.physical, reply.document);
     renderModeBar();
     if (getVisibleStudyTabs().some(t => t.id === activeMode && t.adapter === 'wiring_harness')) renderModeView();
   } catch (error) {
@@ -292,7 +294,10 @@ function isNative(model = state.activeModel) {
   return /\.sc$/i.test(model?.gltfPath || '');
 }
 
+let cadWiring: ReturnType<typeof createCadWiring> | undefined;
 const viewport = new CadViewport(el.viewportHost, {
+  beforeRender: () => cadWiring?.sync(),
+  pickOverlay: (ray, distance) => cadWiring?.pick(ray, distance) ?? false,
   onSelectPart: (partId: string | null) => {
     nativePanel.selectBody(partId);
     state.selectedPartId = partId;
@@ -313,6 +318,7 @@ const viewport = new CadViewport(el.viewportHost, {
   },
 });
 
+cadWiring = createCadWiring(viewport);
 let reviewThreadId: string | undefined;
 const review = createReviewTools(viewport, id => {
   const part = state.parts.find(p => p.id === id);
@@ -514,6 +520,7 @@ interface LoadModelOptions {
 
 async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Promise<void> {
   const seq = ++state.loadSeq;
+  cadWiring?.reset();
   liveWiring = undefined;
   activeElectronics = null;
   closeWiring?.();
@@ -645,6 +652,10 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
     viewbar?.onModelLoaded();
     if (savedCam) viewport.setCameraPose(savedCam);
     activeElectronics = prep.electronics || null;
+    cadWiring?.reset(prep.wiringFrame);
+    if (!prep.wiringProjectPath && activeElectronics?.wiring?.physical) {
+      cadWiring?.show(activeElectronics.wiring.physical);
+    }
     if (prep.wiringProjectPath) void inspectWiring(prep.wiringProjectPath, seq);
     activeCircuitSubView = 'pcb';
     renderModeBar();
@@ -858,6 +869,7 @@ function closeModePopover() {
 let closeWiring: (() => void) | undefined;
 
 function renderModeView() {
+  cadWiring?.editor(activeMode === 'editor');
   closeWiring?.();
   closeWiring = undefined;
   if (activeMode !== 'build') buildMode.close();
@@ -982,6 +994,7 @@ function renderModeView() {
         if (!result?.physical || result.error) throw new Error(result?.error || 'No physical routing returned.');
         if (live === liveWiring && live.seq === state.loadSeq) {
           live.reply = result;
+          cadWiring?.show(result.physical, result.document);
           if (action === 'repair' && !result.changed) throw new Error('No improvement found. The route was not changed.');
           // A tab reopened during the write mounted the previous document.
           if (!harness.isConnected && activeMode === study.id) renderModeView();

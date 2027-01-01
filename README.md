@@ -10,6 +10,10 @@ Unified n8n Werk mod combining:
 
 Open [the bench demo](projects/wiring_demo/bench.gltf) in the built mod, then choose **Wiring harness**. The demo is an illustrative envelope study, not production hardware. With Node dependencies installed, run `npm run build` and `cd backend && uv sync --all-packages`. Install the updated mod to use it in Werk; an existing custom backend override must also point to updated code. No WireViz dependency is required for 3D routing.
 
+In the main CAD view, **Wires** toggles the live harness. Pick a visible wire or use the selector to highlight it, then **Solo** to hide the other runs. Section cuts clip the harness. Exploding the assembly hides the installed routes until you reassemble. This display uses the CAD scene, not the routing obstacle boxes, and does not perform mesh collision checks. Saved reports without a live source are opt-in snapshots.
+
+Use Z-up millimetres in the assembly frame. For multi-model projects set `physical.cad_model` to the project-relative model path to prevent overlaying unrelated models. On a KiCad board, the exact matching `physical.imports[].pcb` path enables outline centering, Y reversal and removal of the import offset; define mating heights explicitly. A board with only an explicit `cad_model` uses already-centered CAD coordinates.
+
 The viewer discovers [electronics/harness.yaml](projects/wiring_demo/electronics/harness.yaml) beside the model or in its project root. Existing electrical-only harnesses remain report-only. Pick two ports to connect them, select a wire to route it, or use **Install** for playback. Live edits rewrite YAML (including formatting and comments); use a version-controlled copy. The electrical report is a snapshot, not a live result. Run `wiring_harness` again after changes. See the [wiring skill](.agents/skills/wiring-design/SKILL.md) for schema, tools and limits.
 
 ## Native SolidCraft workbench

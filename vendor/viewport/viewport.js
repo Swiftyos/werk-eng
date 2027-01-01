@@ -1186,6 +1186,8 @@ export class CadViewport {
         if (dist > 5)
             return; // Dragged camera, not a click.
         const hit = this.pickAtEvent(event);
+        if (this.callbacks.pickOverlay?.(this.raycaster.ray, hit?.distance ?? Infinity))
+            return;
         this.selectedPartId = hit?.partId ?? null;
         this.applyStyle();
         this.dirty = true;
@@ -1197,6 +1199,7 @@ export class CadViewport {
     };
     renderNow() {
         this.controls.update();
+        this.callbacks.beforeRender?.();
         this.renderer.render(this.scene, this.camera);
         this.dirty = false;
     }

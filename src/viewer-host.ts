@@ -1578,6 +1578,13 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       revisions,
       studies: native ? [] : studies,
       wiringProjectPath,
+      wiringFrame: {
+        model: path.relative(projectRoot, gltfPath).split(path.sep).join('/'),
+        boardCenter: cached.parsedPcb ? [
+          cached.parsedPcb.outline.originX + cached.parsedPcb.outline.width / 2,
+          cached.parsedPcb.outline.originY + cached.parsedPcb.outline.height / 2,
+        ] : undefined,
+      },
       electronics,
     };
   });

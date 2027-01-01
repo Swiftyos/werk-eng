@@ -5,6 +5,7 @@ connectors:
   M: {pins: [A, B], type: motor}
   SW: {pins: [A, B], type: enable switch}
 physical:
+  cad_model: bench.gltf
   frames:
     battery: {position_mm: [35, 45, 20]}
     controller: {position_mm: [161, 55, 15]}

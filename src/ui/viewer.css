@@ -4164,6 +4164,25 @@ body {
   .rv-bar button { padding-inline: 4px; }
 }
 
+/* In-scene harness controls leave the CAD viewbar and view cube unobstructed. */
+.cad-wiring:not([hidden]) {
+  position: absolute; top: 62px; left: 12px; z-index: 11;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  max-width: calc(100% - 160px); padding: 4px; border-radius: 10px;
+  color: var(--sc-text); background: var(--sc-card-bg); border: 1px solid var(--sc-border-strong);
+  font-size: 12px; backdrop-filter: blur(12px);
+}
+.cad-wiring :is(button,select) {
+  font: inherit; cursor: pointer; padding: 5px 8px; color: inherit;
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+}
+.cad-wiring select { max-width: min(185px,100%); background: var(--sc-subcard-bg); }
+.cad-wiring option { color: CanvasText; background: Canvas; }
+.cad-wiring button:hover { background: var(--sc-control-hover); }
+.cad-wiring button[aria-pressed=true] { background: var(--sc-blue-soft); color: var(--sc-blue-text); border-color: var(--sc-blue-ring); }
+.cad-wiring button:disabled { opacity: .55; cursor: default; }
+.cad-wiring span:not(:empty) { padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* Physical wiring study */
 .sc-stage .sc-mode-view.is-fullstage:has(.wr) { padding-bottom: 14px; z-index: 23; }
 .wr + .sc-harness[hidden], .wr-sheet :is(.wr-grid,.wr-controls) { display: none; }

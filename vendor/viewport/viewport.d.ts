@@ -25,6 +25,8 @@ export interface ViewportPart {
 }
 
 export interface CadViewportCallbacks {
+  beforeRender?: () => void;
+  pickOverlay?: (ray: import('three').Ray, distance: number) => boolean;
   onSelect?: (id: string | null) => void;
   onHover?: (id: string | null) => void;
   onSelectPart?: (id: string | null) => void;
