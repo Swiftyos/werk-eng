@@ -22,6 +22,13 @@ if (fs.existsSync(distDir)) {
   }
 }
 fs.mkdirSync(distUiDir, {recursive: true});
+// Vendored source excludes dist/. Package the matching CommonJS glue and WASM together.
+const occtDir = path.join(distDir, 'occt');
+fs.mkdirSync(occtDir);
+fs.writeFileSync(path.join(occtDir, 'package.json'), '{"type":"commonjs"}');
+for (const file of ['occt-import-js.js', 'occt-import-js.wasm']) {
+  fs.copyFileSync(path.join(repoRoot, 'node_modules/occt-import-js/dist', file), path.join(occtDir, file));
+}
 
 execFileSync(tscBin, ['-p', 'tsconfig.json'], {cwd: repoRoot, stdio: 'inherit'});
 execFileSync(tscBin, ['-p', 'tsconfig.ui.json'], {cwd: repoRoot, stdio: 'inherit'});

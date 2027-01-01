@@ -1,7 +1,7 @@
 {
   "id": "3d-build",
   "name": "3D Build",
-  "description": "3D Build CAD viewer (glTF, GLB, STEP) and Engineering Toolkit workbench with bundled eng-bench backend and one-click adapter setup.",
+  "description": "3D Build CAD viewer (SolidCraft .sc, glTF, GLB, STEP) and Engineering Toolkit workbench with bundled eng-bench backend and one-click adapter setup.",
   "icon": "box",
   "group": "Workspace",
   "host": "dist/host.js",
@@ -31,7 +31,7 @@
       "key": "defaultPath",
       "type": "string",
       "label": "Default 3D Build viewer path",
-      "description": "Folder, spine.yaml, glTF/GLB, or STEP (.step/.stp) file opened by default in 3D Build.",
+      "description": "Folder, spine.yaml, SolidCraft (.sc), glTF/GLB, or STEP (.step/.stp) file opened by default in 3D Build.",
       "default": ""
     }
   ]

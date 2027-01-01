@@ -10,6 +10,7 @@ export interface ViewBarPart extends ViewportPart {
 }
 
 export interface ViewBarPartsData {
+  native?: boolean;
   parts: ViewBarPart[];
   spine?: {
     parts?: Record<string, any>;
@@ -62,7 +63,7 @@ const ICONS = {
 };
 
 function formatPartLabel(part: ViewBarPart): string {
-  return (part.name || part.id || 'Part').replace(/_/g, ' ');
+  return part.label || (part.name || part.id || 'Part').replace(/_/g, ' ');
 }
 
 function formatPartDims(part: ViewBarPart, units: string): string {
@@ -79,10 +80,12 @@ function formatPartDims(part: ViewBarPart, units: string): string {
 }
 
 function directionLabel(pose: ViewportCameraPose | null | undefined): string {
-  if (!pose?.position || !pose?.target) return 'Corner';
-  const dx = pose.position[0] - pose.target[0];
-  const dy = pose.position[1] - pose.target[1];
-  const dz = pose.position[2] - pose.target[2];
+  // The bundled viewport serializes its camera position under "eye".
+  const position = (pose as {eye?: number[]} | undefined)?.eye ?? pose?.position;
+  if (!position || !pose?.target) return 'Corner';
+  const dx = position[0] - pose.target[0];
+  const dy = position[1] - pose.target[1];
+  const dz = position[2] - pose.target[2];
   const ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
   const max = Math.max(ax, ay, az) || 1;
   const majors = [ax > max * 0.45, ay > max * 0.45, az > max * 0.45].filter(Boolean).length;
@@ -1022,34 +1025,36 @@ export function createViewBar({
       onExportPart?.(partId);
     });
 
-    addSep();
+    if (!data.native) {
+      addSep();
 
-    // Group 2: Rename / Duplicate / Suppress
-    addItem('Rename part', () => {
-      s.openTool = 'parts';
-      s.renamingPartId = partId;
-      render();
-    });
-    addItem('Duplicate part', () => {
-      onDuplicatePart?.(partId);
-      render();
-    });
-    addItem(isSuppressed ? 'Unsuppress part' : 'Suppress part', () => {
-      onSuppressPart?.(partId);
-      render();
-    });
-
-    addSep();
-
-    // Group 3: Delete
-    addItem(
-      'Delete part',
-      () => {
-        onDeletePart?.(partId);
+      // Group 2: Rename / Duplicate / Suppress
+      addItem('Rename part', () => {
+        s.openTool = 'parts';
+        s.renamingPartId = partId;
         render();
-      },
-      {danger: true}
-    );
+      });
+      addItem('Duplicate part', () => {
+        onDuplicatePart?.(partId);
+        render();
+      });
+      addItem(isSuppressed ? 'Unsuppress part' : 'Suppress part', () => {
+        onSuppressPart?.(partId);
+        render();
+      });
+
+      addSep();
+
+      // Group 3: Delete
+      addItem(
+        'Delete part',
+        () => {
+          onDeletePart?.(partId);
+          render();
+        },
+        {danger: true}
+      );
+    }
 
     document.body.appendChild(menu);
     const mr = menu.getBoundingClientRect();
@@ -1195,7 +1200,8 @@ export function createViewBar({
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'v-hidden-item';
-      btn.innerHTML = `<span>${formatPartLabel(part)}</span>${ICONS.eye}`;
+      btn.innerHTML = `<span></span>${ICONS.eye}`;
+      btn.querySelector('span')!.textContent = formatPartLabel(part);
       btn.title = 'Show part';
       btn.addEventListener('click', () => {
         onTogglePartVisibility?.(part.id);
@@ -1252,6 +1258,7 @@ export function createViewBar({
     };
 
     const inferMaterial = (part: ViewBarPart, meta: any): {label: string; densityGCm3: number} => {
+      if (data.native) return {label: meta.material || 'Unspecified', densityGCm3: 0};
       const rawMat = part.material || '';
       const isGenericMeshMat =
         !rawMat ||
@@ -1298,6 +1305,7 @@ export function createViewBar({
     };
 
     const groupBaseKey = (part: ViewBarPart): {key: string; label: string} => {
+      if (data.native) return {key: part.id, label: formatPartLabel(part)};
       const norm = cleanPartId(part.id);
       // Group fastener kits of the same metric size (e.g. fasteners_*_m3 -> "M3 fasteners ×4")
       const fastMatch = /^fasteners_.*_(m\d+(?:\.\d+)?)$/i.exec(norm);
@@ -1552,9 +1560,9 @@ export function createViewBar({
                 const pill = document.createElement('span');
                 pill.className = 'v-val-pill';
                 const overrideKey = `${part.id}::${sr.id}::${f.label}`;
-                const currentVal = s.paramOverrides[overrideKey] ?? String(f.value);
+                const currentVal = data.native ? String(f.value) : s.paramOverrides[overrideKey] ?? String(f.value);
                 const isNumeric = Number.isFinite(Number(currentVal)) && currentVal !== '';
-                if (isNumeric) {
+                if (isNumeric && !data.native) {
                   const inp = document.createElement('input');
                   inp.type = 'text';
                   inp.inputMode = 'decimal';
@@ -2181,6 +2189,9 @@ export function createViewBar({
       return s.units;
     },
     onModelLoaded() {
+      closeContextMenu();
+      hidePartTooltip();
+      s.renamingPartId = null;
       s.explode = 0;
       s.section.active = false;
       s.section.offset = 0.5;

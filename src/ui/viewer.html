@@ -25,6 +25,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
             <span>Editor</span>
           </button>
+          <button type="button" class="sc-mode-btn" id="native-toggle" aria-controls="native-panel" aria-expanded="true" hidden>History</button>
           <button type="button" class="sc-mode-btn is-disabled" data-mode="try" aria-disabled="true" title="Not implemented yet">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
             <span>Try it</span>
@@ -76,7 +77,7 @@
             class="werk-input sc-path-input"
             type="text"
             spellcheck="false"
-            placeholder="Path to folder, spine.yaml, .kicad_pcb, .gltf/.glb, or .step/.stp"
+            placeholder="Path to folder, spine.yaml, .sc, .kicad_pcb, .gltf/.glb, or .step/.stp"
             aria-label="3D Build path"
           />
           <button type="submit" class="werk-btn werk-btn-ghost sc-compact-btn" title="Scan path">
@@ -98,6 +99,23 @@
       </header>
 
       <div class="sc-body">
+        <aside id="native-panel" aria-label="SolidCraft document" hidden>
+          <header>
+            <div class="native-caption" id="native-meta"></div>
+            <strong id="native-name"></strong>
+            <div id="native-freshness">Simulations unverified · prior results hidden</div>
+          </header>
+          <div id="native-scroll">
+            <details id="native-warnings" hidden><summary>Document warnings</summary></details>
+            <div class="native-caption" id="native-count"></div>
+            <div id="native-history"></div>
+            <section id="native-detail" aria-label="Feature parameters"></section>
+          </div>
+          <footer>
+            <div id="native-status" role="status"></div>
+            <button type="button" id="native-step" title="Export the saved document beside its source">Export STEP</button>
+          </footer>
+        </aside>
         <main class="sc-stage" id="stage">
           <div class="sc-viewport" id="viewport-host"></div>
           <div class="sc-mode-view" id="mode-view" hidden></div>
