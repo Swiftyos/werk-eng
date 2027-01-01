@@ -121,6 +121,7 @@ export interface ElectronicsSummary {
     }>;
   };
   wiring?: {
+    physical?: Record<string, unknown>;
     wireCount: number;
     connectorCount: number;
     errors: number;
@@ -1309,13 +1310,14 @@ export async function convertKicadPcbToGlb(
 // Companion electronics artifact collector (runs/, .kicad_dru, wiring, RF, SPICE)
 // ---------------------------------------------------------------------------
 
-function findProjectRoot(startPath: string): string {
+export function findProjectRoot(startPath: string): string {
   let cur = fs.statSync(startPath).isDirectory() ? startPath : path.dirname(startPath);
   for (let depth = 0; depth < 6; depth++) {
     if (
       fs.existsSync(path.join(cur, 'spine.yaml')) ||
       fs.existsSync(path.join(cur, '.engbench', 'project.db')) ||
-      fs.existsSync(path.join(cur, 'runs'))
+      fs.existsSync(path.join(cur, 'runs')) ||
+      fs.existsSync(path.join(cur, 'electronics', 'harness.yaml'))
     ) {
       return cur;
     }
@@ -1483,8 +1485,8 @@ function exportSchematicSvg(schPath: string): string | undefined {
 export function collectElectronicsSummary(
   modelPath: string,
   parsedPcb?: ParsedKicadPcb,
+  projectRoot = findProjectRoot(modelPath),
 ): ElectronicsSummary | null {
-  const projectRoot = findProjectRoot(modelPath);
   const summary: ElectronicsSummary = {projectRoot};
 
   const pcbFilePath = findProjectKicadFile(projectRoot, '.kicad_pcb', modelPath);
@@ -1590,9 +1592,13 @@ export function collectElectronicsSummary(
           const svg = fs.existsSync(svgPath) ? fs.readFileSync(svgPath, 'utf8') : undefined;
           const wires = hRep.wires;
           summary.wiring = {
+            ...(hRep.physical && typeof hRep.physical === 'object' ? {physical: hRep.physical} : {}),
             wireCount: wires.length,
             connectorCount: Object.keys(hRep.connectors || {}).length,
-            errors: wires.filter((w: any) => w.status === 'fail').length,
+            errors: Math.max(
+              wires.filter((w: any) => w.status === 'fail').length,
+              Array.isArray(hRep.diagnostics) ? hRep.diagnostics.filter((d: any) => d?.severity === 'error').length : 0,
+            ),
             maxVoltageDropPct: Math.max(
               0,
               ...wires.map((w: any) => Number(w.voltage_drop_pct || 0)),

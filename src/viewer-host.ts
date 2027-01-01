@@ -11,6 +11,7 @@ import {fileURLToPath} from 'node:url';
 import type {HostModContext} from './types/werk.d.ts';
 import {
   collectElectronicsSummary,
+  findProjectRoot,
   convertKicadPcbToGlb,
   type ParsedKicadPcb,
 } from './kicad-pcb-glb.ts';
@@ -1460,7 +1461,18 @@ export function registerViewerHost(ctx: HostModContext): () => void {
         // ignore
       }
     }
-    const electronics = native ? null : collectElectronicsSummary(gltfPath, cached.parsedPcb);
+    const projectRoot = findProjectRoot(gltfPath);
+    const electronics = native ? null : collectElectronicsSummary(gltfPath, cached.parsedPcb, projectRoot);
+
+    // Reports may describe inline or custom input. Discover the default source
+    // independently of runs and of the viewer's (possibly workspace-wide) selection.
+    let wiringProjectPath: string | null = null;
+    const harnessPath = path.join(projectRoot, 'electronics', 'harness.yaml');
+    try {
+      if (fs.lstatSync(harnessPath, {throwIfNoEntry: false})?.isFile()) wiringProjectPath = projectRoot;
+    } catch {
+      // An inaccessible electronics folder must not block opening a CAD model.
+    }
 
     // Read revisions & recent studies directly from .engbench/project.db if available
     let revisionCount = 1;
@@ -1565,6 +1577,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       revisionCount,
       revisions,
       studies: native ? [] : studies,
+      wiringProjectPath,
       electronics,
     };
   });

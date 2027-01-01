@@ -816,7 +816,8 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       const cmd = hasVenv ? venvPython : 'uv';
       const args = hasVenv
         ? ['-m', moduleName, '--request', reqPath]
-        : ['run', 'python', '-m', moduleName, '--request', reqPath];
+        // The workspace root is not a package: a plain uv run omits eng_core.
+        : ['run', '--package', 'eng-core', 'python', '-m', moduleName, '--request', reqPath];
       const {stdout, stderr} = await execFileAsync(cmd, args, {
         cwd: cfg.root,
         env: augmentedEnv(),
@@ -900,7 +901,39 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     return parsed;
   }
 
+  const wiringActions = {
+    inspect: 'Inspect the harness document and solved physical wiring.',
+    list_ports: 'List physical endpoints in physical.ports.',
+    connect: 'Append a wire. patch: {id, from, to, type?, net?, current_a?, voltage_v?, allowance_mm?, awg?, color?, diameter_mm?, min_bend_radius_mm?, route?}.',
+    update: 'Edit a wire. patch: {id, ...changed wire fields}, including route: {mode, via: [feature names or [x,y,z]], slack_pct}.',
+    bundle: 'Upsert a bundle. patch: {id, wires: [wire IDs], covering?, route?}.',
+    add_clip: 'Place a routing clip. patch: {id, position_mm: [x,y,z]}.',
+    route: 'Route a wire. patch: {id, route: {mode, via: [feature names or [x,y,z]], slack_pct}}. Defaults to auto.',
+    validate: 'Check physical.issues and physical.unchecked without changing the harness.',
+    repair: 'Try automatic routing for patch: {id}. Save only if issues improve.',
+    preview: 'Solve without saving. Optionally supply a proposed wire update as patch: {id, ...fields}.',
+    export: 'Write wiring artifacts to a new directory under the project and return their paths.',
+  };
+  const wiringReads = new Set(['inspect', 'list_ports', 'validate', 'preview']);
+
+  async function wiringEdit(input: Record<string, unknown>, context?: ModToolRunContext) {
+    const action = text(input.action, 'action');
+    if (!Object.hasOwn(wiringActions, action)) throw new Error('Unknown wiring action: ' + action);
+    const requested = context && input.projectPath === undefined
+      ? await resolveToolProjectPath(input, context)
+      : input.projectPath;
+    const projectPath = await realpath(await confinedPath(requested, 'projectPath', {type: 'directory', scope: context}));
+    const result = await runBackendPythonModule('eng_core.adapters.wiring_cli', {
+      project_dir: projectPath, action, patch: input.patch === undefined ? {} : record(input.patch, 'patch'),
+      harness_path: input.harnessPath, expected_revision: input.expectedRevision,
+    }, context);
+    if (result.error) throw new Error(String(result.error));
+    if (context && result.changed) ctx.emit('viewer.reload', {path: projectPath, projectPath});
+    return result;
+  }
+
   function registerRpc() {
+    ctx.rpc.handle('wiringEdit', payload => wiringEdit(record(payload)));
     ctx.rpc.handle('bootstrap', async payload => {
       const body = payload && typeof payload === 'object' ? record(payload) : {};
       const scope = scopeFromPayload(body);
@@ -1340,6 +1373,25 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
   }
 
   function registerTools() {
+    for (const [action, description] of Object.entries(wiringActions)) {
+      ctx.tools.register({
+        name: 'engbench_wiring_' + action,
+        description: description + ' Returns {document, physical} for the YAML harness.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            projectPath: {type: 'string', description: 'Absolute engineering project directory; defaults to active project.'},
+            harnessPath: {type: 'string', description: 'Project-relative harness YAML, default electronics/harness.yaml.'},
+            patch: {type: 'object', additionalProperties: true},
+          },
+          required: wiringReads.has(action) || action === 'export' ? [] : ['patch'],
+          additionalProperties: false,
+        },
+        readOnly: wiringReads.has(action),
+        run: (input, context) => wiringEdit({...input, action}, context),
+      });
+    }
+
     ctx.tools.register({
       name: 'engbench_list_projects',
       description: 'List engineering projects (spine.yaml) and workshops available in the current workspace, including which project is currently selected and how many 3D models each project contains. Read-only.',

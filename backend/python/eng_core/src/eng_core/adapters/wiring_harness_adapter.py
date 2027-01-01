@@ -7,7 +7,6 @@ import html
 import io
 import json
 import math
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +15,7 @@ import yaml
 from ..eda import inspect_schematic
 from ..models import Artifact, Quantity
 from ..units import as_quantity
+from ..wiring_exports import export_wiring
 from ..workshop import WorkshopProfile, validate_workshop
 from .base import AdapterContext, AdapterError, AdapterResult
 from .kicad_adapter import DEFAULT_MAX_DIAGNOSTICS, summarize_kicad_diagnostics
@@ -304,6 +304,47 @@ def _write_wiring_csv(wires: list[dict[str, Any]], path: Path) -> None:
     path.write_text(buf.getvalue(), encoding="utf-8")
 
 
+def _apply_physical_routes(
+    wires: list[dict[str, Any]], physical: dict[str, Any], diagnostics: list[dict[str, Any]],
+) -> set[str]:
+    """Join by wire ID, keeping global and per-route copies of a finding from double counting."""
+    failed: set[str] = set()
+    seen = set()
+
+    def report(issue: dict[str, Any], wire: str = "") -> None:
+        wire = str(issue.get("wire") or wire)
+        if wire:
+            failed.add(wire)
+        key = (wire, issue["code"], issue["message"], str(issue.get("point")))
+        if key in seen:
+            return
+        seen.add(key)
+        diagnostics.append({
+            "source": "physical", "severity": "error", "type": issue["code"],
+            "description": (f"Wire {wire}: " if wire else "") + issue["message"],
+            "items": [{"description": wire}] if wire else [],
+        })
+
+    for issue in physical["issues"]:
+        report(issue)
+    cuts: dict[str, float] = {}
+    for route in physical["routes"]:
+        wid = str(route["id"])
+        for issue in route.get("issues", []):
+            report(issue, wid)
+        if wid in cuts:
+            report({"code": "duplicate_route", "message": "Ambiguous physical cut length."}, wid)
+        cuts[wid] = float(route.get("cut_mm") or 0)
+    for wire in wires:
+        wid = wire["id"]
+        cut = cuts.get(wid, 0)
+        if math.isfinite(cut) and cut > 0:
+            wire["length_m"] = cut / 1000
+        elif wid not in failed:
+            report({"code": "missing_route", "message": "No usable physical cut length."}, wid)
+    return failed
+
+
 class WiringHarnessAdapter:
     """Verify wiring harnesses: ampacity, voltage drop, KiCad connector pinouts, and workshop stock."""
 
@@ -374,12 +415,31 @@ class WiringHarnessAdapter:
             if workshop is None or not ws_report.valid:
                 raise AdapterError(f"Invalid workshop profile: {raw_ws}")
 
+        if 'physical' in spec:
+            from ..physical_wiring import resolve_profiles
+            from ..wiring_import import import_geometry
+
+            if not isinstance(spec['physical'], dict):
+                raise AdapterError('Expected physical harness mapping')
+            spec = resolve_profiles(import_geometry(spec, context.project_dir))
+            for item in spec['physical'].get('imports', []):
+                source = safe_project_path(context.project_dir, item.get('pcb') or item['assembly'])
+                inputs.append(make_artifact(source, context.project_dir, 'wiring-geometry',
+                                            'text/plain' if 'pcb' in item else 'application/json'))
         connectors, wires = normalize_harness_spec(spec)
         if not wires:
             raise AdapterError("Wiring harness specification defines zero wires/connections")
 
         rho = _CU_RHO_20C * (1.0 + _CU_ALPHA * (conductor_temp_c - 20.0))
         diagnostics: list[dict[str, Any]] = []
+        physical = None
+        failed_routes: set[str] = set()
+        if isinstance(spec.get("physical"), dict):
+            from ..physical_wiring import solve_physical
+
+            physical = solve_physical(spec)
+            failed_routes = _apply_physical_routes(wires, physical, diagnostics)
+        physical_errors = len(diagnostics)
         ampacity_violations = 0
         vdrop_violations = 0
         pinout_mismatches = 0
@@ -399,7 +459,7 @@ class WiringHarnessAdapter:
             w["ampacity_a"] = amp_limit
             w["voltage_drop_v"] = round(vdrop_v, 4)
             w["voltage_drop_pct"] = round(vdrop_pct, 3)
-            w["status"] = "pass"
+            w["status"] = "fail" if w["id"] in failed_routes else "pass"
             total_length_m += w["length_m"]
             max_vdrop_seen = max(max_vdrop_seen, vdrop_pct)
 
@@ -593,10 +653,13 @@ class WiringHarnessAdapter:
             "pinout_mismatches": Quantity(value=float(pinout_mismatches), unit="count"),
             "workshop_stock_issues": Quantity(value=float(stock_issues), unit="count"),
             "harness_errors": Quantity(
-                value=float(ampacity_violations + vdrop_violations + pinout_mismatches),
+                value=float(ampacity_violations + vdrop_violations + pinout_mismatches + physical_errors),
                 unit="count",
             ),
         }
+
+        if physical is not None:
+            metrics["physical_errors"] = Quantity(value=float(physical_errors), unit="count")
 
         report_path = context.run_dir / "harness-report.json"
         report_path.write_text(
@@ -606,6 +669,7 @@ class WiringHarnessAdapter:
                     "connectors": connectors,
                     "wires": wires,
                     "used_wireviz": used_wireviz,
+                    **({"physical": physical} if physical is not None else {}),
                     **diag_summary,
                 },
                 indent=2,
@@ -618,9 +682,15 @@ class WiringHarnessAdapter:
             make_artifact(csv_path, context.project_dir, "wiring-csv", "text/csv"),
             make_artifact(svg_path, context.project_dir, "harness-svg", "image/svg+xml"),
         ]
+        if physical is not None:
+            media = {".csv": "text/csv", ".svg": "image/svg+xml", ".md": "text/markdown"}
+            for path in export_wiring(spec, physical, context.run_dir):
+                artifacts.append(make_artifact(path, context.project_dir, path.stem, media[path.suffix]))
         results, status = evaluate_adapter_requirements(
             context.spine, self.name, metrics, [artifacts[0].path]
         )
+        if physical_errors and status != "error":
+            status = "fail"
         outcome = ExecutionOutcome(
             available=True,
             succeeded=True,

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mountWiring, type WiringReply} from './wiring.ts';
 import {CadViewport, type ViewportPart} from '../../vendor/viewport/viewport.js';
 import {createBuildMode} from './build-mode.ts';
 import {createReviewTools} from './review-tools.ts';
@@ -154,6 +155,25 @@ let projectStudies: StudyMeta[] = [];
 
 
 let activeElectronics: Record<string, any> | null = null;
+let liveWiring: {projectPath: string; reply: WiringReply; seq: number} | undefined;
+let pendingWiringSave: Promise<WiringReply> | undefined;
+
+async function inspectWiring(projectPath: string, seq: number) {
+  try {
+    await pendingWiringSave?.catch(() => undefined);
+    if (seq !== state.loadSeq) return;
+    const reply = await mod.rpc<WiringReply>('wiringEdit', {projectPath, action: 'inspect'});
+    // The solver also returns a physical result for purely electrical documents.
+    const source = (reply.document as {physical?: unknown} | null)?.physical;
+    if (!source || typeof source !== 'object' || Array.isArray(source) || !reply.physical || reply.error) return;
+    if (seq !== state.loadSeq) return;
+    liveWiring = {projectPath, reply, seq};
+    renderModeBar();
+    if (getVisibleStudyTabs().some(t => t.id === activeMode && t.adapter === 'wiring_harness')) renderModeView();
+  } catch (error) {
+    if (seq === state.loadSeq) console.warn('Cannot inspect electronics/harness.yaml', error);
+  }
+}
 
 
 const state: ViewerState = {
@@ -494,6 +514,10 @@ interface LoadModelOptions {
 
 async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Promise<void> {
   const seq = ++state.loadSeq;
+  liveWiring = undefined;
+  activeElectronics = null;
+  closeWiring?.();
+  closeWiring = undefined;
   buildMode.close();
   buildToken = '';
   const preserveCamera = Boolean(options?.preserveCamera);
@@ -621,6 +645,7 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
     viewbar?.onModelLoaded();
     if (savedCam) viewport.setCameraPose(savedCam);
     activeElectronics = prep.electronics || null;
+    if (prep.wiringProjectPath) void inspectWiring(prep.wiringProjectPath, seq);
     activeCircuitSubView = 'pcb';
     renderModeBar();
     renderModeView();
@@ -690,6 +715,7 @@ function renderWorkspaceProjects() {
 }
 
 async function discoverAndLoad(options?: string | DiscoverOptions): Promise<void> {
+  const seq = ++state.loadSeq;
   const opts = typeof options === 'string' ? {path: options} : (options || {});
   showLoading('Scanning 3D builds…', opts.path || opts.projectPath || 'Resolving workspace', 4);
   try {
@@ -699,6 +725,7 @@ async function discoverAndLoad(options?: string | DiscoverOptions): Promise<void
       workspaceId: state.workspaceId || undefined,
       workspacePath: state.workspacePath || undefined,
     });
+    if (seq !== state.loadSeq) return;
     state.workspace = res.workspace || null;
     if (res.workspace?.id) state.workspaceId = res.workspace.id;
     state.projects = Array.isArray(res.projects) ? res.projects : [];
@@ -742,7 +769,7 @@ async function discoverAndLoad(options?: string | DiscoverOptions): Promise<void
     await loadModel(preferred);
     void refreshSimulationList();
   } catch (err) {
-    showError(err instanceof Error ? err.message : String(err));
+    if (seq === state.loadSeq) showError(err instanceof Error ? err.message : String(err));
   }
 }
 
@@ -828,7 +855,11 @@ function closeModePopover() {
   }
 }
 
+let closeWiring: (() => void) | undefined;
+
 function renderModeView() {
+  closeWiring?.();
+  closeWiring = undefined;
   if (activeMode !== 'build') buildMode.close();
   review.visible(activeMode === 'editor');
   if (!el.modeView) return;
@@ -927,6 +958,43 @@ function renderModeView() {
     renderModeBar();
     renderModeView();
   });
+  const harness = el.modeView.querySelector<HTMLElement>('.sc-harness');
+  const live = liveWiring;
+  const physical = live?.reply.physical ?? activeElectronics?.wiring?.physical;
+  if (study.adapter === 'wiring_harness' && harness && physical?.ports && physical.features &&
+      [physical.routes, physical.obstacles, physical.steps, physical.issues, physical.unchecked].every(Array.isArray)) {
+    closeWiring = mountWiring(harness, physical, async (action, patch) => {
+      if (!live || live !== liveWiring || live.seq !== state.loadSeq) throw new Error('Read-only wiring snapshot.');
+      if (pendingWiringSave) throw new Error('A wiring change is still saving.');
+      const {projectPath} = live;
+      // Never submit a form against a deleted, replaced or externally edited source.
+      const save = async () => {
+        const latest = await mod.rpc<WiringReply>('wiringEdit', {projectPath, action: 'inspect'});
+        if (latest.error || JSON.stringify(latest.document) !== JSON.stringify(live.reply.document) ||
+            live.seq !== state.loadSeq || !harness.isConnected) {
+          throw new Error('Harness changed. Reload the model before editing.');
+        }
+        return mod.rpc<WiringReply>('wiringEdit', {projectPath, action, patch, expectedRevision: live.reply.revision});
+      };
+      try {
+        pendingWiringSave = save();
+        const result = await pendingWiringSave;
+        if (!result?.physical || result.error) throw new Error(result?.error || 'No physical routing returned.');
+        if (live === liveWiring && live.seq === state.loadSeq) {
+          live.reply = result;
+          if (action === 'repair' && !result.changed) throw new Error('No improvement found. The route was not changed.');
+          // A tab reopened during the write mounted the previous document.
+          if (!harness.isConnected && activeMode === study.id) renderModeView();
+        }
+        return result.physical;
+      } finally {
+        pendingWiringSave = undefined;
+      }
+    });
+    if (!live) {
+      el.modeView.querySelectorAll<HTMLElement>('.wr-tools, .wr-editor').forEach(node => node.style.display = 'none');
+    }
+  }
   if (isCircuit) {
     wireCircuitViewport(el.modeView);
   }
@@ -969,7 +1037,7 @@ function renderModeBar() {
   });
   if (el.studyTabs) {
     el.studyTabs.replaceChildren();
-    if (native) return;
+    if (native && !liveWiring) return;
 
     // Curate at most 3 key FEA simulation tabs for the top bar:
     // deduplicate by caseKey || normalized(caseLabel) (keeping newest per key),
@@ -1297,6 +1365,10 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
   const tabs: StudyTabEntry[] = [];
   const seenAdapters = new Set<string>();
   const data = activeElectronics;
+  const wiring = data?.wiring;
+  const wiringStatus = liveWiring ? 'live' : wiring?.errors > 0 ? 'fail' : 'snapshot';
+  const wiringBadge = liveWiring ? 'Live · electronics/harness.yaml' : !wiring ? 'Last run' :
+    wiring?.errors > 0 ? `Last run · ${wiring.errors} errors` : 'Last run · read only';
 
   if (data?.circuit?.pcbSvg || data?.circuit?.schematicSvg || data?.spice) {
     tabs.push({
@@ -1321,9 +1393,9 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
     let verificationStatus = st.verificationStatus;
     let badgeLabel: string | undefined;
     let label = st.label;
-    if (st.adapter === 'wiring_harness' && data?.wiring) {
-      verificationStatus = data.wiring.errors > 0 ? 'fail' : 'pass';
-      badgeLabel = data.wiring.errors > 0 ? `${data.wiring.errors} errors` : 'PASS';
+    if (st.adapter === 'wiring_harness') {
+      verificationStatus = wiringStatus;
+      badgeLabel = wiringBadge;
     } else if (st.adapter === 'electromagnetics' || st.adapter === 'rf_network') {
       label = data?.farfield ? 'RF field' : st.label;
       verificationStatus = st.status === 'succeeded' ? 'pass' : verificationStatus;
@@ -1332,14 +1404,14 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
     tabs.push({...st, label, verificationStatus, badgeLabel});
   }
 
-  if (data?.wiring && !seenAdapters.has('wiring_harness')) {
+  if ((wiring || liveWiring) && !seenAdapters.has('wiring_harness')) {
     tabs.push({
       id: 'elec:wiring',
       adapter: 'wiring_harness',
       label: 'Wiring harness',
-      status: 'succeeded',
-      verificationStatus: data.wiring.errors > 0 ? 'fail' : 'pass',
-      badgeLabel: data.wiring.errors > 0 ? `${data.wiring.errors} errors` : 'PASS',
+      status: liveWiring ? 'live' : 'succeeded',
+      verificationStatus: wiringStatus,
+      badgeLabel: wiringBadge,
       createdAt: '',
       metrics: {},
     });
@@ -1456,6 +1528,9 @@ function renderStudyBodyHtml(study: StudyTabEntry): string {
     `;
   }
 
+  if (study.adapter === 'wiring_harness' && liveWiring && !data?.wiring) {
+    return '<div class="sc-harness"><div class="sc-elec-empty">No saved electrical report. Run the wiring harness study to check the current design.</div></div>';
+  }
   if (study.adapter === 'wiring_harness' && data?.wiring) {
     const w = data.wiring;
     const fmt = (value: unknown, unit: string) => typeof value === 'number' ? value + unit : '—';
@@ -1482,13 +1557,14 @@ function renderStudyBodyHtml(study: StudyTabEntry): string {
     }).join('');
     const steps = data.traveler?.steps || [];
     return `<div class="sc-harness">
+      <div class="sc-elec-section-title">Last saved wiring study · not a live electrical check</div>
       <div class="sc-harness-summary">
-        <span><b>${w.wireCount}</b> wires</span><span><b>${w.connectorCount}</b> connectors</span>
-        <span><b>${w.maxVoltageDropPct.toFixed(3)}%</b> max voltage drop</span>
+        <span><b>${escHtml(w.wireCount ?? w.wires?.length ?? 0)}</b> wires</span><span><b>${escHtml(w.connectorCount ?? 0)}</b> connectors</span>
+        <span><b>${typeof w.maxVoltageDropPct === 'number' ? w.maxVoltageDropPct.toFixed(3) : '—'}%</b> max voltage drop</span>
       </div>
       <div class="sc-wire-head"><span>ID</span><span>From · Signal · To</span><span>Gauge</span><span>V-drop</span><span>Status</span></div>
       ${rows || '<div class="sc-elec-empty">No wires recorded.</div>'}
-      ${w.svg ? `<details class="sc-wire-extra"><summary>Source diagram</summary><div class="sc-fullstage-svg">${w.svg}</div></details>` : ''}
+      ${w.svg ? `<details class="sc-wire-extra"><summary>Source diagram</summary><div class="sc-fullstage-svg"><img alt="Harness source diagram" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(String(w.svg))}"></div></details>` : ''}
       ${steps.length ? `<details class="sc-wire-extra"><summary>Bench checks (${steps.length})</summary>${steps.map((st: any) =>
         `<div class="sc-elec-diag-item"><strong>${escHtml(st.step_id)} · ${escHtml(st.requirement_id)}</strong><div class="sc-elec-diag-meta">${escHtml(st.instrument_label)} · ${escHtml(st.description)}</div></div>`
       ).join('')}</details>` : ''}

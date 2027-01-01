@@ -1,0 +1,157 @@
+{
+  "asset": {
+    "version": "2.0"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "Tray",
+      "translation": [
+        0.11,
+        0.001,
+        -0.07
+      ],
+      "scale": [
+        0.22,
+        0.002,
+        0.14
+      ]
+    },
+    {
+      "mesh": 0,
+      "name": "Battery",
+      "translation": [
+        0.0185,
+        0.014,
+        -0.05
+      ],
+      "scale": [
+        0.027,
+        0.022,
+        0.056
+      ]
+    },
+    {
+      "mesh": 0,
+      "name": "Controller",
+      "translation": [
+        0.189,
+        0.0075,
+        -0.0525
+      ],
+      "scale": [
+        0.048,
+        0.009,
+        0.055
+      ]
+    },
+    {
+      "mesh": 0,
+      "name": "Motor",
+      "translation": [
+        0.079,
+        0.0175,
+        -0.115
+      ],
+      "scale": [
+        0.048,
+        0.029,
+        0.034
+      ]
+    },
+    {
+      "mesh": 0,
+      "name": "Switch",
+      "translation": [
+        0.1965,
+        0.01,
+        -0.126
+      ],
+      "scale": [
+        0.029,
+        0.014,
+        0.02
+      ]
+    },
+    {
+      "mesh": 0,
+      "name": "Fan",
+      "translation": [
+        0.094,
+        0.017,
+        -0.051
+      ],
+      "scale": [
+        0.048,
+        0.028,
+        0.044
+      ]
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0
+          },
+          "indices": 1
+        }
+      ]
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 132,
+      "uri": "data:application/octet-stream;base64,AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAIDAAMBBAUHBAcGAAEFAAUEAgYHAgcDAAQGAAYCAQMHAQcF"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 96
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 96,
+      "byteLength": 36
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 8,
+      "type": "VEC3",
+      "min": [
+        -0.5,
+        -0.5,
+        -0.5
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5121,
+      "count": 36,
+      "type": "SCALAR"
+    }
+  ]
+}
