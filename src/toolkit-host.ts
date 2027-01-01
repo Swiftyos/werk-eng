@@ -1488,6 +1488,194 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       },
     });
     ctx.tools.register({
+      name: 'engbench_fea_preflight',
+      description: 'Build/mesh (cached) and validate declarative FEA selectors, mesh connectivity, and constrained DOFs before solving with CalculiX.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          staticCase: {type: 'object', description: 'Declarative FEA static_case with node_sets, constraints, loads, and optional gravity'},
+          stepFile: {type: 'string', description: 'Optional path to an existing STEP file relative to the project'},
+          meshSizeMm: {type: 'number', description: 'Target Gmsh mesh element size in mm (default: 15.0)'},
+          elementOrder: {type: 'number', description: 'Tet element order: 1 (C3D4) or 2 (C3D10) (default: 1)'},
+          forceBuild: {type: 'boolean', description: 'Force CAD rebuild before meshing'},
+          forceMesh: {type: 'boolean', description: 'Force Gmsh re-meshing even if cached'},
+          backend: {type: 'string', enum: ['auto', 'native', 'docker'], description: 'Execution backend (default: auto)'},
+        },
+        required: ['staticCase'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        return runBackendPythonModule('eng_core.fea_cli', {
+          operation: 'preflight',
+          project_path: projectPath,
+          static_case: input.staticCase,
+          ...(typeof input.stepFile === 'string' && input.stepFile.trim() ? {step_file: input.stepFile.trim()} : {}),
+          ...(typeof input.meshSizeMm === 'number' ? {mesh_size_mm: input.meshSizeMm} : {}),
+          ...(typeof input.elementOrder === 'number' ? {element_order: input.elementOrder} : {}),
+          ...(typeof input.forceBuild === 'boolean' ? {force_build: input.forceBuild} : {}),
+          ...(typeof input.forceMesh === 'boolean' ? {force_mesh: input.forceMesh} : {}),
+          ...(typeof input.backend === 'string' ? {backend: input.backend} : {}),
+        }, context, 180);
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_fea_run',
+      description: 'Run one-shot declarative FEA (cached CAD build -> Gmsh mesh -> preflight -> CalculiX static/modal/buckling solve) with material resolution, optional convergence check, and viewer fea-field.json export.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          staticCase: {type: 'object', description: 'Declarative FEA static_case with node_sets, constraints, loads, and optional gravity'},
+          material: {
+            oneOf: [{type: 'string'}, {type: 'object'}],
+            description: 'Material catalog ID/alias (e.g. "s235jr", "astm-a36", "astm-a500-b", "aluminum-6061-t6") or custom material dict (default: "s235jr")',
+          },
+          analysisType: {type: 'string', enum: ['static', 'modal', 'buckling'], description: 'CalculiX analysis type (default: static)'},
+          caseLabel: {type: 'string', description: 'Optional human-readable label for the load case'},
+          caseKey: {type: 'string', description: 'Optional stable key identifying this load case across design iterations for deduplication and live hot-reload'},
+          featured: {type: 'boolean', description: 'Mark this FEA run as featured in the 3D Build viewer top bar (default: true)'},
+          parts: {type: 'array', items: {type: 'string'}, description: 'Optional subset of part IDs to include in the FEA mesh/solve'},
+          requiredSafetyFactor: {type: 'number', description: 'Required yield safety factor for margin check (default: 1.5)'},
+          stepFile: {type: 'string', description: 'Optional path to an existing STEP file relative to the project'},
+          meshSizeMm: {type: 'number', description: 'Target Gmsh mesh element size in mm (default: 15.0)'},
+          elementOrder: {type: 'number', description: 'Tet element order: 1 (C3D4) or 2 (C3D10) (default: 1)'},
+          forceBuild: {type: 'boolean', description: 'Force CAD rebuild before meshing'},
+          forceMesh: {type: 'boolean', description: 'Force Gmsh re-meshing even if cached'},
+          checkConvergence: {type: 'boolean', description: 'Run a refined mesh pass to check stress convergence'},
+          numModes: {type: 'number', description: 'Number of modes for modal or buckling analysis (default: 5)'},
+          backend: {type: 'string', enum: ['auto', 'native', 'docker'], description: 'Execution backend (default: auto)'},
+        },
+        required: ['staticCase'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        const result = await runBackendPythonModule('eng_core.fea_cli', {
+          operation: 'run',
+          project_path: projectPath,
+          static_case: input.staticCase,
+          ...(input.material !== undefined ? {material: input.material} : {}),
+          ...(typeof input.analysisType === 'string' ? {analysis_type: input.analysisType} : {}),
+          ...(typeof input.caseLabel === 'string' && input.caseLabel.trim() ? {case_label: input.caseLabel.trim()} : {}),
+          ...(typeof input.caseKey === 'string' && input.caseKey.trim() ? {case_key: input.caseKey.trim()} : {}),
+          ...(typeof input.featured === 'boolean' ? {featured: input.featured} : {}),
+          ...(Array.isArray(input.parts)
+            ? {parts: input.parts.filter((p): p is string => typeof p === 'string' && p.trim().length > 0).map(p => p.trim())}
+            : {}),
+          ...(typeof input.requiredSafetyFactor === 'number' ? {required_safety_factor: input.requiredSafetyFactor} : {}),
+          ...(typeof input.stepFile === 'string' && input.stepFile.trim() ? {step_file: input.stepFile.trim()} : {}),
+          ...(typeof input.meshSizeMm === 'number' ? {mesh_size_mm: input.meshSizeMm} : {}),
+          ...(typeof input.elementOrder === 'number' ? {element_order: input.elementOrder} : {}),
+          ...(typeof input.forceBuild === 'boolean' ? {force_build: input.forceBuild} : {}),
+          ...(typeof input.forceMesh === 'boolean' ? {force_mesh: input.forceMesh} : {}),
+          ...(typeof input.checkConvergence === 'boolean' ? {check_convergence: input.checkConvergence} : {}),
+          ...(typeof input.numModes === 'number' ? {num_modes: input.numModes} : {}),
+          ...(typeof input.backend === 'string' ? {backend: input.backend} : {}),
+        }, context, 300);
+        ctx.emit('viewer.reload', {path: projectPath, projectPath});
+        return result;
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_fea_sweep',
+      description: 'Run multiple declarative FEA load cases over a single cached CAD build and Gmsh mesh, returning a comparison matrix and worst-case summary.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
+          baseStaticCase: {type: 'object', description: 'Base static_case shared across sweep cases (node_sets, constraints, default loads/gravity)'},
+          cases: {
+            type: 'array',
+            items: {type: 'object'},
+            description: 'Non-empty list of load-case override objects (each with label and loads/constraints/gravity/analysis_type overrides)',
+          },
+          material: {
+            oneOf: [{type: 'string'}, {type: 'object'}],
+            description: 'Material catalog ID/alias or custom material dict (default: "s235jr")',
+          },
+          caseKey: {type: 'string', description: 'Optional base case key prefix/override for sweep runs'},
+          featured: {type: 'boolean', description: 'Mark sweep runs as featured in the 3D Build viewer top bar (default: true)'},
+          parts: {type: 'array', items: {type: 'string'}, description: 'Optional subset of part IDs to include in the FEA mesh/solve'},
+          requiredSafetyFactor: {type: 'number', description: 'Required yield safety factor for margin check (default: 1.5)'},
+          stepFile: {type: 'string', description: 'Optional path to an existing STEP file relative to the project'},
+          meshSizeMm: {type: 'number', description: 'Target Gmsh mesh element size in mm (default: 15.0)'},
+          elementOrder: {type: 'number', description: 'Tet element order: 1 (C3D4) or 2 (C3D10) (default: 1)'},
+          forceBuild: {type: 'boolean', description: 'Force CAD rebuild before meshing'},
+          forceMesh: {type: 'boolean', description: 'Force Gmsh re-meshing even if cached'},
+          backend: {type: 'string', enum: ['auto', 'native', 'docker'], description: 'Execution backend (default: auto)'},
+        },
+        required: ['baseStaticCase', 'cases'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        const result = await runBackendPythonModule('eng_core.fea_cli', {
+          operation: 'sweep',
+          project_path: projectPath,
+          base_static_case: input.baseStaticCase,
+          cases: input.cases,
+          ...(input.material !== undefined ? {material: input.material} : {}),
+          ...(typeof input.caseKey === 'string' && input.caseKey.trim() ? {case_key: input.caseKey.trim()} : {}),
+          ...(typeof input.featured === 'boolean' ? {featured: input.featured} : {}),
+          ...(Array.isArray(input.parts)
+            ? {parts: input.parts.filter((p): p is string => typeof p === 'string' && p.trim().length > 0).map(p => p.trim())}
+            : {}),
+          ...(typeof input.requiredSafetyFactor === 'number' ? {required_safety_factor: input.requiredSafetyFactor} : {}),
+          ...(typeof input.stepFile === 'string' && input.stepFile.trim() ? {step_file: input.stepFile.trim()} : {}),
+          ...(typeof input.meshSizeMm === 'number' ? {mesh_size_mm: input.meshSizeMm} : {}),
+          ...(typeof input.elementOrder === 'number' ? {element_order: input.elementOrder} : {}),
+          ...(typeof input.forceBuild === 'boolean' ? {force_build: input.forceBuild} : {}),
+          ...(typeof input.forceMesh === 'boolean' ? {force_mesh: input.forceMesh} : {}),
+          ...(typeof input.backend === 'string' ? {backend: input.backend} : {}),
+        }, context, 300);
+        ctx.emit('viewer.reload', {path: projectPath, projectPath});
+        return result;
+      },
+    });
+    ctx.tools.register({
+      name: 'engbench_cad_build',
+      description: 'Rebuild parametric project CAD with optional parameter overrides, optionally persisting overrides to spine.yaml and exporting updated GLB/STEP artifacts.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          projectPath: {type: 'string', description: 'Absolute engineering project directory'},
+          paramOverrides: {
+            type: 'object',
+            additionalProperties: {oneOf: [{type: 'string'}, {type: 'number'}]},
+            description: 'Optional parameter overrides applied to the CAD build',
+          },
+          saveToSpine: {type: 'boolean', description: 'Persist paramOverrides back into spine.yaml (default: false)'},
+          exportGlb: {type: 'boolean', description: 'Export updated GLB artifact for live 3D viewer reload (default: true)'},
+          exportStep: {type: 'boolean', description: 'Export updated STEP artifact for meshing/FEA (default: true)'},
+        },
+        required: ['projectPath'],
+        additionalProperties: false,
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const projectPath = await resolveToolProjectPath(input, context);
+        const paramOverrides =
+          input.paramOverrides && typeof input.paramOverrides === 'object' && !Array.isArray(input.paramOverrides)
+            ? (input.paramOverrides as Record<string, string | number>)
+            : undefined;
+        const result = await runBackendPythonModule('eng_core.fea_cli', {
+          operation: 'cad_build',
+          project_path: projectPath,
+          ...(paramOverrides ? {param_overrides: paramOverrides} : {}),
+          ...(typeof input.saveToSpine === 'boolean' ? {save_to_spine: input.saveToSpine} : {}),
+          ...(typeof input.exportGlb === 'boolean' ? {export_glb: input.exportGlb} : {}),
+          ...(typeof input.exportStep === 'boolean' ? {export_step: input.exportStep} : {}),
+        }, context, 180);
+        ctx.emit('viewer.reload', {path: projectPath, projectPath});
+        return result;
+      },
+    });
+    ctx.tools.register({
       name: 'engbench_parts_search',
       description: 'Search real vendor CAD catalogs (FreeCAD-library, electronic-parts-3d) for off-the-shelf STEP parts (motors, encoders, PCBs, bearings, connectors). Read-only.',
       inputSchema: {
@@ -1816,12 +2004,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         properties: {
           projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
           pcbPath: {type: 'string', description: 'Project-relative path to the .kicad_pcb file'},
-          nets: {type: 'array', items: {type: 'string'}, description: 'Optional subset of net names to route (routes all when omitted)'},
-          gridMm: {type: 'number'},
-          traceWidthMm: {type: 'number'},
-          clearanceMm: {type: 'number'},
-          viaDrillMm: {type: 'number'},
-          viaSizeMm: {type: 'number'},
+          addPours: {type: 'boolean', description: 'Add GND/power copper pours (default: true)'},
           verify: {type: 'boolean', description: 'Run DRC verification after routing (default: true)'},
           maxDiagnostics: {type: 'number'},
         },
@@ -1836,12 +2019,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           operation: 'eda_route',
           project_dir: projectPath,
           pcb_path: pcbPath,
-          ...(Array.isArray(input.nets) ? {nets: input.nets} : {}),
-          ...(typeof input.gridMm === 'number' ? {grid_mm: input.gridMm} : {}),
-          ...(typeof input.traceWidthMm === 'number' ? {trace_width_mm: input.traceWidthMm} : {}),
-          ...(typeof input.clearanceMm === 'number' ? {clearance_mm: input.clearanceMm} : {}),
-          ...(typeof input.viaDrillMm === 'number' ? {via_drill_mm: input.viaDrillMm} : {}),
-          ...(typeof input.viaSizeMm === 'number' ? {via_size_mm: input.viaSizeMm} : {}),
+          ...(typeof input.addPours === 'boolean' ? {add_pours: input.addPours} : {}),
           ...(typeof input.verify === 'boolean' ? {verify: input.verify} : {}),
           ...(typeof input.maxDiagnostics === 'number' ? {max_diagnostics: input.maxDiagnostics} : {}),
         }, context, 180);
@@ -1871,36 +2049,6 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
           pcb_path: text(input.pcbPath, 'pcbPath', 1024),
           ...(typeof input.maxZMm === 'number' ? {max_z_mm: input.maxZMm} : {}),
         }, context, 90);
-      },
-    });
-    ctx.tools.register({
-      name: 'engbench_eda_render_preview',
-      description: 'Render 2D/3D preview images of a KiCad PCB via kicad-cli for visual inspection. Read-only.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          projectPath: {type: 'string', description: 'Optional absolute engineering project directory (defaults to the current Werk workspace)'},
-          pcbPath: {type: 'string', description: 'Project-relative path to the .kicad_pcb file'},
-          outputDir: {type: 'string', description: 'Optional project-relative output directory'},
-          views: {type: 'array', items: {type: 'string'}, description: 'Optional list of views (e.g. ["top", "bottom", "iso"])'},
-          width: {type: 'number'},
-          height: {type: 'number'},
-        },
-        required: ['pcbPath'],
-        additionalProperties: false,
-      },
-      readOnly: true,
-      run: async (input, context) => {
-        const projectPath = await resolveToolProjectPath(input, context);
-        return runBackendPythonModule('eng_core.eda_cli', {
-          operation: 'eda_render_preview',
-          project_dir: projectPath,
-          pcb_path: text(input.pcbPath, 'pcbPath', 1024),
-          ...(typeof input.outputDir === 'string' && input.outputDir.trim() ? {output_dir: input.outputDir.trim()} : {}),
-          ...(Array.isArray(input.views) ? {views: input.views} : {}),
-          ...(typeof input.width === 'number' ? {width: input.width} : {}),
-          ...(typeof input.height === 'number' ? {height: input.height} : {}),
-        }, context, 120);
       },
     });
     ctx.tools.register({

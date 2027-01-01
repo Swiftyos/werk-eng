@@ -18,6 +18,7 @@ from .artifact_refs import (
     resolve_run_artifact,
 )
 from .base import AdapterContext, AdapterError, AdapterResult
+from .calculix_mesh import prepare_gmsh_occ_solids
 from .runtime import (
     AdapterAvailability,
     ExecutionOutcome,
@@ -386,6 +387,16 @@ class MeshingAdapter:
         )
         dimension = int(config.get("dimension", 3))
         element_order = int(config.get("element_order", 1))
+        raw_parts = config.get("parts")
+        parts: list[str] | None = None
+        if raw_parts is not None:
+            if not isinstance(raw_parts, (list, tuple)) or not all(
+                isinstance(item, str) for item in raw_parts
+            ):
+                raise AdapterError("Gmsh parts must be a list of part name strings")
+            cleaned_parts = [item.strip() for item in raw_parts if item.strip()]
+            parts = cleaned_parts or None
+        union_solids = bool(config.get("union_solids", parts is not None))
         raw_formats = config.get("output_formats", ["msh"])
         if not isinstance(raw_formats, (list, tuple)) or not raw_formats:
             raise AdapterError("Gmsh output_formats must be a non-empty list")
@@ -417,10 +428,19 @@ class MeshingAdapter:
             raise AdapterError(f"Unsupported Gmsh input filename: {input_path.name!r}")
         staged_input_name = f"input{suffix}"
         stage_dir = context.run_dir / "stage"
+        union_geo = ""
+        if union_solids and not parts:
+            union_geo = (
+                "v() = Volume{:};\n"
+                "If (#v() > 1)\n"
+                "  BooleanUnion{ Volume{v(0)}; Delete; }{ Volume{v(1:#v()-1)}; Delete; }\n"
+                "EndIf\n"
+            )
         geo_script = (
             f'SetFactory("OpenCASCADE");\n'
             f'Merge "{staged_input_name}";\n'
-            f"Mesh.CharacteristicLengthMin = {min_size_mm:g};\n"
+            + union_geo
+            + f"Mesh.CharacteristicLengthMin = {min_size_mm:g};\n"
             f"Mesh.CharacteristicLengthMax = {max_size_mm:g};\n"
             f"Mesh.ElementOrder = {element_order};\n"
             f"Mesh.MshFileVersion = 2.2;\n"
@@ -463,14 +483,25 @@ class MeshingAdapter:
         # Try native Python API first when backend allows native and binary is not preferred.
         pkg, pkg_ver = self.runtime.find_python_package(GMSH_SPEC)
         native_bin = self.runtime.find_native_binary(GMSH_SPEC)
-        if backend in ("auto", "native") and pkg and not native_bin:
+        use_python_api = backend in ("auto", "native") and pkg and (
+            not native_bin or parts is not None or union_solids
+        )
+        if use_python_api:
             try:
                 import gmsh
 
                 gmsh.initialize()
                 try:
                     gmsh.option.setNumber("General.Terminal", 0)
-                    gmsh.open(str(stage_dir / staged_input_name))
+                    if parts is not None or union_solids:
+                        prepare_gmsh_occ_solids(
+                            gmsh,
+                            stage_dir / staged_input_name,
+                            parts=parts,
+                            union_solids=union_solids,
+                        )
+                    else:
+                        gmsh.open(str(stage_dir / staged_input_name))
                     gmsh.option.setNumber("Mesh.CharacteristicLengthMin", min_size_mm)
                     gmsh.option.setNumber("Mesh.CharacteristicLengthMax", max_size_mm)
                     gmsh.option.setNumber("Mesh.ElementOrder", element_order)
@@ -593,6 +624,9 @@ class MeshingAdapter:
             "length_unit": length_unit,
             "dimension": dimension,
             "element_order": element_order,
+            "mesh_size_mm": mesh_size_mm,
+            "parts": parts,
+            "union_solids": union_solids,
             "physical_groups": {
                 name: {"dimension": group_dimension, "entities": list(entities)}
                 for name, group_dimension, entities in physical_groups

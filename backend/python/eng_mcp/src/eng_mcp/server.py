@@ -663,6 +663,144 @@ def eng_import_yaml(
         )
 
 
+@mcp.tool(
+    name="eng_fea_preflight",
+    description="Build/mesh (cached) and validate declarative FEA selectors, mesh connectivity, and constrained DOFs before running CalculiX.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_fea_preflight(
+    project_path: str,
+    static_case: dict[str, Any],
+    step_file: str | None = None,
+    mesh_size_mm: float = 15.0,
+    element_order: int = 1,
+    parts: list[str] | None = None,
+    force_build: bool = False,
+    force_mesh: bool = False,
+    backend: str = "auto",
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.fea_preflight(
+            static_case=static_case,
+            step_file=step_file,
+            mesh_size_mm=mesh_size_mm,
+            element_order=element_order,
+            parts=parts,
+            force_build=force_build,
+            force_mesh=force_mesh,
+            backend=backend,
+        )
+
+
+@mcp.tool(
+    name="eng_fea_run",
+    description="Run one-shot declarative FEA (cached CAD build -> Gmsh mesh -> preflight -> CalculiX static/modal/buckling solve) with material lookup, optional mesh convergence check, drop-impact helper, and viewer fea-field.json export.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_fea_run(
+    project_path: str,
+    static_case: dict[str, Any],
+    material: str | dict[str, Any] = "s235jr",
+    analysis_type: str = "static",
+    case_label: str | None = None,
+    required_safety_factor: float = 1.5,
+    step_file: str | None = None,
+    mesh_size_mm: float = 15.0,
+    element_order: int = 1,
+    parts: list[str] | None = None,
+    featured: bool = True,
+    case_key: str | None = None,
+    force_build: bool = False,
+    force_mesh: bool = False,
+    check_convergence: bool = False,
+    num_modes: int = 5,
+    backend: str = "auto",
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.fea_run(
+            static_case=static_case,
+            material=material,
+            analysis_type=analysis_type,
+            case_label=case_label,
+            required_safety_factor=required_safety_factor,
+            step_file=step_file,
+            mesh_size_mm=mesh_size_mm,
+            element_order=element_order,
+            parts=parts,
+            featured=featured,
+            case_key=case_key,
+            force_build=force_build,
+            force_mesh=force_mesh,
+            check_convergence=check_convergence,
+            num_modes=num_modes,
+            backend=backend,
+        )
+
+
+@mcp.tool(
+    name="eng_fea_sweep",
+    description="Run multiple declarative FEA load cases over a single cached CAD build and Gmsh mesh, returning a comparison matrix and worst-case summary.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_fea_sweep(
+    project_path: str,
+    base_static_case: dict[str, Any],
+    cases: list[dict[str, Any]],
+    material: str | dict[str, Any] = "s235jr",
+    required_safety_factor: float = 1.5,
+    step_file: str | None = None,
+    mesh_size_mm: float = 15.0,
+    element_order: int = 1,
+    parts: list[str] | None = None,
+    featured: bool = True,
+    case_key: str | None = None,
+    force_build: bool = False,
+    force_mesh: bool = False,
+    backend: str = "auto",
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.fea_sweep(
+            base_static_case=base_static_case,
+            cases=cases,
+            material=material,
+            required_safety_factor=required_safety_factor,
+            step_file=step_file,
+            mesh_size_mm=mesh_size_mm,
+            element_order=element_order,
+            parts=parts,
+            featured=featured,
+            case_key=case_key,
+            force_build=force_build,
+            force_mesh=force_mesh,
+            backend=backend,
+        )
+
+
+@mcp.tool(
+    name="eng_cad_build",
+    description="Build a project's parametric CAD script via headless SolidCraft with optional parameter overrides, exporting GLB and STEP artifacts and optionally persisting overrides to spine.yaml.",
+    annotations=_WRITE_NON_DESTRUCTIVE,
+)
+@_format_mcp_errors
+def eng_cad_build(
+    project_path: str,
+    param_overrides: dict[str, Any] | None = None,
+    save_to_spine: bool = False,
+    export_glb: bool = True,
+    export_step: bool = True,
+) -> dict[str, Any]:
+    with service(project_path) as svc:
+        return svc.cad_build(
+            param_overrides=param_overrides,
+            save_to_spine=save_to_spine,
+            export_glb=export_glb,
+            export_step=export_step,
+        )
+
+
 def main() -> None:
     mcp.run(transport="stdio")
 

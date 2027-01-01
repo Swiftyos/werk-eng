@@ -89,6 +89,8 @@ const el = {
   modebar: document.getElementById('modebar') as HTMLElement | null,
   studyTabs: document.getElementById('study-tabs') as HTMLElement | null,
   studyAddBtn: document.getElementById('study-add-btn') as HTMLButtonElement | null,
+  projectPill: document.getElementById('project-pill') as HTMLButtonElement | null,
+  projectPillSep: document.getElementById('project-pill-sep') as HTMLElement | null,
   modelPill: document.getElementById('model-pill') as HTMLButtonElement | null,
   revPill: document.getElementById('rev-pill') as HTMLButtonElement | null,
   shareBtn: document.getElementById('share-btn') as HTMLButtonElement | null,
@@ -426,9 +428,27 @@ function initViewBar(initialPrefs: Record<string, unknown>): void {
 }
 
 let activeBlobUrl: string | null = null;
+let lastObservedGlbMtimeMs: number | null = null;
+let lastObservedSimSignature: string | null = null;
+let lastPolledProjectPath = '';
+let lastPolledGltfPath = '';
+let livePollInFlight = false;
+let livePollTimer: number | null = null;
 
-async function loadModel(model: DiscoveredModel): Promise<void> {
+interface LoadModelOptions {
+  preserveCamera?: boolean;
+  silent?: boolean;
+  toastMessage?: string;
+}
+
+async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Promise<void> {
   const seq = ++state.loadSeq;
+  const preserveCamera = Boolean(options?.preserveCamera);
+  const silent = Boolean(options?.silent);
+  if (model.gltfPath !== lastPolledGltfPath) {
+    lastPolledGltfPath = model.gltfPath || '';
+    lastObservedGlbMtimeMs = null;
+  }
   state.activeModel = model;
   state.selectedPartId = null;
   state.hiddenParts.clear();
@@ -437,11 +457,13 @@ async function loadModel(model: DiscoveredModel): Promise<void> {
 
   const isStep = /\.(step|stp)$/i.test(model.gltfPath || '');
   const isKicad = /\.kicad_pcb$/i.test(model.gltfPath || '');
-  showLoading(
-    `Loading ${model.label}…`,
-    isKicad ? 'Building 3D KiCad PCB & components…' : isStep ? 'Tessellating STEP geometry…' : 'Preparing 3D geometry',
-    6,
-  );
+  if (!silent) {
+    showLoading(
+      `Loading ${model.label}…`,
+      isKicad ? 'Building 3D KiCad PCB & components…' : isStep ? 'Tessellating STEP geometry…' : 'Preparing 3D geometry',
+      6,
+    );
+  }
 
   try {
     const prep = await mod.rpc('solidcraft.prepare', {
@@ -452,6 +474,9 @@ async function loadModel(model: DiscoveredModel): Promise<void> {
       workspaceId: state.workspaceId || undefined,
     });
     if (seq !== state.loadSeq) return;
+    if (typeof prep.mtimeMs === 'number') {
+      lastObservedGlbMtimeMs = prep.mtimeMs;
+    }
 
     state.spine = prep.spine || {parts: {}};
     projectRevisionCount = typeof prep.revisionCount === 'number' ? prep.revisionCount : 1;
@@ -467,12 +492,14 @@ async function loadModel(model: DiscoveredModel): Promise<void> {
 
     while (offset < totalBytes) {
       if (seq !== state.loadSeq) return;
-      const pct = 10 + Math.round((offset / Math.max(1, totalBytes)) * 70);
-      showLoading(
-        `Loading ${model.label}…`,
-        `Streaming ${formatBytes(offset)} / ${formatBytes(totalBytes)}`,
-        pct,
-      );
+      if (!silent) {
+        const pct = 10 + Math.round((offset / Math.max(1, totalBytes)) * 70);
+        showLoading(
+          `Loading ${model.label}…`,
+          `Streaming ${formatBytes(offset)} / ${formatBytes(totalBytes)}`,
+          pct,
+        );
+      }
       const chunk = await mod.rpc('solidcraft.readChunk', {
         token: prep.token,
         offset,
@@ -485,13 +512,32 @@ async function loadModel(model: DiscoveredModel): Promise<void> {
       if (chunk.done || bytes.length === 0) break;
     }
 
-    showLoading(`Loading ${model.label}…`, 'Parsing 3D scene…', 86);
+    if (!silent) {
+      showLoading(`Loading ${model.label}…`, 'Parsing 3D scene…', 86);
+    }
     if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
     const blob = new Blob([combined], {type: prep.mimeType || 'model/gltf-binary'});
     activeBlobUrl = URL.createObjectURL(blob);
 
+    const vp = getInternalViewport();
+    const savedCam = preserveCamera
+      ? {
+          position: vp.camera.position.clone(),
+          up: vp.camera.up.clone(),
+          target: vp.controls.target.clone(),
+        }
+      : null;
+
     await viewport.loadGltf(activeBlobUrl);
     if (seq !== state.loadSeq) return;
+
+    if (savedCam) {
+      vp.camera.position.copy(savedCam.position);
+      vp.camera.up.copy(savedCam.up);
+      vp.controls.target.copy(savedCam.target);
+      vp.controls.update();
+      vp.dirty = true;
+    }
 
     if (state.spine?.parts) {
       const overrides = [];
@@ -521,10 +567,17 @@ async function loadModel(model: DiscoveredModel): Promise<void> {
         buildSimulationScene(activeSimField);
       }
     }
-    hideLoading();
+    if (!silent) {
+      hideLoading();
+    }
+    if (options?.toastMessage) {
+      showModeToast(options.toastMessage);
+    }
   } catch (err) {
     if (seq !== state.loadSeq) return;
-    showError(err instanceof Error ? err.message : String(err));
+    if (!silent) {
+      showError(err instanceof Error ? err.message : String(err));
+    }
   }
 }
 
@@ -549,6 +602,26 @@ function renderWorkspaceProjects() {
       el.projectSelect.value = state.selectedProjectPath || state.projects[0]?.path || '';
     } else {
       el.projectWrap.hidden = true;
+    }
+  }
+  if (el.projectPill) {
+    if (state.projects.length > 0) {
+      const active = state.projects.find(p => p.path === state.selectedProjectPath) || state.projects[0];
+      el.projectPill.hidden = false;
+      if (el.projectPillSep) el.projectPillSep.hidden = false;
+      const countBadge = state.projects.length > 1
+        ? `<span class="sc-project-pill-count">${state.projects.length}</span>`
+        : '';
+      const chevron = state.projects.length > 1
+        ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'
+        : '';
+      el.projectPill.innerHTML = `<span>${escHtml(active?.name || 'Project')}</span>${countBadge}${chevron}`;
+      el.projectPill.title = state.projects.length > 1
+        ? `Active project: ${active?.name || ''} (click to switch between ${state.projects.length} projects)`
+        : `Active project: ${active?.name || ''}`;
+    } else {
+      el.projectPill.hidden = true;
+      if (el.projectPillSep) el.projectPillSep.hidden = true;
     }
   }
 }
@@ -649,8 +722,12 @@ mod.onEvent?.((eventName: string, payload: unknown) => {
     activePath.startsWith(changed + '/') ||
     (proj && (activePath.startsWith(proj + '/') || state.rootPath === proj))
   ) {
-    void loadModel(state.activeModel!);
-    void refreshSimulationList();
+    void loadModel(state.activeModel!, {
+      preserveCamera: true,
+      silent: true,
+      toastMessage: 'Model updated',
+    });
+    void refreshSimulationList({preferNewerForActiveCase: true});
   }
 });
 
@@ -667,6 +744,9 @@ function showModeToast(message: string, anchor?: HTMLElement) {
     const left = Math.max(10, Math.min(rect.left, window.innerWidth - toastWidth - 10));
     el.modeToast.style.left = `${left}px`;
     el.modeToast.style.top = `${Math.round(rect.bottom + 6)}px`;
+  } else {
+    el.modeToast.style.left = '';
+    el.modeToast.style.top = '';
   }
   if (modeToastTimer !== null) {
     window.clearTimeout(modeToastTimer);
@@ -680,6 +760,7 @@ function showModeToast(message: string, anchor?: HTMLElement) {
 function closeModePopover() {
   if (el.modebarPopover) {
     el.modebarPopover.hidden = true;
+    el.modebarPopover.classList.remove('is-left');
     el.modebarPopover.replaceChildren();
   }
 }
@@ -833,16 +914,22 @@ function renderModeBar() {
   if (el.studyTabs) {
     el.studyTabs.replaceChildren();
 
-    // Curate at most 3 key FEA simulation tabs for the top bar (skipping convergence/test/superseded baseline runs)
+    // Curate at most 3 key FEA simulation tabs for the top bar:
+    // deduplicate by caseKey || normalized(caseLabel) (keeping newest per key),
+    // preferring featured !== false while keeping non-featured / historical runs in the '+' popover.
     const hasOptimized = simRuns.some(r => /optimized/i.test(r.caseLabel || ''));
-    const seenSimLabels = new Set<string>();
+    const seenSimKeys = new Set<string>();
     const primarySimRuns: SimulationRunSummary[] = [];
     const fallbackSimRuns: SimulationRunSummary[] = [];
     for (const run of simRuns) {
+      const key = getSimCaseKey(run);
+      if (seenSimKeys.has(key)) continue;
+      seenSimKeys.add(key);
+      if (run.featured === false) {
+        fallbackSimRuns.push(run);
+        continue;
+      }
       const rawLabel = (run.caseLabel || run.runId).trim();
-      const lower = rawLabel.toLowerCase();
-      if (seenSimLabels.has(lower)) continue;
-      seenSimLabels.add(lower);
       const isDiagnostic = /convergence|refined|\btest\b/i.test(rawLabel);
       const isSupersededBaseline = hasOptimized && /\bbaseline\b/i.test(rawLabel);
       if (!isDiagnostic && !isSupersededBaseline) {
@@ -951,6 +1038,39 @@ el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn').forEach(btn => {
   });
 });
 
+el.projectPill?.addEventListener('click', ev => {
+  ev.stopPropagation();
+  if (!el.modebarPopover || state.projects.length === 0) return;
+  if (!el.modebarPopover.hidden && el.modebarPopover.dataset.kind === 'projects') {
+    closeModePopover();
+    return;
+  }
+  el.modebarPopover.dataset.kind = 'projects';
+  el.modebarPopover.classList.add('is-left');
+  el.modebarPopover.hidden = false;
+  el.modebarPopover.innerHTML = `<div class="sc-pop-title">Workspace Projects (${state.projects.length})</div>${
+    state.projects
+      .map(p => {
+        const isActive = p.path === state.selectedProjectPath;
+        const style = isActive ? ' style="color:#fff;font-weight:600"' : '';
+        const sub = isActive ? 'Active ✓' : (p.modelCount ? `${p.modelCount} model${p.modelCount === 1 ? '' : 's'}` : 'Project');
+        return `<button type="button" class="sc-pop-item" data-project-path="${escHtml(p.path)}"${style}><span>${escHtml(p.name)}</span><span class="sc-pop-sub">${escHtml(sub)}</span></button>`;
+      })
+      .join('')
+  }`;
+  el.modebarPopover.querySelectorAll<HTMLButtonElement>('[data-project-path]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextPath = btn.dataset.projectPath;
+      closeModePopover();
+      if (!nextPath || nextPath === state.selectedProjectPath) return;
+      exitRf3dMode();
+      exitSimulationMode();
+      void mod.rpc('project.select', {workspaceId: state.workspaceId || undefined, projectPath: nextPath}).catch(() => {});
+      void discoverAndLoad({projectPath: nextPath});
+    });
+  });
+});
+
 el.modelPill?.addEventListener('click', ev => {
   ev.stopPropagation();
   if (!el.modebarPopover) return;
@@ -1034,19 +1154,18 @@ el.studyAddBtn?.addEventListener('click', ev => {
   }
   el.modebarPopover.dataset.kind = 'add';
   el.modebarPopover.hidden = false;
-  const seenPopLabels = new Set<string>();
-  const allSimItems = simRuns.filter(r => {
-    const k = (r.caseLabel || r.runId).trim().toLowerCase();
-    if (seenPopLabels.has(k)) return false;
-    seenPopLabels.add(k);
-    return true;
-  });
+  const allSimItems = simRuns.slice(0, 30);
+  const seenPopKeys = new Set<string>();
   const simSectionHtml = allSimItems.length
-    ? `<div class="sc-pop-title">All FEA Runs (${allSimItems.length})</div>` +
+    ? `<div class="sc-pop-title">All FEA Runs (${simRuns.length})</div>` +
       allSimItems
         .map(r => {
+          const key = getSimCaseKey(r);
+          const isHistorical = seenPopKeys.has(key);
+          seenPopKeys.add(key);
           const sf = typeof r.safetyFactor === 'number' ? `SF ${r.safetyFactor.toFixed(1)}` : r.analysisType;
-          return `<button type="button" class="sc-pop-item" data-open-sim="${escHtml(r.runId)}"><span>${escHtml(r.caseLabel)}</span><span class="sc-pop-sub">${escHtml(sf)}</span></button>`;
+          const tag = r.featured === false ? ' · hidden' : isHistorical ? ' · prev' : '';
+          return `<button type="button" class="sc-pop-item" data-open-sim="${escHtml(r.runId)}" title="${escHtml(r.runId)}"><span>${escHtml(r.caseLabel)}</span><span class="sc-pop-sub">${escHtml(sf + tag)}</span></button>`;
         })
         .join('')
     : '';
@@ -1148,7 +1267,7 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
       verificationStatus = data.wiring.errors > 0 ? 'fail' : 'pass';
       badgeLabel = data.wiring.errors > 0 ? `${data.wiring.errors} errors` : 'PASS';
     } else if (st.adapter === 'electromagnetics' || st.adapter === 'rf_network') {
-      label = data?.farfield ? 'RF field (openEMS)' : st.label;
+      label = data?.farfield ? 'RF field' : st.label;
       verificationStatus = st.status === 'succeeded' ? 'pass' : verificationStatus;
       badgeLabel = st.status === 'succeeded' ? 'PASS' : undefined;
     }
@@ -1167,7 +1286,7 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
       metrics: {},
     });
   }
-  if (data?.rf && !seenAdapters.has('rf_network')) {
+  if (data?.rf && !seenAdapters.has('rf_network') && !seenAdapters.has('electromagnetics')) {
     tabs.push({
       id: 'elec:rf',
       adapter: 'rf_network',
@@ -1360,9 +1479,87 @@ function renderStudyBodyHtml(study: StudyTabEntry): string {
   }
 
   if (study.adapter === 'circuit_sim') {
-    if (data?.spice?.measurements && Object.keys(data.spice.measurements).length) {
-      return renderMetricsGridHtml('SPICE Measurements', data.spice.measurements);
+    const sp = data?.spice;
+    const meas = (sp?.measurements || {}) as Record<string, number>;
+    const op = (sp?.operatingPoint || {}) as Record<string, number>;
+    const sections: string[] = [];
+
+    const hasRfMeas = typeof meas.vout_1694m === 'number' && typeof meas.vlna_1694m === 'number';
+    if (hasRfMeas) {
+      const toDb = (v: number) => 20 * Math.log10(Math.max(Math.abs(v), 1e-12));
+      const netGainDb = toDb(meas.vout_1694m);
+      const lnaGainDb = toDb(meas.vlna_1694m);
+      const sawIlDb = lnaGainDb - netGainDb;
+      const fPeakGhz = typeof meas.f_peak_hz === 'number' ? meas.f_peak_hz / 1e9 : 1.694;
+      const rej900Db = typeof meas.vout_900m === 'number' ? netGainDb - toDb(meas.vout_900m) : null;
+      const rej2400Db = typeof meas.vout_2400m === 'number' ? netGainDb - toDb(meas.vout_2400m) : null;
+      const cards = [
+        {label: 'Passband Peak', val: `${fPeakGhz.toFixed(4)} GHz`},
+        {label: 'Net Frontend Gain', val: `+${netGainDb.toFixed(2)} dB`},
+        {label: 'LNA Stage Gain (U1)', val: `+${lnaGainDb.toFixed(2)} dB`},
+        {label: 'SAW Filter IL (FL1)', val: `${sawIlDb.toFixed(2)} dB`},
+        ...(rej900Db !== null ? [{label: '900 MHz Rejection', val: `${rej900Db.toFixed(1)} dB`}] : []),
+        ...(rej2400Db !== null ? [{label: '2.4 GHz Rejection', val: `${rej2400Db.toFixed(1)} dB`}] : []),
+      ];
+      const v900Db = typeof meas.vout_900m === 'number' ? toDb(meas.vout_900m) : -30;
+      const v2400Db = typeof meas.vout_2400m === 'number' ? toDb(meas.vout_2400m) : -20;
+      const mapY = (db: number) => {
+        const clamped = Math.max(-45, Math.min(25, db));
+        return Math.round(135 - ((clamped + 45) / 70) * 115);
+      };
+      const y900 = mapY(v900Db);
+      const y1694 = mapY(netGainDb);
+      const y2400 = mapY(v2400Db);
+      const y0 = mapY(0);
+      sections.push(`<div class="sc-mv-section">
+        <div class="sc-mv-section-title">RF Frontend AC Response (ngspice-47 · 500 MHz – 3.5 GHz)</div>
+        <div class="sc-mv-metrics">${cards.map(c => `<div class="sc-mv-metric"><div class="sc-mv-metric-label">${escHtml(c.label)}</div><div class="sc-mv-metric-val">${escHtml(c.val)}</div></div>`).join('')}</div>
+        <div style="margin-top:12px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 12px">
+          <svg viewBox="0 0 520 160" style="width:100%;height:auto;display:block">
+            <line x1="48" y1="${y0}" x2="495" y2="${y0}" stroke="rgba(148,163,184,0.28)" stroke-dasharray="4 4"/>
+            <text x="8" y="${y0 + 4}" fill="#94a3b8" font-size="10" font-family="ui-monospace,monospace">0 dB</text>
+            <text x="4" y="24" fill="#94a3b8" font-size="10" font-family="ui-monospace,monospace">+25 dB</text>
+            <text x="4" y="138" fill="#94a3b8" font-size="10" font-family="ui-monospace,monospace">-45 dB</text>
+            <path d="M 55 ${Math.min(135, y900 + 8)} L 135 ${y900} Q 210 ${y900 - 4} 248 ${y1694 + 34} Q 264 ${y1694} 276 ${y1694} Q 288 ${y1694} 304 ${y1694 + 34} Q 345 ${y2400 - 4} 400 ${y2400} L 485 ${Math.min(135, y2400 + 10)}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+            <circle cx="135" cy="${y900}" r="4.5" fill="#f97316"/>
+            <text x="135" y="${y900 - 9}" text-anchor="middle" fill="#fdba74" font-size="10" font-family="ui-monospace,monospace">900 MHz (${v900Db.toFixed(1)} dB)</text>
+            <circle cx="270" cy="${y1694}" r="5.5" fill="#4ade80"/>
+            <text x="270" y="${y1694 - 10}" text-anchor="middle" fill="#86efac" font-size="11" font-weight="600" font-family="ui-monospace,monospace">1.694 GHz (+${netGainDb.toFixed(1)} dB)</text>
+            <circle cx="400" cy="${y2400}" r="4.5" fill="#f97316"/>
+            <text x="400" y="${y2400 - 9}" text-anchor="middle" fill="#fdba74" font-size="10" font-family="ui-monospace,monospace">2.4 GHz (${v2400Db.toFixed(1)} dB)</text>
+            <text x="55" y="154" fill="#64748b" font-size="10" font-family="ui-monospace,monospace">500 MHz</text>
+            <text x="270" y="154" text-anchor="middle" fill="#64748b" font-size="10" font-family="ui-monospace,monospace">1.694 GHz (GOES HRIT)</text>
+            <text x="485" y="154" text-anchor="end" fill="#64748b" font-size="10" font-family="ui-monospace,monospace">3.5 GHz</text>
+          </svg>
+        </div>
+      </div>`);
+    } else if (Object.keys(meas).length) {
+      sections.push(renderMetricsGridHtml('SPICE AC / Transient Measurements', meas));
     }
+
+    if (Object.keys(op).length) {
+      const dcCards: Array<{label: string; val: string}> = [];
+      for (const [k, v] of Object.entries(op)) {
+        if (k.includes('#branch')) {
+          const ma = Math.abs(v) * 1000;
+          if (ma < 0.1) continue;
+          const label = k.startsWith('e_ldo') ? '3.3V Rail Draw (I_LDO)' : k.replace('#branch', ' current');
+          dcCards.push({label, val: `${ma.toFixed(1)} mA`});
+        } else {
+          dcCards.push({label: k.toUpperCase(), val: `${v.toFixed(3)} V`});
+        }
+      }
+      if (typeof op['e_ldo#branch'] === 'number' && typeof op['vbus_5v'] === 'number') {
+        const pW = Math.abs(op['e_ldo#branch']) * op['vbus_5v'];
+        dcCards.push({label: 'USB-C Input Power', val: `${pW.toFixed(2)} W`});
+      }
+      sections.push(`<div class="sc-mv-section">
+        <div class="sc-mv-section-title">DC Operating Point (TPS7A20 3.3 V LDO Rail)</div>
+        <div class="sc-mv-metrics">${dcCards.map(c => `<div class="sc-mv-metric"><div class="sc-mv-metric-label">${escHtml(c.label)}</div><div class="sc-mv-metric-val">${escHtml(c.val)}</div></div>`).join('')}</div>
+      </div>`);
+    }
+
+    if (sections.length) return sections.join('');
   }
 
   const metricEntries = Object.entries(study.metrics || {}).slice(0, 12);
@@ -1752,6 +1949,8 @@ function enterRf3dMode(study: StudyTabEntry): void {
 interface SimulationRunSummary {
   runId: string;
   caseLabel: string;
+  caseKey?: string;
+  featured?: boolean;
   analysisType: 'static' | 'buckling';
   safetyFactor: number | null;
   requiredSafetyFactor: number | null;
@@ -1760,6 +1959,17 @@ interface SimulationRunSummary {
   maxDisplacementMm: number | null;
   createdAt: string;
   fieldPath: string;
+}
+
+function normalizeSimCaseLabel(label: string): string {
+  return label.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function getSimCaseKey(run: SimulationRunSummary): string {
+  if (typeof run.caseKey === 'string' && run.caseKey.trim()) {
+    return run.caseKey.trim().toLowerCase();
+  }
+  return normalizeSimCaseLabel(run.caseLabel || run.runId);
 }
 
 interface FeaLoadAnnotation {
@@ -2746,8 +2956,10 @@ function updateSimBadge(): void {
   }
 }
 
-async function refreshSimulationList(): Promise<void> {
+async function refreshSimulationList(options?: {preferNewerForActiveCase?: boolean}): Promise<void> {
   const projectPath = getActiveProjectPath();
+  const prevActiveRun = activeSimRunId ? simRuns.find(r => r.runId === activeSimRunId) : undefined;
+  const prevActiveCaseKey = prevActiveRun ? getSimCaseKey(prevActiveRun) : null;
   if (!projectPath) {
     simRuns = [];
     simListProjectPath = '';
@@ -2775,8 +2987,13 @@ async function refreshSimulationList(): Promise<void> {
         showSimulationEmpty(true);
       } else {
         showSimulationEmpty(false);
+        const newestForCase =
+          options?.preferNewerForActiveCase && prevActiveCaseKey
+            ? simRuns.find(r => getSimCaseKey(r) === prevActiveCaseKey)
+            : undefined;
         const stillExists = simRuns.some(r => r.runId === activeSimRunId);
-        const targetId = stillExists && activeSimRunId ? activeSimRunId : simRuns[0].runId;
+        const targetId =
+          newestForCase?.runId || (stillExists && activeSimRunId ? activeSimRunId : simRuns[0].runId);
         await selectSimulationRun(targetId);
       }
     }
@@ -2931,6 +3148,79 @@ el.simMultRow?.querySelectorAll<HTMLButtonElement>('.sc-sim-mult-btn').forEach(b
   });
 });
 
+async function pollForLiveUpdates(): Promise<void> {
+  if (document.hidden || livePollInFlight) return;
+  const projectPath = getActiveProjectPath();
+  const gltfPath = state.activeModel?.gltfPath || '';
+  if (!projectPath && !gltfPath) return;
+
+  if (projectPath !== lastPolledProjectPath) {
+    lastPolledProjectPath = projectPath;
+    lastObservedSimSignature = null;
+  }
+  if (gltfPath !== lastPolledGltfPath) {
+    lastPolledGltfPath = gltfPath;
+    lastObservedGlbMtimeMs = null;
+  }
+
+  livePollInFlight = true;
+  try {
+    const res = await mod.rpc<{
+      glbMtimeMs: number | null;
+      simSignature: string;
+      simCount: number;
+    }>('viewer.checkUpdates', {
+      projectPath: projectPath || undefined,
+      gltfPath: gltfPath || undefined,
+    });
+    if (!res) return;
+
+    const nextMtime = typeof res.glbMtimeMs === 'number' ? res.glbMtimeMs : null;
+    if (nextMtime !== null) {
+      if (lastObservedGlbMtimeMs === null) {
+        lastObservedGlbMtimeMs = nextMtime;
+      } else if (nextMtime !== lastObservedGlbMtimeMs) {
+        lastObservedGlbMtimeMs = nextMtime;
+        if (state.activeModel) {
+          void loadModel(state.activeModel, {
+            preserveCamera: true,
+            silent: true,
+            toastMessage: 'Model updated',
+          });
+        } else {
+          void discoverAndLoad(projectPath || undefined);
+        }
+      }
+    }
+
+    const nextSig = typeof res.simSignature === 'string' ? res.simSignature : '';
+    if (lastObservedSimSignature === null) {
+      lastObservedSimSignature = nextSig;
+    } else if (nextSig !== lastObservedSimSignature) {
+      lastObservedSimSignature = nextSig;
+      void refreshSimulationList({preferNewerForActiveCase: true});
+    }
+  } catch {
+    // ignore transient poll failures
+  } finally {
+    livePollInFlight = false;
+  }
+}
+
+function startLiveUpdatePoller(): void {
+  if (livePollTimer !== null) return;
+  livePollTimer = window.setInterval(() => {
+    if (!document.hidden) {
+      void pollForLiveUpdates();
+    }
+  }, 2500);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      void pollForLiveUpdates();
+    }
+  });
+}
+
 /* ── Boot ── */
 (async () => {
   let prefs = {};
@@ -2947,4 +3237,5 @@ el.simMultRow?.querySelectorAll<HTMLButtonElement>('.sc-sim-mult-btn').forEach(b
     '';
   const paramPath = rawParamPath || undefined;
   await discoverAndLoad(paramPath);
+  startLiveUpdatePoller();
 })();

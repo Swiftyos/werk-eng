@@ -16,6 +16,24 @@ from .base import AdapterError
 
 
 class SubprocessCadBuildAdapter:
+    _service: Any = None
+
+    def __call__(
+        self,
+        param_overrides: dict[str, Any] | None = None,
+        save_to_spine: bool = False,
+        export_glb: bool = True,
+        export_step: bool = True,
+    ) -> dict[str, Any]:
+        if self._service is None:
+            raise RuntimeError("CAD build adapter is not bound to an EngineeringService instance")
+        return self._service._run_cad_build(
+            param_overrides=param_overrides,
+            save_to_spine=save_to_spine,
+            export_glb=export_glb,
+            export_step=export_step,
+        )
+
     """Execute one internal CAD implementation behind the public cad_build port."""
 
     name = "cad_build"

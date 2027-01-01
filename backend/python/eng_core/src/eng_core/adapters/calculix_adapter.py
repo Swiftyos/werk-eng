@@ -1,4 +1,4 @@
-"""CalculiX (ccx) adapter for static structural, modal/vibration, and thermal FEA."""
+"""CalculiX (ccx) adapter for static structural, buckling, modal/vibration, and thermal FEA."""
 
 from __future__ import annotations
 
@@ -17,8 +17,10 @@ from .calculix_mesh import (
     StaticCase,
     build_static_case,
     convert_c3d10_to_c3d4,
+    extract_boundary_surface,
     parse_explicit_node_sets,
     parse_gmsh_msh2_ascii,
+    preflight_static_case,
     render_calculix_include,
     sanitize_calculix_inp_mesh,
     should_fallback_to_c3d4,
@@ -48,6 +50,8 @@ CALCULIX_SPEC = ExecutionSpec(
     timeout_seconds=300.0,
 )
 
+_FLOAT_RE = re.compile(r"[-+]?\d*\.\d+(?:[eE][-+]?\d+)?|[-+]?\d+(?:[eE][-+]?\d+)?")
+
 
 def generate_calculix_inp(
     *,
@@ -66,16 +70,17 @@ def generate_calculix_inp(
     mesh_include: str | None = None,
     static_case: StaticCase | None = None,
 ) -> str:
-    """Generate a valid CalculiX .inp deck for static, modal, or thermal analysis."""
-    if static_case is not None and (analysis_type != "static" or not mesh_include):
+    """Generate a valid CalculiX .inp deck for static, buckling, modal, or thermal analysis."""
+    if static_case is not None and (
+        analysis_type not in ("static", "buckling") or not mesh_include
+    ):
         raise AdapterError(
-            "A resolved static_case requires static analysis and a mesh include"
+            "A resolved static_case requires static or buckling analysis and a mesh include"
         )
     lines = ["*HEADING", f"eng-core CalculiX {analysis_type} analysis"]
     if mesh_include:
         lines.append(f"*INCLUDE, INPUT={mesh_include}")
     else:
-        # Minimal valid 8-node brick (C3D8) block mesh in mm
         L, W, H = length_mm, width_mm, height_mm
         lines.extend(
             [
@@ -114,8 +119,10 @@ def generate_calculix_inp(
         lines.extend(["*STEP", "*STATIC"])
         if static_case is not None:
             lines.extend(static_case_lines(static_case))
+            constrained_sets = sorted({c.node_set for c in static_case.constraints})
+            for cset in constrained_sets:
+                lines.extend([f"*NODE PRINT, NSET={cset}, TOTALS=ONLY", "RF"])
         else:
-            # Legacy built-in brick and explicit include behavior: four loaded nodes.
             nodal_force = load_force_n / 4.0
             lines.extend(
                 [
@@ -132,12 +139,27 @@ def generate_calculix_inp(
                 "*EL PRINT, ELSET=EALL",
                 "S",
                 "*NODE FILE",
-                "U",
+                "U, RF",
                 "*EL FILE",
                 "S",
                 "*END STEP",
             ]
         )
+    elif analysis_type == "buckling":
+        lines.extend(["*STEP", "*BUCKLE", f"{max(1, num_modes)}"])
+        if static_case is not None:
+            lines.extend(static_case_lines(static_case))
+        else:
+            nodal_force = load_force_n / 4.0
+            lines.extend(
+                [
+                    "*BOUNDARY",
+                    "FIXED, 1, 3, 0.0",
+                    "*CLOAD",
+                    f"LOADED, 3, {-nodal_force:g}",
+                ]
+            )
+        lines.extend(["*NODE FILE", "U", "*END STEP"])
     elif analysis_type == "modal":
         lines.extend(
             [
@@ -182,13 +204,17 @@ def _von_mises(
 
 
 def parse_calculix_dat(dat_text: str) -> dict[str, Any]:
-    """Parse CalculiX .dat output for displacements, stresses, eigenfrequencies, and temperatures."""
+    """Parse CalculiX .dat output for displacements, stresses, reactions, buckling, eigenfrequencies, and temperatures."""
     max_disp = 0.0
     has_disp = False
     max_vm = 0.0
     has_stress = False
     eigenfreqs: list[float] = []
+    buckling_factors: list[float] = []
     temps: list[float] = []
+    reaction_totals = [0.0, 0.0, 0.0]
+    has_reactions = False
+    nodal_disps: dict[int, tuple[float, float, float]] = {}
 
     section: str | None = None
     for raw_line in dat_text.splitlines():
@@ -202,20 +228,37 @@ def parse_calculix_dat(dat_text: str) -> dict[str, Any]:
         if "stresses" in lower and "for set" in lower:
             section = "stress"
             continue
+        if "forces" in lower and "for set" in lower:
+            section = "rf"
+            continue
+        if "total force" in lower and section == "rf":
+            nums = _FLOAT_RE.findall(line)
+            if len(nums) >= 3:
+                try:
+                    reaction_totals[0] += float(nums[0])
+                    reaction_totals[1] += float(nums[1])
+                    reaction_totals[2] += float(nums[2])
+                    has_reactions = True
+                except ValueError:
+                    pass
+            continue
         if "temperatures" in lower and "for set" in lower:
             section = "temp"
             continue
         compact = lower.replace(" ", "")
+        if "buckling" in compact and "factor" in compact:
+            section = "buckle"
+            continue
         if "eigenvalue" in compact and "output" in compact:
             section = "eigen"
             continue
 
-        nums = re.findall(
-            r"[-+]?\d*\.\d+(?:[eE][-+]?\d+)?|[-+]?\d+(?:[eE][-+]?\d+)?", line
-        )
+        nums = _FLOAT_RE.findall(line)
         if section == "disp" and len(nums) >= 4:
             try:
+                nid = int(nums[0])
                 ux, uy, uz = float(nums[1]), float(nums[2]), float(nums[3])
+                nodal_disps[nid] = (ux, uy, uz)
                 mag = math.sqrt(ux * ux + uy * uy + uz * uz)
                 max_disp = max(max_disp, mag)
                 has_disp = True
@@ -229,13 +272,29 @@ def parse_calculix_dat(dat_text: str) -> dict[str, Any]:
                 has_stress = True
             except ValueError:
                 pass
+        elif section == "rf" and len(nums) >= 3 and "total" not in lower:
+            # Handle TOTALS=ONLY summary lines where 3 floats appear directly
+            if len(nums) == 3:
+                try:
+                    reaction_totals[0] += float(nums[0])
+                    reaction_totals[1] += float(nums[1])
+                    reaction_totals[2] += float(nums[2])
+                    has_reactions = True
+                except ValueError:
+                    pass
         elif section == "temp" and len(nums) >= 2:
             try:
                 temps.append(float(nums[1]))
             except ValueError:
                 pass
+        elif section == "buckle" and len(nums) >= 2:
+            try:
+                factor = float(nums[1])
+                if math.isfinite(factor):
+                    buckling_factors.append(factor)
+            except ValueError:
+                pass
         elif section == "eigen" and len(nums) >= 4:
-            # CalculiX table: MODE NO, EIGENVALUE, REAL PART (RAD/TIME), REAL PART (CYCLES/TIME = Hz)
             try:
                 freq_hz = float(nums[3])
                 if freq_hz >= 0:
@@ -248,20 +307,24 @@ def parse_calculix_dat(dat_text: str) -> dict[str, Any]:
         out["max_displacement_mm"] = max_disp
     if has_stress:
         out["max_von_mises_mpa"] = max_vm
+    if has_reactions:
+        out["reaction_force_n"] = [round(v, 4) for v in reaction_totals]
+    if buckling_factors:
+        out["buckling_factors"] = buckling_factors
     if eigenfreqs:
         out["eigenfrequencies_hz"] = eigenfreqs
     if temps:
         out["min_temperature_k"] = min(temps)
         out["max_temperature_k"] = max(temps)
+    if nodal_disps:
+        out["_nodal_displacements"] = nodal_disps
     return out
 
 
-def parse_calculix_frd(frd_text: str) -> dict[str, Any]:
-    """Parse CalculiX .frd nodal results for DISP, STRESS, and NDTEMP blocks."""
-    max_disp = 0.0
-    has_disp = False
-    max_vm = 0.0
-    has_stress = False
+def parse_calculix_frd_fields(frd_text: str) -> dict[str, Any]:
+    """Parse CalculiX .frd ASCII for both scalar summaries and per-node DISP/STRESS fields."""
+    displacements: dict[int, tuple[float, float, float]] = {}
+    von_mises: dict[int, float] = {}
     temps: list[float] = []
 
     block: str | None = None
@@ -281,33 +344,287 @@ def parse_calculix_frd(frd_text: str) -> dict[str, Any]:
             block = None
             continue
         if raw_line.startswith(" -1") and block:
+            try:
+                nid = int(raw_line[3:13].strip())
+            except ValueError:
+                nid = -1
             nums = re.findall(r"[-+]?\d*\.\d+(?:[eE][-+]?\d+)?", raw_line[13:])
             if block == "disp" and len(nums) >= 3:
                 ux, uy, uz = float(nums[0]), float(nums[1]), float(nums[2])
-                max_disp = max(max_disp, math.sqrt(ux * ux + uy * uy + uz * uz))
-                has_disp = True
+                if nid > 0:
+                    displacements[nid] = (ux, uy, uz)
             elif block == "stress" and len(nums) >= 6:
                 sxx, syy, szz, sxy, syz, sxz = (float(nums[k]) for k in range(6))
-                max_vm = max(max_vm, _von_mises(sxx, syy, szz, sxy, sxz, syz))
-                has_stress = True
+                vm = _von_mises(sxx, syy, szz, sxy, sxz, syz)
+                if nid > 0:
+                    von_mises[nid] = vm
             elif block == "temp" and len(nums) >= 1:
                 temps.append(float(nums[0]))
 
     out: dict[str, Any] = {}
-    if has_disp:
-        out["max_displacement_mm"] = max_disp
-    if has_stress:
-        out["max_von_mises_mpa"] = max_vm
+    if displacements:
+        out["max_displacement_mm"] = max(
+            math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2])
+            for u in displacements.values()
+        )
+        out["_nodal_displacements"] = displacements
+    if von_mises:
+        out["max_von_mises_mpa"] = max(von_mises.values())
+        out["_nodal_von_mises"] = von_mises
     if temps:
         out["min_temperature_k"] = min(temps)
         out["max_temperature_k"] = max(temps)
     return out
 
 
+def parse_calculix_frd(frd_text: str) -> dict[str, Any]:
+    """Parse CalculiX .frd nodal results for DISP, STRESS, and NDTEMP scalar summaries."""
+    fields = parse_calculix_frd_fields(frd_text)
+    return {k: v for k, v in fields.items() if not k.startswith("_")}
+
+
+def _percentile(sorted_vals: list[float], pct: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    if len(sorted_vals) == 1:
+        return sorted_vals[0]
+    idx = (pct / 100.0) * (len(sorted_vals) - 1)
+    lo = int(math.floor(idx))
+    hi = min(len(sorted_vals) - 1, lo + 1)
+    frac = idx - lo
+    return sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac
+
+
+def slugify_case_key(label: str | None) -> str:
+    """Convert a human-readable FEA case label into a stable URL/UI-safe slug."""
+    raw = (label or "Static FEA").strip().lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", raw).strip("-")
+    return slug or "static-fea"
+
+
+def _build_spatial_analysis_and_field(
+    mesh: GmshMesh,
+    static_case: StaticCase | None,
+    nodal_disps: dict[int, tuple[float, float, float]],
+    nodal_vm: dict[int, float],
+    *,
+    yield_mpa: float,
+    required_safety_factor: float,
+    material_name: str,
+    analysis_type: str,
+    case_label: str | None,
+    reaction_force_n: list[float] | None,
+    featured: bool = True,
+    case_key: str | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build spatial hotspot diagnostics and viewer-ready fea-field.json payload."""
+    bbox = mesh.bounding_box()
+    diag = math.sqrt(
+        (bbox["x"][1] - bbox["x"][0]) ** 2
+        + (bbox["y"][1] - bbox["y"][0]) ** 2
+        + (bbox["z"][1] - bbox["z"][0]) ** 2
+    )
+    min_hotspot_sep = max(15.0, diag * 0.08)
+
+    peak_vm = 0.0
+    p99_vm = 0.0
+    peak_stress_node: int | None = None
+    peak_stress_loc: list[float] | None = None
+    top_hotspots: list[dict[str, Any]] = []
+
+    if nodal_vm:
+        valid_vm = [(nid, val) for nid, val in nodal_vm.items() if nid in mesh.nodes]
+        valid_vm.sort(key=lambda item: item[1], reverse=True)
+        if valid_vm:
+            peak_stress_node, peak_vm = valid_vm[0]
+            peak_stress_loc = [round(c, 3) for c in mesh.nodes[peak_stress_node]]
+            sorted_asc = sorted(val for _, val in valid_vm)
+            p99_vm = _percentile(sorted_asc, 99.0)
+
+            for nid, val in valid_vm:
+                if len(top_hotspots) >= 5:
+                    break
+                px, py, pz = mesh.nodes[nid]
+                too_close = False
+                for existing in top_hotspots:
+                    ex, ey, ez = existing["location_mm"]
+                    if math.sqrt((px - ex) ** 2 + (py - ey) ** 2 + (pz - ez) ** 2) < min_hotspot_sep:
+                        too_close = True
+                        break
+                if not too_close:
+                    top_hotspots.append(
+                        {
+                            "node_id": nid,
+                            "location_mm": [round(px, 3), round(py, 3), round(pz, 3)],
+                            "von_mises_mpa": round(val, 4),
+                            "safety_factor": round(yield_mpa / val, 4) if val > 0 else None,
+                        }
+                    )
+
+    max_disp = 0.0
+    max_disp_node: int | None = None
+    max_disp_loc: list[float] | None = None
+    if nodal_disps:
+        best_mag = -1.0
+        for nid, (ux, uy, uz) in nodal_disps.items():
+            if nid not in mesh.nodes:
+                continue
+            mag = math.sqrt(ux * ux + uy * uy + uz * uz)
+            if mag > best_mag:
+                best_mag = mag
+                max_disp = mag
+                max_disp_node = nid
+                max_disp_loc = [round(c, 3) for c in mesh.nodes[nid]]
+
+    sf = round(yield_mpa / peak_vm, 4) if peak_vm > 0 else None
+    sf_p99 = round(yield_mpa / p99_vm, 4) if p99_vm > 0 else None
+    singularity_ratio = round(peak_vm / p99_vm, 4) if p99_vm > 1e-9 else None
+    passed_margin = bool(sf is not None and sf >= required_safety_factor)
+
+    # Applied force sum & static equilibrium check
+    applied_force = [0.0, 0.0, 0.0]
+    load_annotations: list[dict[str, Any]] = []
+    constraint_annotations: list[dict[str, Any]] = []
+    if static_case is not None:
+        grouped_loads: dict[tuple[str, str], list[float]] = {}
+        for ld in static_case.loads:
+            applied_force[ld.dof - 1] += ld.total_force_n
+            key = (ld.node_set, ld.label or ld.node_set)
+            vec = grouped_loads.setdefault(key, [0.0, 0.0, 0.0])
+            vec[ld.dof - 1] += ld.total_force_n
+        for (nset, label), vec in grouped_loads.items():
+            mag = math.sqrt(vec[0] ** 2 + vec[1] ** 2 + vec[2] ** 2)
+            nids = static_case.node_sets.get(nset, ())
+            load_annotations.append(
+                {
+                    "node_set": nset,
+                    "label": label,
+                    "position_mm": mesh.centroid(nids),
+                    "force_n": [round(v, 3) for v in vec],
+                    "magnitude_n": round(mag, 3),
+                    "mass_kg": round(mag / 9.80665, 2),
+                    "direction": [round(v / mag, 4) for v in vec] if mag > 0 else [0.0, 0.0, -1.0],
+                }
+            )
+        for c in static_case.constraints:
+            nids = static_case.node_sets.get(c.node_set, ())
+            constraint_annotations.append(
+                {
+                    "node_set": c.node_set,
+                    "label": c.label or f"Fixed {c.node_set}",
+                    "position_mm": mesh.centroid(nids),
+                    "dofs": list(c.dofs),
+                    "node_count": len(nids),
+                }
+            )
+
+    equilibrium_error_pct: float | None = None
+    if reaction_force_n is not None:
+        app_mag = math.sqrt(sum(v * v for v in applied_force))
+        if app_mag > 1e-6:
+            residual = math.sqrt(
+                sum((applied_force[i] + reaction_force_n[i]) ** 2 for i in range(3))
+            )
+            equilibrium_error_pct = round(100.0 * residual / app_mag, 4)
+
+    resolved_case_key = (
+        str(case_key).strip()
+        if isinstance(case_key, str) and case_key.strip()
+        else slugify_case_key(case_label)
+    )
+    summary = {
+        "case_label": case_label or "Static FEA",
+        "case_key": resolved_case_key,
+        "featured": bool(featured),
+        "analysis_type": analysis_type,
+        "material_name": material_name,
+        "yield_strength_mpa": round(yield_mpa, 4),
+        "peak_stress_mpa": round(peak_vm, 4),
+        "p99_stress_mpa": round(p99_vm, 4),
+        "singularity_ratio": singularity_ratio,
+        "safety_factor": sf,
+        "safety_factor_p99": sf_p99,
+        "required_safety_factor": round(required_safety_factor, 4),
+        "passed_margin": passed_margin,
+        "max_displacement_mm": round(max_disp, 6),
+        "peak_stress_node_id": peak_stress_node,
+        "peak_stress_location_mm": peak_stress_loc,
+        "max_displacement_node_id": max_disp_node,
+        "max_displacement_location_mm": max_disp_loc,
+        "applied_force_n": [round(v, 3) for v in applied_force],
+        "reaction_force_n": reaction_force_n,
+        "equilibrium_error_pct": equilibrium_error_pct,
+        "top_hotspots": top_hotspots,
+        "node_count": len(mesh.nodes),
+        "solid_element_count": len(mesh.solid_elements),
+        "mesh_bbox_mm": bbox,
+    }
+
+    surface_node_ids, vertices_mm, triangles = extract_boundary_surface(mesh)
+    surf_index_by_nid = {nid: idx for idx, nid in enumerate(surface_node_ids)}
+    surf_disps: list[float] = []
+    surf_vm: list[float] = []
+    for nid in surface_node_ids:
+        ux, uy, uz = nodal_disps.get(nid, (0.0, 0.0, 0.0))
+        surf_disps.extend((round(ux, 6), round(uy, 6), round(uz, 6)))
+        surf_vm.append(round(nodal_vm.get(nid, 0.0), 4))
+
+    if static_case is not None:
+        for ann in load_annotations:
+            nids = static_case.node_sets.get(ann["node_set"], ())
+            ann["surface_node_indices"] = [
+                surf_index_by_nid[nid] for nid in nids if nid in surf_index_by_nid
+            ]
+        for ann in constraint_annotations:
+            nids = static_case.node_sets.get(ann["node_set"], ())
+            ann["surface_node_indices"] = [
+                surf_index_by_nid[nid] for nid in nids if nid in surf_index_by_nid
+            ]
+    summary["strength_used_pct"] = (
+        round(100.0 * peak_vm / yield_mpa, 2) if yield_mpa > 0 else None
+    )
+
+    field_payload = {
+        "schema_version": 1,
+        "case_label": case_label or "Static FEA",
+        "case_key": resolved_case_key,
+        "featured": bool(featured),
+        "summary": summary,
+        "mesh": {
+            "vertices_mm": vertices_mm,
+            "triangles": triangles,
+            "surface_node_count": len(surface_node_ids),
+            "surface_triangle_count": len(triangles) // 3,
+            "total_node_count": len(mesh.nodes),
+            "solid_element_count": len(mesh.solid_elements),
+        },
+        "fields": {
+            "displacements_mm": surf_disps,
+            "von_mises_mpa": surf_vm,
+        },
+        "annotations": {
+            "loads": load_annotations,
+            "constraints": constraint_annotations,
+            "peak": (
+                {
+                    "label": f"Peak {peak_vm:.1f} MPa",
+                    "position_mm": peak_stress_loc,
+                    "von_mises_mpa": round(peak_vm, 4),
+                    "safety_factor": sf,
+                }
+                if peak_stress_loc is not None
+                else None
+            ),
+            "top_hotspots": top_hotspots,
+        },
+    }
+    return summary, field_payload
+
+
 class StructuralAnalysisAdapter:
     name = "structural_analysis"
     implementation_name = "calculix"
-    version = "0.1.0"
+    version = "0.2.0"
     domain = "fea"
     requires_build = False
 
@@ -322,9 +639,9 @@ class StructuralAnalysisAdapter:
         config = adapter_config(context.spine, self.name, context.parameters)
         backend = resolve_backend(context.parameters, config)
         analysis_type = str(config.get("analysis_type", "static")).lower()
-        if analysis_type not in ("static", "modal", "thermal"):
+        if analysis_type not in ("static", "buckling", "modal", "thermal"):
             raise AdapterError(
-                f"Unsupported CalculiX analysis_type {analysis_type!r}; expected static, modal, or thermal"
+                f"Unsupported CalculiX analysis_type {analysis_type!r}; expected static, buckling, modal, or thermal"
             )
 
         raw_mesh_artifact = config.get("mesh_artifact")
@@ -336,9 +653,9 @@ class StructuralAnalysisAdapter:
                 "CalculiX accepts only one of mesh_artifact and mesh_file"
             )
         if raw_mesh_artifact is not None:
-            if analysis_type != "static":
+            if analysis_type not in ("static", "buckling"):
                 raise AdapterError(
-                    "CalculiX mesh_artifact currently supports static analysis only"
+                    "CalculiX mesh_artifact currently supports static and buckling analysis only"
                 )
             if raw_static_case is None:
                 raise AdapterError(
@@ -374,6 +691,16 @@ class StructuralAnalysisAdapter:
             .to("MPa")
             .magnitude
         )
+        required_safety_factor = float(config.get("required_safety_factor", 1.5))
+        material_name = str(config.get("material_name") or config.get("material") or "Structural Material")
+        case_label = str(config["case_label"]) if config.get("case_label") else None
+        featured = bool(config.get("featured", True))
+        raw_case_key = config.get("case_key")
+        case_key = (
+            str(raw_case_key).strip()
+            if isinstance(raw_case_key, str) and raw_case_key.strip()
+            else slugify_case_key(case_label)
+        )
         k_w_m_k = float(
             as_quantity(
                 config.get("thermal_conductivity", {"value": 50.0, "unit": "W/(m*K)"})
@@ -407,12 +734,14 @@ class StructuralAnalysisAdapter:
 
         sanitize_mesh = bool(config.get("sanitize_mesh", True))
         fallback_to_c3d4 = bool(config.get("fallback_to_c3d4", True))
+        preflight_strict = bool(config.get("preflight_strict", False))
         staged: dict[str, str | bytes] = {}
         mesh_include: str | None = None
         extra_inputs: list[Any] = []
         source_runs: list[dict[str, Any]] = []
         static_case: StaticCase | None = None
         parsed_mesh: GmshMesh | None = None
+        preflight_info: dict[str, Any] | None = None
         stripped_elements: dict[str, int] = {}
         if raw_mesh_artifact is not None:
             resolved = resolve_artifact_reference(
@@ -432,6 +761,11 @@ class StructuralAnalysisAdapter:
             static_case = build_static_case(
                 parsed_mesh, raw_static_case, explicit_node_sets
             )
+            preflight_info = preflight_static_case(parsed_mesh, static_case)
+            if preflight_strict and not preflight_info["ok"]:
+                raise AdapterError(
+                    "FEA preflight failed: " + "; ".join(preflight_info["errors"])
+                )
             staged["mesh.inc"] = render_calculix_include(
                 parsed_mesh, static_case.node_sets
             )
@@ -485,13 +819,23 @@ class StructuralAnalysisAdapter:
         staged["case.inp"] = inp_text
         stage_dir = context.run_dir / "stage"
         _, input_hash = self.runtime.stage_files(stage_dir, staged)
-        result_details: dict[str, Any] = {"analysis_type": analysis_type}
+        result_details: dict[str, Any] = {
+            "analysis_type": analysis_type,
+            "material_name": material_name,
+            "required_safety_factor": required_safety_factor,
+            "featured": featured,
+            "case_key": case_key,
+        }
+        if case_label:
+            result_details["case_label"] = case_label
         if source_runs:
             result_details["source_runs"] = source_runs
         if stripped_elements:
             result_details["sanitized_stripped_elements"] = stripped_elements
         if static_case is not None:
             result_details["static_case"] = static_case.metadata()
+        if preflight_info is not None:
+            result_details["preflight"] = preflight_info
 
         outcome = self.runtime.execute(
             CALCULIX_SPEC,
@@ -503,6 +847,7 @@ class StructuralAnalysisAdapter:
             docker_command=["ccx", "-i", "case"],
             input_hash=input_hash,
         )
+        active_mesh = parsed_mesh
         if (
             outcome.available
             and not outcome.succeeded
@@ -511,19 +856,20 @@ class StructuralAnalysisAdapter:
             and any(el.element_type == 11 for el in parsed_mesh.solid_elements)
             and should_fallback_to_c3d4(outcome.stdout, outcome.stderr)
         ):
-            c3d4_mesh = convert_c3d10_to_c3d4(parsed_mesh)
-            explicit_sets_c3d4 = parse_explicit_node_sets(
-                c3d4_mesh,
-                {
-                    name: [nid for nid in ids if nid in c3d4_mesh.nodes]
-                    for name, ids in raw_node_sets.items()
-                }
-                if isinstance(raw_node_sets, dict)
-                else None,
-            )
+            if isinstance(raw_node_sets, dict):
+                c3d4_mesh, remapped_raw_sets = convert_c3d10_to_c3d4(
+                    parsed_mesh, raw_node_sets
+                )
+                explicit_sets_c3d4 = parse_explicit_node_sets(
+                    c3d4_mesh, remapped_raw_sets
+                )
+            else:
+                c3d4_mesh = convert_c3d10_to_c3d4(parsed_mesh)
+                explicit_sets_c3d4 = parse_explicit_node_sets(c3d4_mesh, None)
             static_case = build_static_case(
                 c3d4_mesh, raw_static_case, explicit_sets_c3d4
             )
+            active_mesh = c3d4_mesh
             staged["mesh.inc"] = render_calculix_include(
                 c3d4_mesh, static_case.node_sets
             )
@@ -585,21 +931,28 @@ class StructuralAnalysisAdapter:
             raise AdapterError(format_execution_error(self.name, outcome))
 
         parsed: dict[str, Any] = {}
+        nodal_disps: dict[int, tuple[float, float, float]] = {}
+        nodal_vm: dict[int, float] = {}
         dat_path = stage_dir / "case.dat"
         frd_path = stage_dir / "case.frd"
         if dat_path.is_file():
-            parsed.update(
-                parse_calculix_dat(
-                    dat_path.read_text(encoding="utf-8", errors="replace")
-                )
+            dat_parsed = parse_calculix_dat(
+                dat_path.read_text(encoding="utf-8", errors="replace")
             )
+            if "_nodal_displacements" in dat_parsed:
+                nodal_disps.update(dat_parsed.pop("_nodal_displacements"))
+            parsed.update(dat_parsed)
         if frd_path.is_file():
-            frd_parsed = parse_calculix_frd(
+            frd_parsed = parse_calculix_frd_fields(
                 frd_path.read_text(encoding="utf-8", errors="replace")
             )
+            if "_nodal_displacements" in frd_parsed:
+                nodal_disps = frd_parsed.pop("_nodal_displacements")
+            if "_nodal_von_mises" in frd_parsed:
+                nodal_vm = frd_parsed.pop("_nodal_von_mises")
             for key, val in frd_parsed.items():
                 parsed.setdefault(key, val)
-        if static_case is not None:
+        if static_case is not None and analysis_type == "static":
             displacement = parsed.get("max_displacement_mm")
             if not isinstance(displacement, (int, float)) or not math.isfinite(
                 float(displacement)
@@ -607,6 +960,33 @@ class StructuralAnalysisAdapter:
                 raise AdapterError(
                     "CalculiX static case produced no finite displacement output"
                 )
+
+        field_artifact = None
+        spatial_summary: dict[str, Any] | None = None
+        if active_mesh is not None and (nodal_disps or nodal_vm):
+            spatial_summary, field_payload = _build_spatial_analysis_and_field(
+                active_mesh,
+                static_case,
+                nodal_disps,
+                nodal_vm,
+                yield_mpa=yield_mpa,
+                required_safety_factor=required_safety_factor,
+                material_name=material_name,
+                analysis_type=analysis_type,
+                case_label=case_label,
+                reaction_force_n=parsed.get("reaction_force_n"),
+                featured=featured,
+                case_key=case_key,
+            )
+            result_details["spatial_summary"] = spatial_summary
+            field_path = context.run_dir / "fea-field.json"
+            field_path.write_text(
+                json.dumps(field_payload, separators=(",", ":")),
+                encoding="utf-8",
+            )
+            field_artifact = make_artifact(
+                field_path, context.project_dir, "fea-field", "application/json"
+            )
 
         metrics: dict[str, Quantity] = {}
         if "max_von_mises_mpa" in parsed:
@@ -616,10 +996,25 @@ class StructuralAnalysisAdapter:
                 metrics["safety_factor"] = Quantity(
                     value=round(yield_mpa / vm, 6), unit="dimensionless"
                 )
+        if spatial_summary and spatial_summary.get("p99_stress_mpa", 0.0) > 0.0:
+            p99 = float(spatial_summary["p99_stress_mpa"])
+            metrics["p99_von_mises_stress"] = Quantity(value=round(p99, 6), unit="MPa")
+            metrics["safety_factor_p99"] = Quantity(
+                value=round(yield_mpa / p99, 6), unit="dimensionless"
+            )
         if "max_displacement_mm" in parsed:
             metrics["max_displacement"] = Quantity(
                 value=round(float(parsed["max_displacement_mm"]), 6), unit="mm"
             )
+        if "buckling_factors" in parsed and parsed["buckling_factors"]:
+            factors = parsed["buckling_factors"]
+            metrics["first_buckling_factor"] = Quantity(
+                value=round(float(factors[0]), 6), unit="dimensionless"
+            )
+            for idx, bf in enumerate(factors[:10], start=1):
+                metrics[f"buckling_factor_{idx}"] = Quantity(
+                    value=round(float(bf), 6), unit="dimensionless"
+                )
         if "eigenfrequencies_hz" in parsed:
             freqs = parsed["eigenfrequencies_hz"]
             metrics["first_eigenfrequency"] = Quantity(
@@ -656,6 +1051,8 @@ class StructuralAnalysisAdapter:
             report_path, context.project_dir, "solver-report", "application/json"
         )
         artifacts = [report_artifact]
+        if field_artifact is not None:
+            artifacts.append(field_artifact)
         if dat_path.is_file():
             artifacts.append(
                 make_artifact(

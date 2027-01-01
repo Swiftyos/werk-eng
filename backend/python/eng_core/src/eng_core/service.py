@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -56,6 +57,11 @@ from .eda import (
     build_electronics as core_build_electronics,
     eda_edit as core_eda_edit,
     eda_inspect as core_eda_inspect,
+)
+from .fea import (
+    preflight_fea as core_preflight_fea,
+    run_fea as core_run_fea,
+    run_fea_sweep as core_run_fea_sweep,
 )
 from .eda_3d_check import check_pcb_3d_sanity as core_check_pcb_3d_sanity
 from .kicad_library import (
@@ -112,6 +118,23 @@ def _design_hash(spine: Spine) -> str:
     )
 
 
+def cad_build(
+    project_path: str | Path,
+    param_overrides: dict[str, Any] | None = None,
+    save_to_spine: bool = False,
+    export_glb: bool = True,
+    export_step: bool = True,
+) -> dict[str, Any]:
+    """Convenience helper wrapping EngineeringService(project_path).cad_build(...)."""
+    with EngineeringService(project_path) as svc:
+        return svc.cad_build(
+            param_overrides=param_overrides,
+            save_to_spine=save_to_spine,
+            export_glb=export_glb,
+            export_step=export_step,
+        )
+
+
 class EngineeringService:
     """The only Python entry point that mutates an engineering project."""
 
@@ -130,6 +153,7 @@ class EngineeringService:
         self.project_dir = Path(project_dir).expanduser().resolve()
         self.registry = registry or default_registry()
         self.cad_build = cad_build or SolidCraftBuildAdapter()
+        self.cad_build._service = self
         self.hardware_registry = hardware_registry or default_hardware_registry()
         self._cad_mcp_pool = cad_mcp_pool or default_cad_mcp_pool
         self._store: ProjectStore | None = store
@@ -1163,6 +1187,270 @@ class EngineeringService:
         except Exception as exc:
             self._fail(run, exc)
             raise
+
+    def _run_cad_build(
+        self,
+        param_overrides: dict[str, Any] | None = None,
+        save_to_spine: bool = False,
+        export_glb: bool = True,
+        export_step: bool = True,
+    ) -> dict[str, Any]:
+        """Build the project's CAD script via solidcraft.headless() with optional parameter overrides,
+        exporting artifacts/latest/<name>.glb and artifacts/<name>.step and optionally updating spine.yaml."""
+        import pint
+        import solidcraft
+
+        spine_path = self.project_dir / "spine.yaml"
+        if not spine_path.is_file():
+            raise FileNotFoundError(f"spine.yaml not found in {self.project_dir}")
+        spine_data = yaml.safe_load(spine_path.read_text(encoding="utf-8"))
+        if not isinstance(spine_data, dict):
+            raise ValueError(f"Invalid spine.yaml structure in {spine_path}")
+
+        def _find_script_node(node: Any) -> dict[str, Any] | None:
+            if not isinstance(node, dict):
+                return None
+            src = node.get("source")
+            if isinstance(src, dict) and src.get("script"):
+                return node
+            for child in node.get("children") or []:
+                found = _find_script_node(child)
+                if found is not None:
+                    return found
+            return None
+
+        target_node = _find_script_node(spine_data.get("root"))
+        if target_node is None:
+            raise ValueError(f"No node with source.script found in {spine_path}")
+
+        source_cfg = target_node["source"]
+        script_rel = str(source_cfg["script"])
+        entrypoint_name = str(source_cfg.get("entrypoint") or "build")
+        script_path = (self.project_dir / script_rel).resolve()
+        if not script_path.is_file():
+            raise FileNotFoundError(f"CAD script not found: {script_path}")
+
+        project_meta = spine_data.get("project") or {}
+        project_name = str(project_meta.get("name") or self.project_dir.name).strip() or "model"
+        default_unit = str(
+            source_cfg.get("length_unit")
+            or project_meta.get("default_length_unit")
+            or "mm"
+        )
+
+        ureg = pint.UnitRegistry()
+
+        def _to_quantity(raw: Any, fallback_unit: str) -> Any:
+            if isinstance(raw, bool):
+                raise ValueError(f"Boolean is not a valid CAD parameter value: {raw!r}")
+            if hasattr(raw, "magnitude") and hasattr(raw, "units"):
+                return raw
+            if isinstance(raw, dict) and "value" in raw:
+                unit = str(raw.get("unit") or fallback_unit)
+                return ureg.Quantity(float(raw["value"]), unit)
+            if isinstance(raw, (int, float)):
+                return ureg.Quantity(float(raw), fallback_unit)
+            if isinstance(raw, str):
+                parsed = ureg.Quantity(raw.strip())
+                if not hasattr(parsed, "units"):
+                    return ureg.Quantity(float(parsed), fallback_unit)
+                if parsed.dimensionless:
+                    return ureg.Quantity(float(parsed.magnitude), fallback_unit)
+                return parsed
+            raise ValueError(f"Unsupported CAD parameter value: {raw!r}")
+
+        raw_params = target_node.get("parameters")
+        if not isinstance(raw_params, dict):
+            raw_params = {}
+            target_node["parameters"] = raw_params
+
+        existing_units: dict[str, str] = {}
+        pint_params: dict[str, Any] = {}
+        for key, raw_val in raw_params.items():
+            q = _to_quantity(raw_val, default_unit)
+            unit_str = (
+                str(raw_val.get("unit"))
+                if isinstance(raw_val, dict) and raw_val.get("unit")
+                else (format(q.units, "~") or default_unit)
+            )
+            existing_units[str(key)] = unit_str
+            pint_params[str(key)] = q
+
+        if param_overrides:
+            for key, raw_override in param_overrides.items():
+                k = str(key)
+                fb_unit = existing_units.get(k, default_unit)
+                q = _to_quantity(raw_override, fb_unit)
+                pint_params[k] = q
+                if isinstance(raw_override, str) or (
+                    isinstance(raw_override, dict) and raw_override.get("unit")
+                ):
+                    existing_units[k] = format(q.units, "~") or fb_unit
+                elif k not in existing_units:
+                    existing_units[k] = format(q.units, "~") or fb_unit
+
+        spec = importlib.util.spec_from_file_location(
+            f"eng_cad_build_{project_name}", str(script_path)
+        )
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Could not load CAD script module from {script_path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        entrypoint = getattr(module, entrypoint_name, None)
+        if not callable(entrypoint):
+            raise AttributeError(
+                f"Entrypoint {entrypoint_name!r} not found or not callable in {script_path}"
+            )
+
+        glb_path: Path | None = None
+        step_path: Path | None = None
+        if export_glb:
+            glb_path = self.project_dir / "artifacts" / "latest" / f"{project_name}.glb"
+            glb_path.parent.mkdir(parents=True, exist_ok=True)
+        if export_step:
+            step_path = self.project_dir / "artifacts" / f"{project_name}.step"
+            step_path.parent.mkdir(parents=True, exist_ok=True)
+
+        with solidcraft.headless(allow_paths=[str(self.project_dir)]) as design:
+            entrypoint(pint_params, design)
+            if glb_path is not None:
+                design.tool(
+                    "export",
+                    path=str(glb_path.resolve()),
+                    format="glb",
+                    quality="finest",
+                    hierarchy=True,
+                )
+            if step_path is not None:
+                design.call(
+                    "file.export",
+                    path=str(step_path.resolve()),
+                )
+
+        serialized_params: dict[str, dict[str, Any]] = {}
+        for key, q in pint_params.items():
+            unit_label = existing_units.get(key) or format(q.units, "~") or "dimensionless"
+            serialized_params[key] = {
+                "value": float(q.magnitude),
+                "unit": unit_label,
+            }
+
+        saved = False
+        if save_to_spine:
+            for key, entry in serialized_params.items():
+                raw_params[key] = dict(entry)
+            spine_path.write_text(
+                yaml.safe_dump(spine_data, sort_keys=False), encoding="utf-8"
+            )
+            saved = True
+
+        return {
+            "glb_path": str(glb_path) if glb_path is not None else None,
+            "step_path": str(step_path) if step_path is not None else None,
+            "parameters": serialized_params,
+            "saved_to_spine": saved,
+        }
+
+    def fea_preflight(
+        self,
+        *,
+        static_case: dict[str, Any],
+        step_file: str | None = None,
+        mesh_size_mm: float = 15.0,
+        element_order: int = 1,
+        parts: list[str] | None = None,
+        force_build: bool = False,
+        force_mesh: bool = False,
+        backend: str = "auto",
+    ) -> dict[str, Any]:
+        """Build/mesh (cached) and validate FEA selectors, connectivity, and DOFs before solving."""
+        return core_preflight_fea(
+            self,
+            static_case=static_case,
+            step_file=step_file,
+            mesh_size_mm=mesh_size_mm,
+            element_order=element_order,
+            parts=parts,
+            force_build=force_build,
+            force_mesh=force_mesh,
+            backend=backend,
+        )
+
+    def fea_run(
+        self,
+        *,
+        static_case: dict[str, Any],
+        material: str | dict[str, Any] = "s235jr",
+        analysis_type: str = "static",
+        case_label: str | None = None,
+        required_safety_factor: float = 1.5,
+        step_file: str | None = None,
+        mesh_size_mm: float = 15.0,
+        element_order: int = 1,
+        parts: list[str] | None = None,
+        featured: bool = True,
+        case_key: str | None = None,
+        force_build: bool = False,
+        force_mesh: bool = False,
+        check_convergence: bool = False,
+        num_modes: int = 5,
+        backend: str = "auto",
+    ) -> dict[str, Any]:
+        """One-shot declarative FEA: CAD build -> Gmsh mesh -> preflight -> CalculiX solve."""
+        return core_run_fea(
+            self,
+            static_case=static_case,
+            material=material,
+            analysis_type=analysis_type,
+            case_label=case_label,
+            required_safety_factor=required_safety_factor,
+            step_file=step_file,
+            mesh_size_mm=mesh_size_mm,
+            element_order=element_order,
+            parts=parts,
+            featured=featured,
+            case_key=case_key,
+            force_build=force_build,
+            force_mesh=force_mesh,
+            check_convergence=check_convergence,
+            num_modes=num_modes,
+            backend=backend,
+        )
+
+    def fea_sweep(
+        self,
+        *,
+        base_static_case: dict[str, Any],
+        cases: list[dict[str, Any]],
+        material: str | dict[str, Any] = "s235jr",
+        required_safety_factor: float = 1.5,
+        step_file: str | None = None,
+        mesh_size_mm: float = 15.0,
+        element_order: int = 1,
+        parts: list[str] | None = None,
+        featured: bool = True,
+        case_key: str | None = None,
+        force_build: bool = False,
+        force_mesh: bool = False,
+        backend: str = "auto",
+    ) -> dict[str, Any]:
+        """Run multiple FEA load cases over a single cached CAD build and Gmsh mesh."""
+        return core_run_fea_sweep(
+            self,
+            base_static_case=base_static_case,
+            cases=cases,
+            material=material,
+            required_safety_factor=required_safety_factor,
+            step_file=step_file,
+            mesh_size_mm=mesh_size_mm,
+            element_order=element_order,
+            parts=parts,
+            featured=featured,
+            case_key=case_key,
+            force_build=force_build,
+            force_mesh=force_mesh,
+            backend=backend,
+        )
 
     def evaluate_workshop(
         self, workshop_path: str | Path, *, build: bool = False

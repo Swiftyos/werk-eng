@@ -458,8 +458,101 @@ class MDOAdapter:
 
             return _eval_adapter
 
+        if eval_mode == "cad_fea":
+            import shutil
+            import yaml
+            from ..fea import resolve_fea_material, run_fea
+            from ..service import EngineeringService
+            from ..units import as_quantity as _as_qty
+
+            static_case_tpl = config.get("static_case")
+            if not isinstance(static_case_tpl, dict):
+                raise AdapterError("MDO cad_fea evaluator requires 'static_case'")
+            material_spec = config.get("material", "s235jr")
+            mat_cfg = resolve_fea_material(material_spec, context.project_dir)
+            density_kg_m3 = float(_as_qty(mat_cfg["density"]).to("kg/m**3").magnitude)
+            mesh_size_mm = float(config.get("mesh_size_mm", 15.0))
+            element_order = int(config.get("element_order", 1))
+            req_sf = float(config.get("required_safety_factor", 1.5))
+            param_map = dict(config.get("parameter_mapping", {}))
+            attempt = 0
+
+            def _apply_node_param(node_dict: dict[str, Any], target_node: str | None, pname: str, val: float, unit: str) -> bool:
+                if target_node is None or node_dict.get("id") == target_node:
+                    params = node_dict.setdefault("parameters", {})
+                    if pname in params or target_node is not None:
+                        params[pname] = {"value": val, "unit": unit}
+                        return True
+                for child in node_dict.get("children", []):
+                    if _apply_node_param(child, target_node, pname, val, unit):
+                        return True
+                return False
+
+            def _eval_cad_fea(var_values: dict[str, float]) -> dict[str, float]:
+                nonlocal attempt
+                attempt += 1
+                digest = hashlib.sha256(
+                    json.dumps(var_values, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                ).hexdigest()[:16]
+                sub_dir = context.run_dir / "mdo_evals" / f"cad_fea_{attempt:04d}_{digest}"
+                sub_dir.mkdir(parents=True, exist_ok=True)
+                scripts_src = context.project_dir / "scripts"
+                if scripts_src.is_dir() and not (sub_dir / "scripts").exists():
+                    shutil.copytree(scripts_src, sub_dir / "scripts")
+                spine_dict = json.loads(
+                    json.dumps(context.spine.model_dump(mode="json", exclude_none=True))
+                )
+                for vname, val in var_values.items():
+                    mapped = str(param_map.get(vname, vname))
+                    if "." in mapped:
+                        node_id, pname = mapped.split(".", 1)
+                    else:
+                        node_id, pname = None, mapped
+                    _apply_node_param(spine_dict["root"], node_id, pname, float(val), var_units[vname])
+                (sub_dir / "spine.yaml").write_text(
+                    yaml.safe_dump(spine_dict, sort_keys=False), encoding="utf-8"
+                )
+                with EngineeringService(sub_dir, auto_export_yaml=False) as sub_svc:
+                    build_out = sub_svc.build()
+                    vol_mm3 = float(
+                        build_out.get("metrics", {}).get("volume", {}).get("value", 0.0)
+                        if isinstance(build_out.get("metrics", {}).get("volume"), dict)
+                        else 0.0
+                    )
+                    mass_kg = vol_mm3 * 1e-9 * density_kg_m3
+                    fea_out = run_fea(
+                        sub_svc,
+                        static_case=static_case_tpl,
+                        material=material_spec,
+                        case_label=f"MDO eval #{attempt}",
+                        required_safety_factor=req_sf,
+                        mesh_size_mm=mesh_size_mm,
+                        element_order=element_order,
+                        force_build=False,
+                        force_mesh=True,
+                    )
+                spatial = fea_out.get("spatial_summary") or {}
+                out_metrics: dict[str, float] = {
+                    "mass_kg": round(mass_kg, 6),
+                    "volume_mm3": round(vol_mm3, 4),
+                }
+                for mkey, mval in fea_out.get("metrics", {}).items():
+                    if isinstance(mval, dict) and "value" in mval:
+                        out_metrics[mkey] = float(mval["value"])
+                if spatial.get("peak_stress_mpa") is not None:
+                    out_metrics.setdefault("max_von_mises_stress", float(spatial["peak_stress_mpa"]))
+                if spatial.get("p99_stress_mpa") is not None:
+                    out_metrics.setdefault("p99_von_mises_stress", float(spatial["p99_stress_mpa"]))
+                if spatial.get("max_displacement_mm") is not None:
+                    out_metrics.setdefault("max_displacement", float(spatial["max_displacement_mm"]))
+                if spatial.get("safety_factor") is not None:
+                    out_metrics.setdefault("safety_factor", float(spatial["safety_factor"]))
+                return out_metrics
+
+            return _eval_cad_fea
+
         raise AdapterError(
-            f"Unsupported MDO evaluator {eval_mode!r}; expected 'parametric' or 'adapter'"
+            f"Unsupported MDO evaluator {eval_mode!r}; expected 'parametric', 'adapter', or 'cad_fea'"
         )
 
     def run(self, context: AdapterContext) -> AdapterResult:

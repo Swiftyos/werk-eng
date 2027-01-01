@@ -1,7 +1,18 @@
 """Parametric 4-post gym power rack assembly built with headless SolidCraft.
 
-Each structural component is created as its own named solid body so the 3D Build
-viewer exposes individual selectable, hideable, and explodable parts.
+Each structural component, bracket, locking pin, and fastener is created as its
+own named solid body so the 3D Build viewer exposes individual selectable,
+hideable, and explodable parts.
+
+Manufacturing & DFM details:
+  - Main frame: 60 x 60 x 2.5 mm hollow square structural steel tube (SHS)
+  - Safety spotter bars: 30 x 75 x 4.5 mm hollow rectangular tube (RHS) with
+    repositionable C-channel end brackets and Ø16 mm through-locking pins
+  - Uprights: Ø18 mm round drilled/laser-cut adjustment holes on 50 mm pitch
+  - Squat hooks (J-cups): Repositionable open-back 3-sided C-channel brackets
+    with Ø16 mm locking pins engaging any Ø18 mm upright hole
+  - Bolted joints: Steel gusset/flange plates + M12 bolts, washers, and nuts
+    at all base, top-rail, crossmember, pull-up bar, and footplate connections
 
 Coordinate system (mm):
   - Z = 0: floor plane, Z = rack_height (~2150 mm): top of rack
@@ -47,6 +58,114 @@ def _add_box(
     design.call("solid.box", **kwargs)
 
 
+def _add_bolt(
+    design: Design,
+    name: str,
+    base: list[float],
+    axis: str,
+    grip_length: float,
+    *,
+    shank_d: float = 12.0,
+    head_d: float = 21.0,
+    head_h: float = 8.0,
+    washer_d: float = 24.0,
+    washer_t: float = 2.5,
+) -> None:
+    """Create a distinct M12/M10 bolt + washers + nut assembly along X, Y, or Z."""
+    idx = {"X": 0, "Y": 1, "Z": 2}[axis.upper()]
+
+    def _pt(offset: float) -> list[float]:
+        p = list(base)
+        p[idx] += offset
+        return p
+
+    # Bolt head
+    design.call(
+        "solid.cylinder",
+        diameter=head_d,
+        height=head_h,
+        base=_pt(-head_h - washer_t),
+        axis=axis,
+        operation="new",
+        body_name=name,
+    )
+    # Head washer
+    design.call(
+        "solid.cylinder",
+        diameter=washer_d,
+        height=washer_t,
+        base=_pt(-washer_t),
+        axis=axis,
+        operation="join",
+        targets=[name],
+    )
+    # Threaded shank spanning the clamped joint
+    design.call(
+        "solid.cylinder",
+        diameter=shank_d,
+        height=grip_length + washer_t + head_h + 4.0,
+        base=_pt(0.0),
+        axis=axis,
+        operation="join",
+        targets=[name],
+    )
+    # Nut-side washer
+    design.call(
+        "solid.cylinder",
+        diameter=washer_d,
+        height=washer_t,
+        base=_pt(grip_length),
+        axis=axis,
+        operation="join",
+        targets=[name],
+    )
+    # Nut
+    design.call(
+        "solid.cylinder",
+        diameter=head_d,
+        height=head_h,
+        base=_pt(grip_length + washer_t),
+        axis=axis,
+        operation="join",
+        targets=[name],
+    )
+
+
+def _add_locking_pin(
+    design: Design,
+    name: str,
+    base: list[float],
+    axis: str,
+    pin_length: float,
+    *,
+    pin_d: float = 16.0,
+    knob_d: float = 28.0,
+    knob_h: float = 16.0,
+) -> None:
+    """Create a removable Ø16 mm steel locking pin with pull knob."""
+    idx = {"X": 0, "Y": 1, "Z": 2}[axis.upper()]
+    p_knob = list(base)
+    p_knob[idx] -= knob_h
+    design.call(
+        "solid.cylinder",
+        diameter=knob_d,
+        height=knob_h,
+        base=p_knob,
+        axis=axis,
+        operation="new",
+        body_name=name,
+    )
+    design.call(
+        "solid.cylinder",
+        diameter=pin_d,
+        height=pin_length,
+        base=base,
+        axis=axis,
+        operation="join",
+        targets=[name],
+    )
+
+
 def _build_side_frame(
     design: Design,
     side: str,
@@ -59,12 +178,13 @@ def _build_side_frame(
     d: float,
     spotter_z: float,
 ) -> None:
-    """Build one complete multi-part side frame centered at X = cx, Y = 500."""
+    """Build one complete multi-part bolted side frame centered at X = cx, Y = 500."""
     half_w = w / 2.0
     half_d = d / 2.0
     yc = 500.0
     base_overhang = 50.0
     jcup_z = 1400.0
+    hole_d = 18.0
 
     # 1. Base rail (hollow tube running front-to-rear along Y)
     base_name = f"base_rail_{side}"
@@ -91,7 +211,7 @@ def _build_side_frame(
         targets=[base_name],
     )
 
-    # 2. Front and rear uprights (hollow square tubes with adjustment pin holes)
+    # 2. Front and rear uprights (hollow square tubes with Ø18 mm round drilled holes on 50 mm pitch)
     for pos_name, uy in (("front", yc - half_d), ("rear", yc + half_d)):
         up_name = f"upright_{pos_name}_{side}"
         _add_box(
@@ -116,18 +236,14 @@ def _build_side_frame(
             operation="cut",
             targets=[up_name],
         )
-        hole_half = 8.0
-        for z_hole in range(400, 1850, 100):
-            if abs(z_hole - spotter_z) < sh + 20.0 or (pos_name == "front" and abs(z_hole - jcup_z) < 70.0):
-                continue
-            _add_box(
-                design,
-                cx - hole_half,
-                cx + hole_half,
-                uy - half_w - 5.0,
-                uy + half_w + 5.0,
-                z_hole - hole_half,
-                z_hole + hole_half,
+        # Round Ø18 mm drilled through-holes every 50 mm (front-to-back along Y)
+        for z_hole in range(350, 1850, 50):
+            design.call(
+                "solid.cylinder",
+                diameter=hole_d,
+                height=w + 14.0,
+                base=[cx, uy - half_w - 7.0, float(z_hole)],
+                axis="Y",
                 operation="cut",
                 targets=[up_name],
             )
@@ -157,7 +273,7 @@ def _build_side_frame(
         targets=[top_name],
     )
 
-    # 4. Safety spotter bar (hollow rectangular HSS beam spanning front-to-rear uprights)
+    # 4. Repositionable safety spotter bar (hollow RHS + open C-channel end brackets + Ø16 mm locking pins)
     half_sw = 0.25 * w
     spotter_name = f"spotter_bar_{side}"
     _add_box(
@@ -183,103 +299,194 @@ def _build_side_frame(
         targets=[spotter_name],
     )
 
-    # 5. Front & rear footplates (distinct bolted base plates)
+    # Repositionable C-channel end brackets & Ø16 mm pins engaging the Ø18 mm upright holes at spotter_z - 50
+    pin_z_spot = spotter_z - 50.0
+    for pos_name, uy, y_dir in (("front", yc - half_d, 1.0), ("rear", yc + half_d, -1.0)):
+        br_name = f"spotter_bracket_{pos_name}_{side}"
+        y_inner = uy + y_dir * half_w
+        y_outer = uy - y_dir * (half_w - 6.0)
+        y0_br, y1_br = min(y_inner, y_outer), max(y_inner, y_outer)
+        # Inner end plate + left/right cheeks wrapping the upright (open on outer face so bar lifts off)
+        _add_box(
+            design,
+            cx - half_w - 6.0,
+            cx + half_w + 6.0,
+            y_inner if y_dir > 0 else y_inner - 6.0,
+            y_inner + 6.0 if y_dir > 0 else y_inner,
+            spotter_z - sh - 10.0,
+            spotter_z + 10.0,
+            operation="new",
+            body_name=br_name,
+        )
+        for sx in (-1.0, 1.0):
+            x0_c = cx + sx * half_w if sx > 0 else cx - half_w - 6.0
+            x1_c = cx + sx * (half_w + 6.0) if sx > 0 else cx - half_w
+            _add_box(
+                design,
+                x0_c,
+                x1_c,
+                y0_br,
+                y1_br,
+                spotter_z - sh - 10.0,
+                spotter_z + 10.0,
+                operation="join",
+                targets=[br_name],
+            )
+        # Ø16 mm locking pin passing cleanly through the Ø18 mm round upright hole
+        _add_locking_pin(
+            design,
+            f"spotter_pin_{pos_name}_{side}",
+            [cx, uy - half_w - 10.0, pin_z_spot],
+            "Y",
+            w + 20.0,
+            pin_d=16.0,
+        )
+
+    # 5. Front & rear footplates + M12 floor anchor bolts
     fp_w = w + 60.0
     fp_l = 120.0
     fp_t = 8.0
-    _add_box(
-        design,
-        cx - fp_w / 2.0,
-        cx + fp_w / 2.0,
-        yc - half_d - base_overhang - 10.0,
-        yc - half_d - base_overhang - 10.0 + fp_l,
-        0.0,
-        fp_t,
-        operation="new",
-        body_name=f"footplate_front_{side}",
-    )
-    _add_box(
-        design,
-        cx - fp_w / 2.0,
-        cx + fp_w / 2.0,
-        yc + half_d + base_overhang + 10.0 - fp_l,
-        yc + half_d + base_overhang + 10.0,
-        0.0,
-        fp_t,
-        operation="new",
-        body_name=f"footplate_rear_{side}",
-    )
-
-    # 6. Base corner reinforcement gussets
-    g_size = 40.0
-    g_thick = max(6.0, 2.0 * t)
-    for pos_name, gy0, gy1 in (
-        ("front", yc - half_d + half_w, yc - half_d + half_w + g_size),
-        ("rear", yc + half_d - half_w - g_size, yc + half_d - half_w),
+    for pos_name, y0_fp in (
+        ("front", yc - half_d - base_overhang - 10.0),
+        ("rear", yc + half_d + base_overhang + 10.0 - fp_l),
     ):
         _add_box(
             design,
-            cx - g_thick / 2.0,
-            cx + g_thick / 2.0,
-            gy0,
-            gy1,
-            w,
-            w + g_size,
+            cx - fp_w / 2.0,
+            cx + fp_w / 2.0,
+            y0_fp,
+            y0_fp + fp_l,
+            0.0,
+            fp_t,
             operation="new",
-            body_name=f"gusset_{pos_name}_{side}",
+            body_name=f"footplate_{pos_name}_{side}",
         )
+        # 2 x M12 anchor bolts per footplate
+        for bx_idx, bx_off in enumerate((-fp_w / 2.0 + 18.0, fp_w / 2.0 - 18.0)):
+            _add_bolt(
+                design,
+                f"bolt_foot_{pos_name}_{side}_{bx_idx}",
+                [cx + bx_off, y0_fp + fp_l / 2.0, 0.0],
+                "Z",
+                fp_t + 4.0,
+            )
 
-    # 7. J-cup barbell hook (single multi-feature body on front upright)
-    jcup_name = f"jcup_{side}"
+    # 6. Bolted side gusset plates & M12 through-bolts at base and top upright junctions
+    plate_t = 6.0
+    for pos_name, uy, y_in_dir in (("front", yc - half_d, 1.0), ("rear", yc + half_d, -1.0)):
+        # Lower L-gusset cheek plates on both X faces of the upright-to-base junction
+        gy0 = uy - half_w if y_in_dir > 0 else uy + half_w - 130.0
+        gy1 = uy - half_w + 130.0 if y_in_dir > 0 else uy + half_w
+        for face_idx, sx in enumerate((-1.0, 1.0)):
+            px0 = cx - half_w - plate_t if sx < 0 else cx + half_w
+            px1 = cx - half_w if sx < 0 else cx + half_w + plate_t
+            _add_box(
+                design,
+                px0,
+                px1,
+                gy0,
+                gy1,
+                4.0,
+                w + 75.0,
+                operation="new",
+                body_name=f"gusset_base_{pos_name}_{side}_{face_idx}",
+            )
+            # Upper corner gusset cheek plates at upright-to-top-rail junction
+            _add_box(
+                design,
+                px0,
+                px1,
+                gy0,
+                gy1,
+                h - w - 75.0,
+                h - 4.0,
+                operation="new",
+                body_name=f"gusset_top_{pos_name}_{side}_{face_idx}",
+            )
+
+        # 2 x M12 through-bolts clamping base gusset to base rail + 2 clamping upright
+        grip_x = w + 2.0 * plate_t
+        x_bolt0 = cx - half_w - plate_t
+        _add_bolt(design, f"bolt_base_rail_{pos_name}_{side}_0", [x_bolt0, uy, w * 0.5], "X", grip_x)
+        _add_bolt(design, f"bolt_base_rail_{pos_name}_{side}_1", [x_bolt0, uy + y_in_dir * 65.0, w * 0.5], "X", grip_x)
+        _add_bolt(design, f"bolt_base_up_{pos_name}_{side}_0", [x_bolt0, uy, w + 42.0], "X", grip_x)
+
+        # 2 x M12 through-bolts clamping top corner gusset to top rail + upright
+        _add_bolt(design, f"bolt_top_rail_{pos_name}_{side}_0", [x_bolt0, uy, h - w * 0.5], "X", grip_x)
+        _add_bolt(design, f"bolt_top_rail_{pos_name}_{side}_1", [x_bolt0, uy + y_in_dir * 65.0, h - w * 0.5], "X", grip_x)
+        _add_bolt(design, f"bolt_top_up_{pos_name}_{side}_0", [x_bolt0, uy, h - w - 42.0], "X", grip_x)
+
+    # 7. Repositionable open-back C-channel J-cup squat hook + Ø16 mm locking pin
+    #    Wraps front + left/right cheeks of the front upright (open at rear so it tilts off & moves to any Ø18 mm hole)
+    uy_front = yc - half_d
+    br_t = 8.0
+    jcup_bracket = f"jcup_bracket_{side}"
+    # Front face plate of C-channel
     _add_box(
         design,
-        cx - half_w - 6.0,
-        cx + half_w + 6.0,
-        yc - half_d - half_w - 8.0,
-        yc - half_d + half_w + 8.0,
+        cx - half_w - br_t,
+        cx + half_w + br_t,
+        uy_front - half_w - br_t,
+        uy_front - half_w,
         jcup_z - 55.0,
         jcup_z + 55.0,
         operation="new",
-        body_name=jcup_name,
+        body_name=jcup_bracket,
     )
+    # Left & right side cheeks (stop 8 mm short of rear upright face -> open-back C-channel!)
+    for sx in (-1.0, 1.0):
+        x0_c = cx - half_w - br_t if sx < 0 else cx + half_w
+        x1_c = cx - half_w if sx < 0 else cx + half_w + br_t
+        _add_box(
+            design,
+            x0_c,
+            x1_c,
+            uy_front - half_w - br_t,
+            uy_front + half_w - 8.0,
+            jcup_z - 55.0,
+            jcup_z + 55.0,
+            operation="join",
+            targets=[jcup_bracket],
+        )
+
+    # Separate J-cup barbell cradle shelf + front retaining lip (bolted onto C-channel front face)
+    jcup_cradle = f"jcup_cradle_{side}"
     _add_box(
         design,
         cx - half_w,
         cx + half_w,
-        yc - half_d - half_w - 75.0,
-        yc - half_d - half_w + 2.0,
+        uy_front - half_w - 75.0,
+        uy_front - half_w - br_t,
         jcup_z - 55.0,
         jcup_z - 40.0,
-        operation="join",
-        targets=[jcup_name],
+        operation="new",
+        body_name=jcup_cradle,
     )
     _add_box(
         design,
         cx - half_w,
         cx + half_w,
-        yc - half_d - half_w - 75.0,
-        yc - half_d - half_w - 60.0,
+        uy_front - half_w - 75.0,
+        uy_front - half_w - 60.0,
         jcup_z - 55.0,
         jcup_z - 10.0,
         operation="join",
-        targets=[jcup_name],
+        targets=[jcup_cradle],
     )
-    # Cut interior upright sleeve clearance in J-cup
-    _add_box(
+
+    # Removable Ø16 mm locking pin passing through J-cup front plate & Ø18 mm upright hole at Z = jcup_z
+    _add_locking_pin(
         design,
-        cx - half_w - 0.5,
-        cx + half_w + 0.5,
-        yc - half_d - half_w - 0.5,
-        yc - half_d + half_w + 0.5,
-        jcup_z - 56.0,
-        jcup_z + 56.0,
-        operation="cut",
-        targets=[jcup_name],
+        f"jcup_pin_{side}",
+        [cx, uy_front - half_w - br_t, jcup_z],
+        "Y",
+        w + br_t + 16.0,
+        pin_d=16.0,
     )
 
 
 def build(parameters: dict[str, Quantity], design: Design) -> None:
-    """Build the complete 23-part 4-post gym power rack assembly."""
+    """Build the complete bolted, repositionable 4-post gym power rack + 200 kg Olympic barbell."""
     w = float(parameters["tube_width"].to("mm").magnitude)
     t = float(parameters["wall_thickness"].to("mm").magnitude)
     sh = float(parameters["spotter_height"].to("mm").magnitude)
@@ -297,76 +504,105 @@ def build(parameters: dict[str, Quantity], design: Design) -> None:
     half_w = w / 2.0
     half_d = d / 2.0
     yc = 500.0
+    flange_t = 8.0
 
-    # Left and right side frames (10 distinct parts each)
+    # Left and right bolted side frames
     _build_side_frame(design, "left", -half_x, w, t, sh, st, h, d, spotter_z)
     _build_side_frame(design, "right", +half_x, w, t, sh, st, h, d, spotter_z)
 
-    # Rear base crossmember (hollow tube spanning between left & right rear base rails)
-    _add_box(
-        design,
-        -half_x + half_w,
-        +half_x - half_w,
-        yc + half_d - half_w,
-        yc + half_d + half_w,
-        0.0,
-        w,
-        operation="new",
-        body_name="crossmember_base_rear",
-    )
-    _add_box(
-        design,
-        -half_x + half_w - 1.0,
-        +half_x - half_w + 1.0,
-        yc + half_d - half_w + t,
-        yc + half_d + half_w - t,
-        t,
-        w - t,
-        operation="cut",
-        targets=["crossmember_base_rear"],
-    )
+    # Rear base & top crossmembers with bolted steel end-flange plates + M12 through-bolts
+    for tag, z0_cm, z1_cm in (("base", 0.0, w), ("top", h - w, h)):
+        cm_name = f"crossmember_{tag}_rear"
+        _add_box(
+            design,
+            -half_x + half_w + flange_t,
+            +half_x - half_w - flange_t,
+            yc + half_d - half_w,
+            yc + half_d + half_w,
+            z0_cm,
+            z1_cm,
+            operation="new",
+            body_name=cm_name,
+        )
+        _add_box(
+            design,
+            -half_x + half_w + flange_t - 1.0,
+            +half_x - half_w - flange_t + 1.0,
+            yc + half_d - half_w + t,
+            yc + half_d + half_w - t,
+            z0_cm + t,
+            z1_cm - t,
+            operation="cut",
+            targets=[cm_name],
+        )
+        # Left & right bolted end flanges + 2 x M12 bolts per end
+        for side, sign in (("left", -1.0), ("right", 1.0)):
+            fx0 = -half_x + half_w if sign < 0 else +half_x - half_w - flange_t
+            fx1 = fx0 + flange_t
+            _add_box(
+                design,
+                fx0,
+                fx1,
+                yc + half_d - half_w - 10.0,
+                yc + half_d + half_w + 10.0,
+                z0_cm - 4.0 if tag == "top" else 2.0,
+                z1_cm + 4.0 if tag == "base" else h - 2.0,
+                operation="new",
+                body_name=f"flange_{tag}_{side}",
+            )
+            bx0 = -half_x - half_w if sign < 0 else +half_x - half_w - flange_t
+            for bi, by_off in enumerate((-18.0, 18.0)):
+                _add_bolt(
+                    design,
+                    f"bolt_cm_{tag}_{side}_{bi}",
+                    [bx0, yc + half_d + by_off, (z0_cm + z1_cm) * 0.5],
+                    "X",
+                    w + flange_t,
+                )
 
-    # Rear top crossmember
-    _add_box(
-        design,
-        -half_x + half_w,
-        +half_x - half_w,
-        yc + half_d - half_w,
-        yc + half_d + half_w,
-        h - w,
-        h,
-        operation="new",
-        body_name="crossmember_top_rear",
-    )
-    _add_box(
-        design,
-        -half_x + half_w - 1.0,
-        +half_x - half_w + 1.0,
-        yc + half_d - half_w + t,
-        yc + half_d + half_w - t,
-        h - w + t,
-        h - t,
-        operation="cut",
-        targets=["crossmember_top_rear"],
-    )
-
-    # Front cylindrical pull-up bar (32 mm OD steel bar between front uprights)
+    # Front cylindrical pull-up bar (Ø32 mm steel bar) with bolted end-flange plates + M12 bolts
     design.call(
         "solid.cylinder",
         diameter=32.0,
-        height=2.0 * (half_x - half_w),
-        base=[-half_x + half_w, yc - half_d, h - half_w],
+        height=2.0 * (half_x - half_w - flange_t),
+        base=[-half_x + half_w + flange_t, yc - half_d, h - half_w],
         axis="X",
         operation="new",
         body_name="pullup_bar",
     )
+    for side, sign in (("left", -1.0), ("right", 1.0)):
+        fx0 = -half_x + half_w if sign < 0 else +half_x - half_w - flange_t
+        _add_box(
+            design,
+            fx0,
+            fx0 + flange_t,
+            yc - half_d - half_w,
+            yc - half_d + half_w,
+            h - w - 12.0,
+            h - 4.0,
+            operation="new",
+            body_name=f"pullup_flange_{side}",
+        )
+        bx0 = -half_x - half_w if sign < 0 else +half_x - half_w - flange_t
+        _add_bolt(
+            design,
+            f"bolt_pullup_{side}_0",
+            [bx0, yc - half_d - 16.0, h - half_w],
+            "X",
+            w + flange_t,
+        )
+        _add_bolt(
+            design,
+            f"bolt_pullup_{side}_1",
+            [bx0, yc - half_d + 16.0, h - half_w],
+            "X",
+            w + flange_t,
+        )
 
     # ── Olympic Barbell (20 kg IWF standard) + 180 kg Bumper Plates = 200 kg total ──
-    # Positioned at mid-span (Y = yc = 500 mm) resting directly on the two spotter bars (Z_center = spotter_z + 14 mm)
     bar_y = yc
     bar_z = spotter_z + 14.0
 
-    # Central 28 mm spring-steel shaft (1310 mm between collar shoulders)
     design.call(
         "solid.cylinder",
         diameter=28.0,
@@ -377,7 +613,6 @@ def build(parameters: dict[str, Quantity], design: Design) -> None:
         body_name="olympic_bar_shaft",
     )
 
-    # Left & right collar shoulders (Ø75 mm x 30 mm) and loadable 50 mm sleeves (415 mm each)
     for side, sign in (("left", -1.0), ("right", +1.0)):
         c_x0 = -685.0 if sign < 0 else 655.0
         design.call(
@@ -400,7 +635,6 @@ def build(parameters: dict[str, Quantity], design: Design) -> None:
             body_name=f"olympic_sleeve_{side}",
         )
 
-        # 90 kg of bumper plates per sleeve: 3 x 25 kg (Ø450 mm, 45 mm thick) + 1 x 15 kg (Ø450 mm, 32 mm thick)
         plate_specs = [
             ("25kg_1", 450.0, 45.0),
             ("25kg_2", 450.0, 45.0),
@@ -421,7 +655,6 @@ def build(parameters: dict[str, Quantity], design: Design) -> None:
             )
             offset += pthick + 2.0
 
-        # Lock collar outboard of the plates (Ø76 mm x 35 mm)
         lx0 = -(offset + 35.0) if sign < 0 else offset
         design.call(
             "solid.cylinder",

@@ -1252,13 +1252,13 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       byteLength: cached.buffer.length,
       mimeType: cached.mimeType,
       fileName: cached.fileName,
+      mtimeMs: cached.mtimeMs,
       spinePath: spinePath ?? null,
       spine,
       revisionCount,
       revisions,
       studies,
       electronics,
-
     };
   });
 
@@ -1287,6 +1287,238 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       totalBytes: cached.buffer.length,
       done: end >= cached.buffer.length,
     };
+  });
+
+  ctx.rpc.handle('viewer.listSimulations', async payload => {
+    const input = (payload && typeof payload === 'object' ? payload : {}) as {
+      projectPath?: string;
+    };
+    const rawProject = typeof input.projectPath === 'string' ? input.projectPath.trim() : '';
+    if (!rawProject) {
+      return {projectPath: '', simulations: []};
+    }
+    const resolvedProject = path.resolve(rawProject);
+    const runsDir = path.join(resolvedProject, 'runs');
+    if (!fs.existsSync(runsDir) || !fs.statSync(runsDir).isDirectory()) {
+      return {projectPath: resolvedProject, simulations: []};
+    }
+
+    interface SimulationRunSummary {
+      runId: string;
+      caseLabel: string;
+      caseKey?: string;
+      featured: boolean;
+      analysisType: 'static' | 'buckling';
+      safetyFactor: number | null;
+      requiredSafetyFactor: number | null;
+      passedMargin: boolean | null;
+      peakStressMpa: number | null;
+      maxDisplacementMm: number | null;
+      createdAt: string;
+      fieldPath: string;
+    }
+
+    const simulations: SimulationRunSummary[] = [];
+    let entries: fs.Dirent[] = [];
+    try {
+      entries = fs.readdirSync(runsDir, {withFileTypes: true});
+    } catch {
+      entries = [];
+    }
+
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+      const runDir = path.join(runsDir, entry.name);
+      const fieldPath = path.join(runDir, 'fea-field.json');
+      if (!fs.existsSync(fieldPath)) continue;
+      let fieldStat: fs.Stats;
+      try {
+        fieldStat = fs.statSync(fieldPath);
+        if (!fieldStat.isFile()) continue;
+      } catch {
+        continue;
+      }
+
+      let parsed: Record<string, any>;
+      try {
+        parsed = JSON.parse(fs.readFileSync(fieldPath, 'utf8'));
+      } catch {
+        continue;
+      }
+
+      const summary = parsed && typeof parsed.summary === 'object' && parsed.summary ? parsed.summary : {};
+      let createdAt = fieldStat.mtime.toISOString();
+      const runJsonPath = path.join(runDir, 'run.json');
+      if (fs.existsSync(runJsonPath)) {
+        try {
+          const runMeta = JSON.parse(fs.readFileSync(runJsonPath, 'utf8')) as Record<string, unknown>;
+          const ts = runMeta.created_at ?? runMeta.createdAt ?? runMeta.finished_at ?? runMeta.started_at;
+          if (typeof ts === 'string' && ts.trim()) {
+            createdAt = ts.trim();
+          }
+        } catch {
+          // ignore run.json parse errors
+        }
+      }
+
+      const caseLabel =
+        (typeof parsed.case_label === 'string' && parsed.case_label.trim()) ||
+        (typeof summary.case_label === 'string' && summary.case_label.trim()) ||
+        entry.name;
+
+      const featured =
+        typeof parsed.featured === 'boolean'
+          ? parsed.featured
+          : typeof summary.featured === 'boolean'
+            ? summary.featured
+            : true;
+      const rawCaseKey =
+        (typeof parsed.case_key === 'string' && parsed.case_key.trim()) ||
+        (typeof summary.case_key === 'string' && summary.case_key.trim()) ||
+        '';
+      const caseKey = rawCaseKey || undefined;
+
+      simulations.push({
+        runId: entry.name,
+        caseLabel,
+        caseKey,
+        featured,
+        analysisType: summary.analysis_type === 'buckling' ? 'buckling' : 'static',
+        safetyFactor: typeof summary.safety_factor === 'number' && Number.isFinite(summary.safety_factor)
+          ? summary.safety_factor
+          : null,
+        requiredSafetyFactor:
+          typeof summary.required_safety_factor === 'number' && Number.isFinite(summary.required_safety_factor)
+            ? summary.required_safety_factor
+            : null,
+        passedMargin: typeof summary.passed_margin === 'boolean' ? summary.passed_margin : null,
+        peakStressMpa:
+          typeof summary.peak_stress_mpa === 'number' && Number.isFinite(summary.peak_stress_mpa)
+            ? summary.peak_stress_mpa
+            : null,
+        maxDisplacementMm:
+          typeof summary.max_displacement_mm === 'number' && Number.isFinite(summary.max_displacement_mm)
+            ? summary.max_displacement_mm
+            : null,
+        createdAt,
+        fieldPath,
+      });
+    }
+
+    simulations.sort((a, b) => {
+      const ta = Date.parse(a.createdAt) || 0;
+      const tb = Date.parse(b.createdAt) || 0;
+      if (tb !== ta) return tb - ta;
+      return a.runId.localeCompare(b.runId);
+    });
+
+    return {projectPath: resolvedProject, simulations};
+  });
+
+  ctx.rpc.handle('viewer.checkUpdates', async payload => {
+    const input = (payload && typeof payload === 'object' ? payload : {}) as {
+      projectPath?: string;
+      gltfPath?: string;
+    };
+    const rawProject = typeof input.projectPath === 'string' ? input.projectPath.trim() : '';
+    const resolvedProject = rawProject ? path.resolve(rawProject) : '';
+    const rawGltf = typeof input.gltfPath === 'string' ? input.gltfPath.trim() : '';
+
+    let glbMtimeMs: number | null = null;
+    if (rawGltf) {
+      try {
+        const st = fs.statSync(path.resolve(rawGltf));
+        if (st.isFile()) {
+          glbMtimeMs = st.mtimeMs;
+        }
+      } catch {
+        // fall back to artifacts/latest/*.glb
+      }
+    }
+    if (glbMtimeMs === null && resolvedProject) {
+      const latestDir = path.join(resolvedProject, 'artifacts', 'latest');
+      try {
+        if (fs.existsSync(latestDir) && fs.statSync(latestDir).isDirectory()) {
+          let maxMtime: number | null = null;
+          for (const entry of fs.readdirSync(latestDir, {withFileTypes: true})) {
+            if (!entry.isFile() || !/\.glb$/i.test(entry.name)) continue;
+            try {
+              const st = fs.statSync(path.join(latestDir, entry.name));
+              if (maxMtime === null || st.mtimeMs > maxMtime) {
+                maxMtime = st.mtimeMs;
+              }
+            } catch {
+              // ignore individual stat errors
+            }
+          }
+          glbMtimeMs = maxMtime;
+        }
+      } catch {
+        // ignore missing artifacts/latest directory
+      }
+    }
+
+    let simCount = 0;
+    const simParts: string[] = [];
+    if (resolvedProject) {
+      const runsDir = path.join(resolvedProject, 'runs');
+      try {
+        if (fs.existsSync(runsDir) && fs.statSync(runsDir).isDirectory()) {
+          const entries = fs.readdirSync(runsDir, {withFileTypes: true});
+          for (const entry of entries) {
+            if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+            const fieldPath = path.join(runsDir, entry.name, 'fea-field.json');
+            try {
+              const st = fs.statSync(fieldPath);
+              if (st.isFile()) {
+                simCount += 1;
+                simParts.push(`${entry.name}:${Math.floor(st.mtimeMs)}`);
+              }
+            } catch {
+              // no fea-field.json in this run
+            }
+          }
+        }
+      } catch {
+        // ignore runs directory read errors
+      }
+    }
+    simParts.sort();
+    return {
+      glbMtimeMs,
+      simSignature: simParts.join(','),
+      simCount,
+    };
+  });
+
+  ctx.rpc.handle('viewer.loadSimulationField', async payload => {
+    const input = (payload && typeof payload === 'object' ? payload : {}) as {
+      projectPath?: string;
+      runId?: string;
+    };
+    const rawProject = typeof input.projectPath === 'string' ? input.projectPath.trim() : '';
+    const rawRunId = typeof input.runId === 'string' ? input.runId.trim() : '';
+    if (!rawProject || !rawRunId) {
+      throw new Error('Missing projectPath or runId');
+    }
+    if (
+      rawRunId === '.' ||
+      rawRunId === '..' ||
+      rawRunId.includes('/') ||
+      rawRunId.includes('\\') ||
+      rawRunId.includes('..')
+    ) {
+      throw new Error('Invalid simulation runId');
+    }
+    const runsDir = path.resolve(rawProject, 'runs');
+    const fieldPath = path.resolve(runsDir, rawRunId, 'fea-field.json');
+    if (!isPathWithin(runsDir, fieldPath)) {
+      throw new Error('Simulation field path escapes project runs directory');
+    }
+    if (!fs.existsSync(fieldPath) || !fs.statSync(fieldPath).isFile()) {
+      throw new Error(`Simulation field not found for run: ${rawRunId}`);
+    }
+    return JSON.parse(fs.readFileSync(fieldPath, 'utf8'));
   });
 
   ctx.log.info('3D Build viewer registered');
