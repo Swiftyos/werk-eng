@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {CadViewport, type ViewportPart} from '../../vendor/viewport/viewport.js';
+import {createBuildMode} from './build-mode.ts';
+import {createReviewTools} from './review-tools.ts';
 import {createViewBar} from './viewbar.ts';
 import {createNativePanel} from './native-panel.ts';
 
@@ -291,6 +293,29 @@ const viewport = new CadViewport(el.viewportHost, {
   },
 });
 
+let reviewThreadId: string | undefined;
+const review = createReviewTools(viewport, id => {
+  const part = state.parts.find(p => p.id === id);
+  return part ? formatPartLabel(part) : id;
+}, async payload => {
+  const result = await mod.rpc('viewer.sendComment', {
+    ...payload,
+    threadId: mod.context?.threadId,
+    draftChat: !mod.context?.threadId || mod.context.threadId.startsWith('new:'),
+    sourceThreadId: mod.context?.params?.sourceThreadId,
+    fallbackThreadId: reviewThreadId,
+    // The model may belong to a different workspace from the window hosting the chat.
+    workspaceId: mod.context?.workspaceId || mod.context?.projectId || state.workspaceId,
+  });
+  if (result?.drafted) return {status: result.status, sent: false};
+  if (!result?.queued) throw new Error(result?.error || 'Werk could not accept this comment.');
+  reviewThreadId = result.threadId;
+  return {status: result.status, sent: true};
+});
+
+const buildMode = createBuildMode(viewport, mod);
+let buildToken = '';
+
 let lastTheme: 'light' | 'dark' | null = null;
 function syncTheme() {
   const next = detectTheme();
@@ -340,6 +365,7 @@ function initViewBar(initialPrefs: Record<string, unknown>): void {
   viewbar = createViewBar({
     viewport,
     container: el.viewbar,
+    partCommentAction: review.partCommentAction,
     keptCubeEl: el.keptCube,
     dragOverlayEl: el.sectionDragOverlay,
     settingsBackdropEl: el.settingsBackdrop,
@@ -439,13 +465,14 @@ function initViewBar(initialPrefs: Record<string, unknown>): void {
     const dist = Math.hypot(ev.clientX - rDownPos.x, ev.clientY - rDownPos.y);
     rDownPos = null;
     if (dist > 5) return; // was a right-drag pan
-    const hitId = viewport.pickPartAtEvent?.(ev);
-    if (hitId) {
+    const hit = viewport.pickAtEvent(ev);
+    if (hit) {
+      const hitId = hit.partId;
       ev.preventDefault();
       nativePanel.selectBody(hitId);
       state.selectedPartId = hitId;
       viewport.setSelectedPart(hitId);
-      viewbar?.openContextMenu(hitId, ev.clientX, ev.clientY);
+      viewbar?.openContextMenu(hitId, ev.clientX, ev.clientY, hit.point);
     }
   });
 }
@@ -467,6 +494,8 @@ interface LoadModelOptions {
 
 async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Promise<void> {
   const seq = ++state.loadSeq;
+  buildMode.close();
+  buildToken = '';
   const preserveCamera = Boolean(options?.preserveCamera);
   const native = isNative(model);
   const silent = Boolean(options?.silent) && !native;
@@ -486,6 +515,7 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
     lastPolledGltfPath = model.gltfPath || '';
     lastObservedGlbMtimeMs = null;
   }
+  review.reset();
   state.activeModel = model;
   if (native || leavingNative) renderModeBar();
   if (leavingNative) void refreshSimulationList();
@@ -565,6 +595,8 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
     if (seq !== state.loadSeq) return;
 
     state.parts = viewport.getParts();
+    buildToken = prep.token;
+    review.load(model.gltfPath, model.spinePath, prep.mtimeMs);
     if (native) {
       const info: Parameters<typeof nativePanel.mount>[0] = prep.native;
       const labels = new Map(info.bodies.map(body => [body.id, body.name]));
@@ -797,6 +829,8 @@ function closeModePopover() {
 }
 
 function renderModeView() {
+  if (activeMode !== 'build') buildMode.close();
+  review.visible(activeMode === 'editor');
   if (!el.modeView) return;
   if (activeMode === 'editor' || activeMode === 'simulation') {
     exitRf3dMode();
@@ -807,6 +841,13 @@ function renderModeView() {
     return;
   }
   el.modeView.hidden = false;
+  if (activeMode === 'build') {
+    exitRf3dMode();
+    el.viewbar.hidden = true;
+    el.modeView.classList.remove('is-fullstage');
+    buildMode.open(el.modeView, buildToken, new Map(state.parts.map(p => [p.id, formatPartLabel(p)])));
+    return;
+  }
   el.modeView.replaceChildren();
 
   if (activeMode === 'try') {
@@ -839,26 +880,6 @@ function renderModeView() {
     slider?.addEventListener('input', () => viewport?.setExplode(Number(slider.value) / 100));
     const xray = el.modeView.querySelector<HTMLInputElement>('#mv-xray-toggle');
     xray?.addEventListener('change', () => viewport?.setStyle({translucent: xray.checked}));
-    return;
-  }
-
-  if (activeMode === 'build') {
-    const printable = state.parts.filter(p => !/esp32|motor|encoder|jack|bearing|fastener/i.test(p.id));
-    const hardware = state.parts.filter(p => /esp32|motor|encoder|jack|bearing|fastener/i.test(p.id));
-    el.modeView.innerHTML = `
-      <div class="sc-mv-head">
-        <span class="sc-mv-title">Build it</span>
-        <span class="sc-mv-badge">${state.parts.length} parts</span>
-      </div>
-      <div class="sc-mv-section">
-        <div class="sc-mv-section-title">Manufactured / Structural Parts (${printable.length})</div>
-        ${printable.map(p => `<div class="sc-mv-row"><span class="sc-mv-label">${p.id.replace(/1$/, '').replace(/_/g, ' ')}</span><span class="sc-mv-val">CAD</span></div>`).join('')}
-      </div>
-      <div class="sc-mv-section">
-        <div class="sc-mv-section-title">Off-the-Shelf Hardware & Fasteners (${hardware.length})</div>
-        ${hardware.map(p => `<div class="sc-mv-row"><span class="sc-mv-label">${p.id.replace(/1$/, '').replace(/_/g, ' ')}</span><span class="sc-mv-val">BOM</span></div>`).join('')}
-      </div>
-    `;
     return;
   }
 
@@ -1101,7 +1122,7 @@ el.projectPill?.addEventListener('click', ev => {
       if (!nextPath || nextPath === state.selectedProjectPath) return;
       exitRf3dMode();
       exitSimulationMode();
-      void mod.rpc('project.select', {workspaceId: state.workspaceId || undefined, projectPath: nextPath}).catch(() => {});
+      void mod.rpc('project.select', {workspaceId: state.workspaceId || undefined, path: nextPath}).catch(() => {});
       void discoverAndLoad({projectPath: nextPath});
     });
   });

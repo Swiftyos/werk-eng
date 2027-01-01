@@ -1,0 +1,19 @@
+export type Vec = [number, number, number];
+export type ModelPart = {id: string; label?: string; material?: string; center: Vec; size: Vec};
+export type BuildPart = ModelPart & {
+  label: string; process: string; material?: string; quantity: number; notes?: string;
+  trayOffset: Vec;
+};
+export type BuildTrack = {
+  id: string; offsets: Vec[]; axis: Vec; degrees: number; start: number; end: number;
+  highlight: boolean; tool?: 'driver' | 'glue' | 'nozzle' | 'cutter' | 'probe';
+  toolPath?: Vec[];
+  print?: {bed: number; layers: number; color: number};
+};
+export type BuildStep = {
+  section: string; title: string; instruction: string; warning?: string; tools: string[];
+  duration: number; visible: string[]; tracks: BuildTrack[]; focus: string[];
+};
+export type BuildPlan = {
+  generated: boolean; tools: string[]; parts: BuildPart[]; steps: BuildStep[]; shopping: string; bom: string;
+};

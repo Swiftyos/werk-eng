@@ -30,10 +30,11 @@ for (const file of ['occt-import-js.js', 'occt-import-js.wasm']) {
   fs.copyFileSync(path.join(repoRoot, 'node_modules/occt-import-js/dist', file), path.join(occtDir, file));
 }
 
+execFileSync(tscBin, ['-p', 'tsconfig.build-it.json'], {cwd: repoRoot, stdio: 'inherit'});
 execFileSync(tscBin, ['-p', 'tsconfig.json'], {cwd: repoRoot, stdio: 'inherit'});
 execFileSync(tscBin, ['-p', 'tsconfig.ui.json'], {cwd: repoRoot, stdio: 'inherit'});
 
-for (const asset of ['panel.html', 'viewer.html', 'toolkit.css', 'viewer.css']) {
+for (const asset of ['panel.html', 'viewer.html', 'toolkit.css', 'viewer.css', 'build-player.css', 'build-transport.css']) {
   const raw = fs.readFileSync(path.join(srcUiDir, asset), 'utf8');
   fs.writeFileSync(
     path.join(distUiDir, asset),
@@ -41,6 +42,13 @@ for (const asset of ['panel.html', 'viewer.html', 'toolkit.css', 'viewer.css']) 
     'utf8',
   );
 }
+
+// Lazy-loaded archive writer for Build it downloads.
+const archiveDir = path.join(repoRoot, 'node_modules/fflate');
+fs.copyFileSync(path.join(archiveDir, 'esm/browser.js'), path.join(distUiDir, 'build-zip.js'));
+fs.copyFileSync(path.join(archiveDir, 'LICENSE'), path.join(distUiDir, 'build-zip.LICENSE'));
+const formats = path.join(distUiDir, 'build-formats.js');
+fs.writeFileSync(formats, fs.readFileSync(formats, 'utf8').replace('../../node_modules/fflate/esm/browser.js', './build-zip.js'));
 
 // Rewrite relative vendor imports in compiled UI modules so dist/ui/ is self-contained
 for (const entry of fs.readdirSync(distUiDir)) {

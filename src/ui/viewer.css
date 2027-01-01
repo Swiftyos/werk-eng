@@ -4117,3 +4117,49 @@ body {
   #native-panel { position: absolute; inset: 0 auto 0 0; width: min(310px, calc(100vw - 24px)); z-index: 25; box-shadow: var(--sc-shadow); }
   .sc-modebar.is-native .sc-share-btn, .sc-modebar.is-native .sc-modebar-sep { display: none; }
 }
+
+/* Model review overlays share the canvas coordinate space. */
+.review { position: absolute; inset: 0; z-index: 12; pointer-events: none; color: var(--sc-text); container-type: inline-size; }
+.review button, .rv-card, .rv-bar { pointer-events: auto; }
+.review button { display: inline-flex; gap: 6px; align-items: center; justify-content: center; flex: none; font: inherit; color: inherit; cursor: pointer; border: 1px solid transparent; background: none; padding: 5px; border-radius: 8px; min-height: 30px; }
+.review button:hover { background: var(--sc-control-hover); }
+.review button:focus-visible { outline: 2px solid var(--sc-blue-ring); }
+.rv-dock { position: absolute; inset: auto 6px 14px; display: grid; justify-items: center; gap: 7px; }
+.sc-stage:has(.v-kept:not([hidden])) .rv-dock { left: 142px; }
+.rv-bar, .rv-hint, .rv-card { background: var(--sc-card-bg); border: 1px solid var(--sc-border); border-radius: 13px; box-shadow: var(--sc-shadow); }
+.rv-bar, .rv-switch, .rv-card header, .rv-card footer, .rv-card label, .rv-entry { display: flex; align-items: center; gap: 4px; }
+.rv-bar { padding: 4px; flex-wrap: wrap; justify-content: center; }
+.rv-bar i { height: 18px; width: 1px; background: var(--sc-border-strong); margin: 0 2px; }
+.rv-switch { gap: 0; background: var(--sc-subcard-bg); border-radius: 8px; }
+.rv-switch button { padding-inline: 10px; }
+.rv-bar [data-tool=comment] { background: var(--sc-text); color: var(--sc-pill-bg); padding-inline: 9px; font-weight: 500; }
+.rv-bar [data-tool=comment]:hover { color: var(--sc-text); }
+.rv-bar button[aria-pressed=true] { color: var(--sc-blue-text); border-color: var(--sc-blue-ring); background: var(--sc-blue-soft); }
+.rv-switch button[aria-pressed=true] { background: var(--sc-control-hover); color: var(--sc-text); border-color: var(--sc-border-strong); }
+.rv-hint { font-size: 12px; padding: 7px 11px; color: var(--sc-text-muted); text-align: center; }
+.rv-hint:empty, .rv-card small:empty { display: none; }
+.review { --rv-contrast: var(--sc-text); }
+:root[data-color-mode="light"] .review { --rv-contrast: var(--sc-pill-bg); }
+.rv-lines { position: absolute; inset: 0; stroke: var(--rv-contrast); stroke-width: 4; fill: none; }
+.rv-lines path + path { stroke: var(--sc-blue); stroke-width: 2; }
+.rv-lines circle { stroke: var(--sc-blue); stroke-width: 1.6; fill: var(--sc-blue-soft); }
+.rv-lines circle[r="4"] { stroke: var(--rv-contrast); fill: var(--sc-blue); }
+.rv-tags button, .rv-pins button { position: absolute; transform: translate(-50%, -50%); background: var(--sc-blue); color: var(--rv-contrast); padding: 3px 8px; min-height: 24px; border-color: currentColor; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: var(--shadow-sm); }
+.rv-tags button:hover { background: var(--sc-blue); outline: 2px solid var(--sc-blue-soft); }
+.rv-pins button { transform: translateY(-100%); border-radius: 50% 50% 50% 0; width: 28px; height: 28px; background: var(--color-success-ink, var(--sc-blue)); color: var(--color-canvas, var(--sc-text)); }
+.rv-card { position: absolute; z-index: 1; width: min(310px, calc(100% - 16px)); padding: 6px 10px 10px 14px; border: 1px solid var(--sc-blue-ring); border-radius: 16px; }
+.rv-card header { color: var(--sc-text-muted); font-size: 12px; justify-content: space-between; }
+.rv-card header span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.rv-entry { align-items: flex-start; margin: 9px 0; gap: 7px; }
+.rv-entry span { color: var(--sc-blue-text); background: var(--sc-blue-soft); padding: 3px 7px; border-radius: 12px; }
+.rv-card textarea { resize: none; min-width: 0; flex: 1; border: none; background: none; color: inherit; font: inherit; line-height: 1.5; outline: none; }
+.rv-card label { margin-right: auto; gap: 7px; cursor: pointer; }
+.rv-card input { margin: 0; width: 16px; height: 16px; accent-color: var(--sc-blue); }
+.rv-card button[type=submit] { background: var(--color-primary, var(--sc-blue)); color: var(--color-on-primary, var(--sc-text)); }
+.rv-card button:disabled { opacity: .45; cursor: default; }
+.rv-card small { display: block; margin-top: 6px; color: var(--sc-text-muted); overflow-wrap: anywhere; }
+@container (max-width: 520px) {
+  .sc-stage:has(.v-kept:not([hidden])) .rv-dock { left: 6px; bottom: 142px; }
+  .rv-bar { gap: 1px; font-size: 12px; }
+  .rv-bar button { padding-inline: 4px; }
+}

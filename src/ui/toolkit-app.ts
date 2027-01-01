@@ -218,6 +218,7 @@
     const activeWorkspacePath = state.workspace?.dirs?.[0] || (activeWorkspaceId === context.workspaceId ? context.workspacePath : '') || '';
     return mod.rpc(method, {
       ...payload,
+      ...(method === 'open.viewer' && context.threadId ? {sourceThreadId: context.threadId} : {}),
       ...(activeWorkspaceId ? {workspaceId: activeWorkspaceId} : {}),
       ...(activeWorkspacePath ? {workspacePath: activeWorkspacePath} : {}),
     });

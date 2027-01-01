@@ -10,7 +10,9 @@
     "workspace.read",
     "network",
     "agent.tools",
-    "threads.draft"
+    "threads.draft",
+    "threads.deliver",
+    "threads.create"
   ],
   "settings": [
     {

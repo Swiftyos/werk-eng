@@ -31,6 +31,7 @@ export interface CreateViewBarOptions {
   onUnitsChange?: (units: string) => void;
   getPartsData?: () => ViewBarPartsData;
   onSelectPart?: (partId: string | null) => void;
+  partCommentAction?: (id: string, point?: number[]) => (() => void) | undefined;
   onFocusPart?: (partId: string) => void;
   onTogglePartVisibility?: (partId: string) => void;
   onIsolatePart?: (partId: string) => void;
@@ -172,6 +173,7 @@ export function createViewBar({
   onUnitsChange,
   getPartsData,
   onSelectPart,
+  partCommentAction,
   onFocusPart,
   onTogglePartVisibility,
   onIsolatePart,
@@ -965,7 +967,7 @@ export function createViewBar({
     }
   };
 
-  const openContextMenu = (partId: string, clientX: number, clientY: number) => {
+  const openContextMenu = (partId: string, clientX: number, clientY: number, point?: number[]) => {
     hidePartTooltip();
     closeContextMenu();
     const data = getPartsData?.() || {
@@ -1007,6 +1009,12 @@ export function createViewBar({
       sep.className = 'v-ctx-sep';
       menu.appendChild(sep);
     };
+
+    const comment = partCommentAction?.(partId, point);
+    if (comment) {
+      addItem('Comment', comment);
+      addSep();
+    }
 
     // Group 1: Isolate / Hide / Zoom / Export
     addItem(onlyVisible ? 'Show all parts' : 'Isolate', () => {

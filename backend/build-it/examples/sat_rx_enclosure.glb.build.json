@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "parts": [
+    {"id":"compressed_perimeter_seal","label":"compressed perimeter seal","process":"Enclosure"},
+    {"id":"NESDR_v5_envelope","label":"NESDR v5 envelope","process":"Internal components"},
+    {"id":"USB_A_plug_exposed","label":"USB A plug exposed","process":"Internal components"},
+    {"id":"SMA_ferrule","label":"SMA ferrule","process":"Internal components"},
+    {"id":"SMA_hex_coupling","label":"SMA hex coupling","process":"Internal components"},
+    {"id":"SMA_barrel","label":"SMA barrel","process":"Internal components"},
+    {"id":"SMA_seat","label":"SMA seat","process":"Internal components"},
+    {"id":"coax_jacket","label":"coax jacket","process":"Internal components"},
+    {"id":"coax_braid","label":"coax braid","process":"Internal components"},
+    {"id":"probe","label":"probe","process":"Internal components"},
+    {"id":"pad_bottom_108","label":"pad bottom 108","process":"Internal components"},
+    {"id":"pad_top_108","label":"pad top 108","process":"Internal components"},
+    {"id":"pad_bottom_154","label":"pad bottom 154","process":"Internal components"},
+    {"id":"pad_top_154","label":"pad top 154","process":"Internal components"},
+    {"id":"coax_saddle_0","label":"coax saddle 0","process":"Internal components"},
+    {"id":"coax_saddle_1","label":"coax saddle 1","process":"Internal components"},
+    {"id":"M2_5_173235_21","label":"M2 5 173235 21","process":"Fasteners"},
+    {"id":"USB_insert_173235_21","label":"USB insert 173235 21","process":"Fasteners"},
+    {"id":"M2_5_173235_44","label":"M2 5 173235 44","process":"Fasteners"},
+    {"id":"USB_insert_173235_44","label":"USB insert 173235 44","process":"Fasteners"},
+    {"id":"M2_5_220235_21","label":"M2 5 220235 21","process":"Fasteners"},
+    {"id":"USB_insert_220235_21","label":"USB insert 220235 21","process":"Fasteners"},
+    {"id":"M2_5_220235_44","label":"M2 5 220235 44","process":"Fasteners"},
+    {"id":"USB_insert_220235_44","label":"USB insert 220235 44","process":"Fasteners"},
+    {"id":"insert_lid_-9_-9","label":"insert lid -9 -9","process":"Fasteners"},
+    {"id":"M3_lid_-9_-9","label":"M3 lid -9 -9","process":"Fasteners"},
+    {"id":"insert_lid_-9_74","label":"insert lid -9 74","process":"Fasteners"},
+    {"id":"M3_lid_-9_74","label":"M3 lid -9 74","process":"Fasteners"},
+    {"id":"insert_lid_70_-9","label":"insert lid 70 -9","process":"Fasteners"},
+    {"id":"M3_lid_70_-9","label":"M3 lid 70 -9","process":"Fasteners"},
+    {"id":"insert_lid_70_74","label":"insert lid 70 74","process":"Fasteners"},
+    {"id":"M3_lid_70_74","label":"M3 lid 70 74","process":"Fasteners"},
+    {"id":"insert_lid_150_-9","label":"insert lid 150 -9","process":"Fasteners"},
+    {"id":"M3_lid_150_-9","label":"M3 lid 150 -9","process":"Fasteners"},
+    {"id":"insert_lid_150_74","label":"insert lid 150 74","process":"Fasteners"},
+    {"id":"M3_lid_150_74","label":"M3 lid 150 74","process":"Fasteners"},
+    {"id":"insert_lid_219435_-9","label":"insert lid 219435 -9","process":"Fasteners"},
+    {"id":"M3_lid_219435_-9","label":"M3 lid 219435 -9","process":"Fasteners"},
+    {"id":"insert_lid_219435_74","label":"insert lid 219435 74","process":"Fasteners"},
+    {"id":"M3_lid_219435_74","label":"M3 lid 219435 74","process":"Fasteners"},
+    {"id":"insert_H1","label":"insert H1","process":"Fasteners"},
+    {"id":"M3_H1","label":"M3 H1","process":"Fasteners"},
+    {"id":"insert_H2","label":"insert H2","process":"Fasteners"},
+    {"id":"M3_H2","label":"M3 H2","process":"Fasteners"},
+    {"id":"insert_H3","label":"insert H3","process":"Fasteners"},
+    {"id":"M3_H3","label":"M3 H3","process":"Fasteners"},
+    {"id":"insert_H4","label":"insert H4","process":"Fasteners"},
+    {"id":"M3_H4","label":"M3 H4","process":"Fasteners"},
+    {"id":"bottom_shell","label":"Bottom shell","process":"Filament print","material":"PETG (Matte Charcoal)"},
+    {"id":"radome_lid","label":"radome lid","process":"Enclosure"},
+    {"id":"Antenna","label":"Antenna","process":"Internal components"},
+    {"id":"USB","label":"USB","process":"Internal components"}
+  ],
+  "initial": [
+    "NESDR_v5_envelope",
+    "USB_A_plug_exposed",
+    "SMA_ferrule",
+    "SMA_hex_coupling",
+    "SMA_barrel",
+    "SMA_seat",
+    "coax_jacket",
+    "coax_braid",
+    "probe",
+    "pad_bottom_108",
+    "pad_top_108",
+    "pad_bottom_154",
+    "pad_top_154",
+    "coax_saddle_0",
+    "coax_saddle_1",
+    "M2_5_173235_21",
+    "USB_insert_173235_21",
+    "M2_5_173235_44",
+    "USB_insert_173235_44",
+    "M2_5_220235_21",
+    "USB_insert_220235_21",
+    "M2_5_220235_44",
+    "USB_insert_220235_44",
+    "insert_lid_-9_-9",
+    "insert_lid_-9_74",
+    "insert_lid_70_-9",
+    "insert_lid_70_74",
+    "insert_lid_150_-9",
+    "insert_lid_150_74",
+    "insert_lid_219435_-9",
+    "insert_lid_219435_74",
+    "insert_H1",
+    "M3_H1",
+    "insert_H2",
+    "M3_H2",
+    "insert_H3",
+    "M3_H3",
+    "insert_H4",
+    "M3_H4",
+    "bottom_shell",
+    "Antenna",
+    "USB"
+  ],
+  "steps": [
+    {
+      "section": "Make the bottom shell",
+      "title": "Print the enclosure base",
+      "duration": 18,
+      "instruction": "Watch the nozzle trace the shell, then build up the walls and mounting posts.\n\nThis is a visual demonstration of the CAD cross-sections, not a validated slicer profile.",
+      "actions": [{"type": "print", "part": "bottom_shell"}]
+    },
+    {
+      "section": "Before you start",
+      "title": "Inspect the open enclosure",
+      "instruction": "Follow the probe along the rim. Look for obstructions where the seal and cover will sit.",
+      "warning": "Illustrative sequence only. Verify the actual sealing method and fastener specifications before assembly.",
+      "duration": 5,
+      "actions": [
+        {
+          "part": "bottom_shell",
+          "type": "inspect",
+          "highlight": false,
+          "toolPath": [
+            [
+              -0.113,
+              0.012,
+              0.038
+            ],
+            [
+              0.117,
+              0.012,
+              0.038
+            ],
+            [
+              0.117,
+              0.012,
+              -0.038
+            ],
+            [
+              -0.113,
+              0.012,
+              -0.038
+            ],
+            [
+              -0.113,
+              0.012,
+              0.038
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Close the enclosure",
+      "title": "Align the perimeter seal",
+      "instruction": "Match the seal to the perimeter of the shell. Check the corners for twists or gaps.",
+      "actions": [
+        {
+          "part": "compressed_perimeter_seal",
+          "type": "insert",
+          "from": [
+            0,
+            0.04,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Lower the lid",
+      "instruction": "Align the holes and lower the lid evenly. Check the seal has not shifted.",
+      "actions": [
+        {
+          "part": "radome_lid",
+          "type": "insert",
+          "from": [
+            0,
+            0.06,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Locate the eight lid screws",
+      "instruction": "Watch each screw meet its recess. The animated turns illustrate motion, not a tightening specification.",
+      "warning": "No torque or tightening order has been validated.",
+      "duration": 12,
+      "mode": "sequence",
+      "actions": [
+        {
+          "type": "fasten",
+          "part": "M3_lid_-9_-9",
+          "from": [
+            0,
+            0.018,
+            0
+          ]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_-9_74",
+          "from": [
+            0,
+            0.018,
+            0
+          ]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_70_-9",
+          "from": [
+            0,
+            0.018,
+            0
+          ]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_70_74",
+          "from": [
+            0,
+            0.018,
+            0
+          ]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_150_-9",
+          "from": [
+            0,
+            0.018,
+            0
+          ]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_150_74",
+          "from": [
+            0,
+            0.018,
+            0
+          ]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_219435_-9",
+          "from": [
+            0,
+            0.018,
+            0
+          ]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_219435_74",
+          "from": [
+            0,
+            0.018,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Final review",
+      "title": "Inspect the closed housing",
+      "instruction": "Orbit the assembly and check the lid seam and connector openings against the drawing."
+    }
+  ]
+}

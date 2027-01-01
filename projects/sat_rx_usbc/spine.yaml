@@ -39,7 +39,7 @@ root:
     - id: radome_lid
       kind: part
       description: 4 mm opaque lid with eight bearing seats
-      metadata: { material: UV stabilized PC }
+      metadata: { material: UV stabilized PC, color: "#808080" }
     - id: pcb_board
       kind: part
       description: 65 x 65 x 1.6 mm Rev B probe-fed patch board

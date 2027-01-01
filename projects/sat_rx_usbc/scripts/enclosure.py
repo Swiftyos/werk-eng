@@ -15,7 +15,7 @@ LIP = USB_X + 55
 AXIS = USB_Z + .035 + 3.345
 EDGE = LIP + .20
 CX, CY = (EDGE-10)/2, 32.5
-DARK, WHITE, STEEL = (.14,.18,.22,1), (.85,.88,.91,1), (.64,.68,.73,1)
+DARK, GREY, STEEL = (.14,.18,.22,1), (.12,.12,.12,1), (.64,.68,.73,1)
 BLACK, GOLD = (.05,.06,.07,1), (.87,.62,.19,1)
 
 
@@ -238,7 +238,7 @@ def build():
         base = base.union(post(x,y,3,4,10.985))
         joint(hole['ref'],x,y,15.615,13.985,6)
     add('bottom_shell',base,DARK)
-    add('radome_lid',lid,WHITE)
+    add('radome_lid',lid,GREY)
     return parts
 
 

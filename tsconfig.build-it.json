@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "backend/build-it",
+    "outDir": "dist/build-it"
+  },
+  "include": ["backend/build-it/*.ts"]
+}

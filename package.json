@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ui.json --noEmit",
+    "test:build-it": "npm run build && node --test backend/build-it/test.mjs",
+    "typecheck": "tsc -p tsconfig.build-it.json --noEmit && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.ui.json --noEmit",
     "install:mod": "npm run build && node scripts/install.mjs",
     "install:mod:copy": "npm run build && node scripts/install.mjs --copy",
     "pack": "npm run build && node scripts/pack.mjs"
@@ -14,6 +15,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "fflate": "0.8.4",
     "occt-import-js": "0.0.23",
     "typescript": "^7.1.2"
   },

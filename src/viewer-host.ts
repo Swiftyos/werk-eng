@@ -1,3 +1,6 @@
+import {registerBuildRequests} from './build-requests.ts';
+import {loadGuide} from './build-it/load.js';
+import type {ModelPart} from './ui/build-plan.d.ts';
 import {nativeCache} from './native-cache.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1016,6 +1019,33 @@ async function convertStepToGlb(
   };
 }
 
+export function resolveReviewRef(ctx: HostModContext, workspaceId: string, id: unknown) {
+  if (typeof id !== 'string' || !/^[a-f0-9]{12}$/i.test(id)) return {error: 'Invalid 3D reference ID.'};
+  return ctx.storage.forWorkspace(workspaceId).get('review:' + id.toLowerCase()) ??
+    {error: '3D reference not found in this workspace.'};
+}
+
+function reviewSummary(data: {references?: unknown}) {
+  if (!Array.isArray(data?.references) || !data.references.length) throw Error('Missing 3D references.');
+  const labels = new Set<string>();
+  const part = (point: {part?: unknown; id?: unknown}) => {
+    const name = point?.part || point?.id;
+    if (typeof name !== 'string') throw Error('Invalid part reference.');
+    const tag = name.trim().replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 64);
+    if (tag) labels.add('@' + tag);
+  };
+  for (const ref of data.references) {
+    if (typeof ref?.measurement === 'string') {
+      part(ref.from);
+      part(ref.to);
+      labels.add(ref.measurement.replace(/[^\w. ·-]/g, '').slice(0, 64));
+    } else part(ref);
+  }
+  const visible = [...labels].slice(0, 6);
+  if (labels.size > 6) visible.push('+' + (labels.size - 6) + ' more');
+  return visible.join('  ');
+}
+
 export function registerViewerHost(ctx: HostModContext): () => void {
   const builds = nativeCache();
   const bufferCache = new Map<string, CachedBuffer>();
@@ -1047,18 +1077,87 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     subtitle: 'Inspect a SolidCraft, glTF, GLB, STEP assembly, or KiCad PCB in a 3D Build artifact tab',
     icon: 'box',
     group: '3D Build',
-    run: async () => {
+    run: async context => {
       await ctx.ui.openArtifact('viewer', {
         title: '3D Build',
+        ...(context.threadId ? {params: {sourceThreadId: context.threadId}} : {}),
         split: true,
       });
     },
+  });
+
+  ctx.rpc.handle('viewer.sendComment', async payload => {
+    const {threadId, sourceThreadId, fallbackThreadId, workspaceId, draftChat, text, references} =
+      (payload ?? {}) as Record<string, unknown>;
+    if (typeof text !== 'string' || !text.trim() || text.length > 4000 ||
+        typeof references !== 'string' || !references || references.length > 16000) {
+      return {queued: false, error: 'Check the comment and its references before sending.'};
+    }
+    // A handled RPC error must not count toward Werk's mod auto-disable threshold.
+    let target: string | undefined;
+    try {
+      const workspace = typeof workspaceId === 'string' && workspaceId.trim() || undefined;
+      const threads = ctx.workspace.threads(workspace).filter(t => !workspace || t.workspaceId === workspace);
+      const associated = [threadId, sourceThreadId, fallbackThreadId].find((id): id is string =>
+        typeof id === 'string' && threads.some(t => t.id === id));
+      target = associated;
+      const data = JSON.parse(references);
+      const summary = reviewSummary(data);
+      const id = crypto.createHash('sha256').update(references).digest('hex').slice(0, 12);
+      const prompt = '@Werk ' + text.trim() + '\n\n' + summary + '  ·  3D ref ' + id;
+      const save = (workspaceId: string) => ctx.storage.forWorkspace(workspaceId).set('review:' + id, data);
+      // An unsent Chat tab is a composer, not a thread that can receive delivery.
+      if (!target && draftChat === true && workspace) {
+        save(workspace);
+        await ctx.threads.draft({workspaceId: workspace, prompt});
+        return {queued: false, drafted: true, status: 'Draft ready. Press Send in Chat.'};
+      }
+      let created = false;
+      if (!target) {
+        // Werk doesn't expose open-tab state in the workspace list. Never infer a
+        // destination from recency, or silently create a chat when one may exist.
+        if (!workspace) return {queued: false, error: 'Open a workspace to choose a chat.'};
+        const options = threads.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 49).map(t => ({
+          value: t.id, label: (t.title.trim() || 'Untitled chat').slice(0, 100),
+          description: [t.running ? 'Running' : '', t.branch, t.id.slice(0, 8)].filter(Boolean).join(' · ').slice(0, 120),
+        }));
+        const choice = options.length ? await ctx.ui.pick({
+          title: 'Send 3D comment to…',
+          message: 'Choose the chat to use for this viewer.',
+          options: [...options, {value: 'new-chat', label: 'Open a new 3D Build review chat'}],
+        }) : 'new-chat';
+        if (!choice) return {queued: false, error: 'Not sent. Your comment is still here.'};
+        if (choice === 'new-chat') {
+          target = (await ctx.threads.create({title: '3D Build review', workspaceId: workspace})).id;
+          created = true;
+        } else if (options.some(t => t.value === choice)) target = choice;
+        else return {queued: false, error: 'Choose a chat in this workspace.'};
+      }
+      const destination = workspace || threads.find(t => t.id === target)?.workspaceId;
+      if (!destination) return {queued: false, error: 'No workspace for this chat.'};
+      save(destination);
+      // Werk returns null for immediate dispatch and an ID for queued messages.
+      const receipt = ctx.bots.deliver(target, {text: prompt});
+      const title = threads.find(t => t.id === target)?.title || (created ? '3D Build review' : 'Werk');
+      const status = receipt === null ? 'Sent to ' + title : 'Queued in ' + title;
+      if (created) {
+        try {
+          await ctx.ui.openThread(target);
+        } catch {
+          return {queued: true, threadId: target, status: status + '. Open it from the sidebar.'};
+        }
+      }
+      return {queued: true, threadId: target, status};
+    } catch (error) {
+      return {queued: false, threadId: target, error: error instanceof Error ? error.message : String(error)};
+    }
   });
 
   ctx.rpc.handle('open.viewer', async payload => {
     const input = (payload && typeof payload === 'object' ? payload : {}) as {
       path?: string;
       filePath?: string;
+      sourceThreadId?: string;
       workspaceId?: string;
       workspacePath?: string;
       title?: string;
@@ -1072,6 +1171,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       (target ? `3D Build — ${path.basename(target)}` : '3D Build');
     const params: Record<string, string> = {};
     if (target) params.filePath = target;
+    if (typeof input.sourceThreadId === 'string') params.sourceThreadId = input.sourceThreadId;
     if (workspaceId) params.workspaceId = workspaceId;
     if (workspacePath) params.workspacePath = workspacePath;
     await ctx.ui.openArtifact('viewer', {
@@ -1467,6 +1567,15 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       studies: native ? [] : studies,
       electronics,
     };
+  });
+
+  registerBuildRequests(ctx, token => bufferCache.get(token)?.gltfPath);
+
+  ctx.rpc.handle('viewer.buildGuide', payload => {
+    const {token, parts} = payload as {token: string; parts: ModelPart[]};
+    const cached = bufferCache.get(token);
+    if (!cached) throw new Error('Model expired. Reload the model to build a guide.');
+    return loadGuide(cached.gltfPath, parts);
   });
 
   ctx.rpc.handle('solidcraft.readChunk', async payload => {
