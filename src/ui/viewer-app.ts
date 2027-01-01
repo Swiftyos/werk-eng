@@ -163,7 +163,7 @@ async function inspectWiring(projectPath: string, seq: number) {
   try {
     await pendingWiringSave?.catch(() => undefined);
     if (seq !== state.loadSeq) return;
-    const reply = await mod.rpc<WiringReply>('wiringEdit', {projectPath, action: 'inspect'});
+    const reply = await mod.rpc<WiringReply>('wiringEdit', {workspaceId: state.workspaceId, projectPath, action: 'inspect'});
     // The solver also returns a physical result for purely electrical documents.
     const source = (reply.document as {physical?: unknown} | null)?.physical;
     if (!source || typeof source !== 'object' || Array.isArray(source) || !reply.physical || reply.error) return;
@@ -981,12 +981,12 @@ function renderModeView() {
       const {projectPath} = live;
       // Never submit a form against a deleted, replaced or externally edited source.
       const save = async () => {
-        const latest = await mod.rpc<WiringReply>('wiringEdit', {projectPath, action: 'inspect'});
+        const latest = await mod.rpc<WiringReply>('wiringEdit', {workspaceId: state.workspaceId, projectPath, action: 'inspect'});
         if (latest.error || JSON.stringify(latest.document) !== JSON.stringify(live.reply.document) ||
             live.seq !== state.loadSeq || !harness.isConnected) {
           throw new Error('Harness changed. Reload the model before editing.');
         }
-        return mod.rpc<WiringReply>('wiringEdit', {projectPath, action, patch, expectedRevision: live.reply.revision});
+        return mod.rpc<WiringReply>('wiringEdit', {workspaceId: state.workspaceId, projectPath, action, patch, expectedRevision: live.reply.revision});
       };
       try {
         pendingWiringSave = save();

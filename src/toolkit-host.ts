@@ -799,13 +799,10 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
   async function runBackendPythonModule(
     moduleName: string,
     requestBody: Record<string, unknown>,
-    context?: ModToolRunContext,
+    context?: WorkspaceScopeInput & {signal?: ModToolRunContext['signal']},
     timeoutSeconds = 120,
   ): Promise<Record<string, unknown>> {
-    const scope: WorkspaceScopeInput | undefined = context
-      ? {workspaceId: context.workspaceId, workspaceDirs: context.workspaceDirs}
-      : undefined;
-    const cfg = configuration(scope);
+    const cfg = configuration(context);
     const venvPython = path.join(cfg.root, '.venv', 'bin', 'python');
     const hasVenv = await stat(venvPython).then(s => s.isFile()).catch(() => false);
     const tmpDir = path.join(os.tmpdir(), 'werk-engcore-' + randomUUID());
@@ -922,11 +919,12 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     const requested = context && input.projectPath === undefined
       ? await resolveToolProjectPath(input, context)
       : input.projectPath;
-    const projectPath = await realpath(await confinedPath(requested, 'projectPath', {type: 'directory', scope: context}));
+    const scope = context ?? scopeFromPayload(input);
+    const projectPath = await realpath(await confinedPath(requested, 'projectPath', {type: 'directory', scope}));
     const result = await runBackendPythonModule('eng_core.adapters.wiring_cli', {
       project_dir: projectPath, action, patch: input.patch === undefined ? {} : record(input.patch, 'patch'),
       harness_path: input.harnessPath, expected_revision: input.expectedRevision,
-    }, context);
+    }, scope);
     if (result.error) throw new Error(String(result.error));
     if (context && result.changed) ctx.emit('viewer.reload', {path: projectPath, projectPath});
     return result;
