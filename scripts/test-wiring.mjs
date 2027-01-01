@@ -15,7 +15,7 @@ test('open the bench, edit a physical route and re-inspect through the agent too
   const rpc = new Map(), tools = new Map(), storage = new Map();
   storage.forWorkspace = () => storage;
   const noop = () => {};
-  await mod.onStart({folderPath: process.cwd(), storage, log: console, emit: noop,
+  await mod.onStart({folderPath: process.cwd(), storage, log: console, emit: noop, extendThreadPrompt: () => noop,
     settings: {get: noop, onChange: () => noop},
     rpc: {handle: (name, fn) => rpc.set(name, fn)}, tools: {register: spec => tools.set(spec.name, spec)},
     workspace: {workspaces: () => [{id: 'test', name: 'Test', dirs: [dir]}], onEnabledChange: () => noop},

@@ -40,7 +40,17 @@ Read `aircraft-design` for vehicle scope and `design-review` for freshness. Spec
 
 Identify distribution, version, executable and runtime first. Inspect `projects/kestrel_vtol/openfoam/replay.md` for a local example, not a universal recipe. Use a new case folder. Inspect surface topology, patch coverage, refinement, boundary layers and `checkMesh`; verify turbulence model and boundary conditions. Monitor inlet/outlet balance and loads, not residuals alone. Verify the force function actually wrote complete results. For incompressible kinematic pressure convert to Pa with density exactly once. Check normals, pressure reference, viscous traction and moment origin. If only pressure is integrated, label **pressure only** and compare with the same term, not total momentum-exchange drag. Match steady versus unsteady averaging and stationary versus powered state or report non-equivalence. A second solver is not experimental validation.
 
+## Experimental comparisons
+
+Follow `backend/aero/experiment.md` for held-out measurements. Freeze test IDs, geometry, operating conditions, measurement and numerical uncertainty bounds and dimensional limits before scoring. Use `experiment.py` on a passing tunnel archive or independent rotor map; verify the original balance data, axes and moment origin. Missing physical evidence stays unverified. NASA CRM and UIUC benchmarks test interpolation, not the project's airframe or wake. Never use prescribed rotor loads as independent measurements.
+
 ## Local entry points
+
+For new stationary GLB/STL projects on macOS, read `backend/aero/README.md` first. Use `python backend/aero/tunnel.py benchmark <fresh-dir>` for the sphere/empty checks and `python backend/aero/tunnel.py <case.json> <fresh-evidence-dir>` for the project. Supply project-specific axes, physical inputs, reference, three or more matched grids and six dimensional tolerances. Inspect exterior geometry and report hashes. A screen pass is not physical validation or evidence that the viewer ran this backend.
+
+- For refinement, use `refinement.levels` (1–4), inspect pilot tags and patch margins, request `check_uniform` when resources allow and rerun with shifted interfaces. Nested 2:1 blocks are fixed after setup, not dynamic regridding. Inspect errors and covered regions on every level.
+- For independent **unpowered** comparisons, follow `backend/aero/foam.md`. Run `python backend/aero/foam.py <tunnel-archive> <fresh-dir> --model laminar` or select `sst` with a justified closure. Check all force and moment components, layer and y+ evidence. Never treat `prepared` as a solve.
+- For prescribed rotor wakes follow `backend/aero/disks.md`. Use sourced `disks` maps, remove driven blades, check axis, spin, projected inflow and torque and review both wall and total loads. Hover requires `speed: 0` and explicit `startup` seconds. A fixed operating point does not feed the simulated local inflow back into the rotor map.
 
 Kestrel only: inspect `projects/kestrel_vtol/studies/aero/{aircraft.py,whole.py,amr.md,tunnel.md}`. From the workspace root use a fresh output directory. Example for Apple Metal:
 

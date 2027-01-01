@@ -1,0 +1,31 @@
+{
+  "revision": "Illustrative cover A, fasteners and fastening only",
+  "units": 3,
+  "currency": "USD",
+  "hourly_rate": 30,
+  "available": ["hex key"],
+  "priority": "cost",
+  "catalog": {
+    "M3x8": {"price": 0.10, "stock": 2, "pack": 10},
+    "M3x10": {"price": 0.12, "moq": 10, "pack": 5},
+    "rivet": {"price": 0.06}
+  },
+  "baseline": {
+    "parts": {"M3x8": 2, "M3x10": 2},
+    "operations": {
+      "sort": {"process": null, "tools": [], "setup_min": 2, "unit_min": 1, "special": false, "fee": 0},
+      "fasten": {"process": "screw assembly", "tools": ["hex key"], "setup_min": 0, "unit_min": 2, "special": false, "fee": 0}
+    }
+  },
+  "options": {
+    "one length": {"parts": {"M3x8": 0, "M3x10": 4}, "operations": {"sort": null}},
+    "rivet": {
+      "parts": {"M3x8": 0, "M3x10": 0, "rivet": 4},
+      "operations": {
+        "sort": null,
+        "fasten": {"process": "riveting", "tools": ["rivet gun"], "setup_min": 1, "unit_min": 1, "special": true, "fee": 0}
+      },
+      "blocked_by": ["cover must be removable"]
+    }
+  }
+}

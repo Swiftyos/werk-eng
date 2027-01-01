@@ -9,6 +9,8 @@ Apply this gate to the revision being delivered, not just the last successful bu
 
 For aircraft, drone or VTOL work, start with `aircraft-design` for integration, `aircraft-aerodynamics` for CFD or GPU refinement, or `aircraft-flight-dynamics` for trim and control. On a scope change from appearance to function, reopen requirements and integration checks. A previously successful preview does not qualify as an installed system.
 
+For cost-down, BOM reduction or easier fabrication and assembly, use `design-refinement` to compare options before changing the baseline.
+
 ## Shortest path to a working design
 
 1. Trace one complete use case from input to output using real part data. Check frequency, conversion stages, bandwidth, power, clocks, firmware and host support before layout. Identify placeholders and missing service, environment or process decisions together. Ask once for consequential choices; continue independent checks.

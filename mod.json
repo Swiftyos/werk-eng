@@ -10,6 +10,7 @@
     "workspace.read",
     "network",
     "agent.tools",
+    "threads.prompt",
     "threads.draft",
     "threads.deliver",
     "threads.create"
