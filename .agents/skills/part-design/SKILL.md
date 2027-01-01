@@ -32,6 +32,7 @@ Every mechanical project lives under `projects/<project_name>/`:
    - **Round holes only:** Never cut square cutouts for adjustment, mounting, or pin holes — always use cylindrical drilled/laser-cut holes (`solid.cylinder` with `operation="cut"`) to avoid stress risers and match standard drill/punch tooling.
    - **Real mechanical fasteners at every bolted joint:** Model steel gusset/flange plates plus distinct bolt + washer + nut assemblies (e.g. M10/M12 through-bolts) at every structural tube-to-tube, crossmember, pull-up bar, and footplate joint rather than floating butt joints.
    - **Repositionable attachments:** Model adjustable accessories (J-cup squat hooks, safety spotter bars, dip handles) as **open-back 3-sided C-channel brackets** with separate **removable locking pins** engaging the upright hole pattern — never as closed single-piece sleeves that cannot be removed or repositioned.
+   - **Explode-view fidelity (welded sub-assemblies & drilled clearance holes):** Join permanently welded features into a single body (e.g. a J-cup's C-channel + cradle + lip, a spotter bar + its end brackets, a crossmember + its end flanges, a base rail + its footplates) with a 1–2 mm overlap so Explode View never snaps welded brackets in half. Always cut matching round clearance holes (e.g. Ø13 mm for M12 bolts, Ø18 mm for Ø16 mm pins, Ø51 mm bores for Ø50 mm barbell sleeves) through every plate/tube a fastener or shaft passes through.
 
 3. **Keep a single canonical world coordinate frame (`Z` up, floor at `Z = 0`).**
    - Anchor floor-standing assemblies at `Z = 0` and document the X/Y centerlines explicitly (e.g. `X = ±frame_half_x`, `Y = yc = 500 mm`).
@@ -40,38 +41,22 @@ Every mechanical project lives under `projects/<project_name>/`:
 4. **Parameterize via `pint` quantities.**
    - Accept `parameters` as a dict of `pint.Quantity` values matching `spine.yaml`, convert explicitly via `.to("mm").magnitude`, and validate positive dimensions and wall-thickness bounds (`2 * t < width`).
 
-## Headless Build & Export Command
+5. **Declare real engineering materials under `metadata.material` in `spine.yaml`.**
+   - Always assign a canonical ID from `backend/python/eng_core/src/eng_core/data/materials.yaml` under `metadata.material` (e.g. `astm-a500-b` for structural SHS/RHS steel tubing, `astm-a36` for structural plate/bar, `a2-70` for stainless fasteners).
+   - Never put `material:` as a top-level sibling of `kind:` on a spine node — the spine schema requires it under `metadata:`. The **3D Build** viewer resolves `metadata.material` directly against `materials.yaml` so CAD, FEA, and UI display the exact same human-readable material name and density.
 
-Run SolidCraft headless with the bundled backend venv:
+## Single-Call Build & Export
+
+Prefer the built-in `engbench_cad_build` MCP tool (with optional `paramOverrides` and `saveToSpine: true`) or the CLI wrapper:
 
 ```bash
-backend/.venv/bin/python - <<'PY'
-from pathlib import Path
-from pint import UnitRegistry
-import solidcraft, importlib.util
-
-ureg = UnitRegistry()
-Q = ureg.Quantity
-proj = Path("projects/<project_name>")
-
-spec = importlib.util.spec_from_file_location("cad", proj / "scripts/<project_name>.py")
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
-
-params = {
-    # Match spine.yaml parameters
-}
-
-(proj / "artifacts" / "latest").mkdir(parents=True, exist_ok=True)
-with solidcraft.headless() as design:
-    mod.build(params, design)
-    design.call("file.export", path=str(proj / "artifacts" / "latest" / "<project_name>.glb"))
-    design.call("file.export", path=str(proj / "artifacts" / "<project_name>.step"))
-PY
+backend/.venv/bin/python -m eng_core.fea_cli cad-build --project projects/<project_name>
 ```
+
+This reads `spine.yaml`, runs `scripts/<project_name>.py` under `solidcraft.headless()`, exports `artifacts/latest/<project_name>.glb` and `artifacts/<project_name>.step`, and optionally writes winning parameter overrides back to `spine.yaml`.
 
 ## Verification Checklist
 
-- Confirm the exported `.glb` exists under `artifacts/latest/` and `.step` has the expected body count and overall bounding box (`X/Y/Z` min/max in mm).
-- Confirm `spine.yaml` parameters match the exported geometry after any sizing change.
-- Open or refresh the project in the **3D Build** viewer (`werk_panes` targeting `3d-build/viewer` with `path` / `projectPath` set to the project folder) so the user can inspect the parts directly.
+- Confirm the exported `.glb` exists under `artifacts/latest/` and `.step` has the expected body count, clean welded sub-assemblies (test Explode View mentally: no split brackets/flanges, clearance holes drilled for all bolts/pins), and expected bounding box (`X/Y/Z` in mm).
+- Confirm `spine.yaml` parameters and `metadata.material` match the exported geometry and FEA material.
+- Once open in **3D Build** (`3d-build/viewer`), exporting a new `artifacts/latest/*.glb` hot-reloads in place within ~2.5 s while preserving the user's camera angle. (If you edit the `3d-build` mod code itself, run `npm run install:mod:copy` and reload `3d-build` — n8n Werk requires a copied mod folder, not a symlink.)

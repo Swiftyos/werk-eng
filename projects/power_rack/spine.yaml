@@ -25,6 +25,8 @@ root:
   children:
     - id: power_rack_frame
       kind: part
+      metadata:
+        material: astm-a500-b
       description: Full 4-post hollow structural steel power rack with safety spotter bars, pull-up bar, J-cups, and footplates.
       source:
         script: scripts/power_rack.py

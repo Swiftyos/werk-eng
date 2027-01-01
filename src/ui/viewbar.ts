@@ -288,7 +288,7 @@ export function createViewBar({
   };
 
   const syncKeptCube = () => {
-    if (s.keptCube && s.openTool !== 'views') {
+    if (s.keptCube) {
       keptCubeEl.hidden = false;
       if (!keptCube) {
         keptCubeEl.replaceChildren();
@@ -1230,6 +1230,18 @@ export function createViewBar({
       data.spine?.parts?.[id.replace(/1$/, '')] ||
       {};
 
+    const lookupCatalogMat = (query?: string): {label: string; densityGCm3: number} | null => {
+      if (!query) return null;
+      const cat = (data.spine as any)?.materialCatalog as Record<string, {label: string; densityGCm3: number}> | undefined;
+      if (!cat) return null;
+      const q = query.trim().toLowerCase();
+      if (cat[q]) return cat[q];
+      for (const entry of Object.values(cat)) {
+        if (entry.label.toLowerCase() === q || entry.label.toLowerCase().includes(q)) return entry;
+      }
+      return null;
+    };
+
     const inferMaterial = (part: ViewBarPart, meta: any): {label: string; densityGCm3: number} => {
       const rawMat = part.material || '';
       const isGenericMeshMat =
@@ -1242,28 +1254,26 @@ export function createViewBar({
         rawMat === 'ASSEMBLY' ||
         rawMat.includes('_');
       const explicit = meta.material || (!isGenericMeshMat ? rawMat : '');
-      const id = (part.id || '').toLowerCase();
       if (explicit) {
-        const lower = explicit.toLowerCase();
-        const d = lower.includes('steel') || lower.includes('stainless') ? 7.85
-          : lower.includes('alum') ? 2.7
-          : lower.includes('carbon') ? 1.55
-          : lower.includes('tpu') ? 1.21
-          : lower.includes('pla') || lower.includes('petg') || lower.includes('asa') || lower.includes('pa12') ? 1.24
-          : 1.3;
-        return {label: explicit, densityGCm3: d};
+        return lookupCatalogMat(explicit) || {label: explicit, densityGCm3: 1.0};
       }
-      if (id.includes('fastener') || id.includes('screw') || id.includes('bolt') || id.includes('washer') || id.includes('nut')) {
-        return {label: 'Stainless A2', densityGCm3: 7.9};
+      const id = (part.id || '').toLowerCase();
+      const tokens = id.split(/[^a-z0-9]+/).filter(Boolean);
+      const hasToken = (...ws: string[]) => ws.some(w => tokens.includes(w));
+      if (hasToken('fastener', 'screw', 'bolt', 'washer', 'nut')) {
+        return lookupCatalogMat('stainless-304') || lookupCatalogMat('304-stainless') || {label: 'Stainless Steel (A2)', densityGCm3: 7.9};
       }
-      if (id.includes('bearing')) return {label: 'Bearing steel', densityGCm3: 7.85};
-      if (id.includes('ballast') || id.includes('shaft') || id.includes('steel')) return {label: 'Steel', densityGCm3: 7.85};
-      if (id.includes('rubber') || id.includes('foot') || id.includes('feet') || id.includes('grommet')) return {label: 'TPU', densityGCm3: 1.21};
-      if (id.includes('esp32') || id.includes('pcb') || id.includes('encoder') || id.includes('jack') || id.includes('motor') || id.includes('led') || id.includes('ic')) {
+      if (hasToken('bumper') || (hasToken('olympic') && hasToken('plate'))) {
+        return lookupCatalogMat('tpu') || {label: 'Vulcanized Rubber', densityGCm3: 1.35};
+      }
+      if (hasToken('esp32', 'pcb', 'pcba', 'encoder', 'jack', 'motor', 'led', 'ic', 'mcu', 'sensor', 'antenna', 'usb', 'sma', 'lna', 'rf') || /^u\d+$/.test(tokens[0] || '')) {
         return {label: 'Electronics', densityGCm3: 2.1};
       }
-      if (id.includes('blade') || id.includes('impeller') || id.includes('rotor')) return {label: 'PETG', densityGCm3: 1.27};
-      return {label: 'PETG', densityGCm3: 1.24};
+      const projectDefault = (data.spine as any)?.defaultMaterial as {label: string; densityGCm3: number} | undefined;
+      if (projectDefault?.label) {
+        return projectDefault;
+      }
+      return {label: 'Unspecified', densityGCm3: 1.0};
     };
 
     const cleanPartId = (id: string): string => {

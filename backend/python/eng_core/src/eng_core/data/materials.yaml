@@ -827,3 +827,41 @@ materials:
       - title: MatWeb silicone rubber search
         url: https://www.matweb.com/search/SearchText.aspx?searchtext=silicone%20rubber
     notes: Matches the existing workshop silicone insulation label, but wire ampacity also depends on conductor and installation.
+
+  - id: astm-a36
+    name: Structural Steel (ASTM A36)
+    aliases: [a36, astm-a36-structural-carbon-steel]
+    categories: [purchased_stock]
+    forms: [plate, bar, tube, angle, channel]
+    composition: Low-carbon structural mild steel conforming to ASTM A36 (max 0.26% C).
+    properties:
+      density: { value: 7.85, unit: g/cm^3 }
+      youngs_modulus: { value: 200000, unit: MPa }
+      tensile_yield_strength: { value: 250, unit: MPa }
+      tensile_strength: { value: 400, unit: MPa }
+    property_notes:
+      tensile_yield_strength: ASTM A36 minimum yield strength (36 ksi / 250 MPa).
+      tensile_strength: ASTM A36 specified tensile strength range is 400-550 MPa.
+    sources:
+      - title: MatWeb ASTM A36 Steel search
+        url: https://www.matweb.com/search/SearchText.aspx?searchtext=ASTM+A36
+    notes: Standard structural mild steel for welded frames, brackets, and fabrication stock.
+
+  - id: astm-a500-b
+    name: Structural Steel Tubing (ASTM A500 Grade B)
+    aliases: [a500-b, a500-grade-b, hss-a500-b, astm-a500]
+    categories: [purchased_stock]
+    forms: [tube, rhs, shs]
+    composition: Cold-formed welded and seamless carbon steel structural tubing conforming to ASTM A500 Grade B.
+    properties:
+      density: { value: 7.85, unit: g/cm^3 }
+      youngs_modulus: { value: 200000, unit: MPa }
+      tensile_yield_strength: { value: 317, unit: MPa }
+      tensile_strength: { value: 400, unit: MPa }
+    property_notes:
+      tensile_yield_strength: ASTM A500 Grade B minimum yield strength for shaped (square/rectangular) tubing is 46 ksi (317 MPa).
+      tensile_strength: ASTM A500 Grade B minimum tensile strength for shaped tubing is 58 ksi (400 MPa).
+    sources:
+      - title: ASTM A500 Standard Specification for Cold-Formed Welded and Seamless Carbon Steel Structural Tubing
+        url: https://www.astm.org/a0500_a0500m-23.html
+    notes: Standard structural hollow section (SHS/RHS) tubing spec for welded frames and gym power racks.

@@ -11,59 +11,44 @@ Run verified 3D finite-element simulations with **CalculiX 2.24** (`engbench_fea
 
 CalculiX structural solves require a connected, watertight solid for the load path being analyzed:
 
-- For a single part, export its `.step` directly.
-- For a multi-part assembly (e.g. a welded/bolted rack frame), create `scripts/<subassembly>_fea.py` that builds the analyzed load path (e.g. one side frame + spotter bar + J-cup) using `operation="join"` for outer shells followed by internal hollow bores with `operation="cut"`.
-- **Coordinate lock:** Use the **exact same world X/Y/Z coordinates** as the full assembly `.glb` so the 3D Build Simulation mode overlays the stress/deflection mesh 1:1 over the ghosted CAD assembly.
+- **Preferred (zero duplicate scripts):** Pass `parts: ["part_a", "part_b", ...]` directly to `engbench_fea_run` / `engbench_fea_sweep` targeting the main assembly `.step`. Gmsh/OCCT filters those solids and boolean-fuses them into one watertight volume in their exact native world coordinates.
+- **Fallback (simplified FEA sub-assembly):** When the full assembly has complex non-structural hardware (fasteners, plates) that shouldn't be meshed, create `scripts/<subassembly>_fea.py` using `operation="join"` for outer shells and `operation="cut"` for hollow bores in the **exact same world X/Y/Z coordinates** as the full assembly `.glb` so the 3D Build Simulation view overlays the stress mesh 1:1.
 
-## Step 2: Define Geometric Boundary Conditions & Loads
+## Step 2: Select the Real Material & Define Boundary Conditions
 
-Use declarative `node_sets` selectors (`plane`, `box`, `cylinder`, `face_min`, `face_max`) so BCs survive remeshing and parameter sweeps:
+- **Canonical material ID:** Always pass the real material ID from `backend/python/eng_core/src/eng_core/data/materials.yaml` (e.g. `astm-a500-b` for structural SHS/RHS steel tubing at 317 MPa yield, `astm-a36` for mild steel plate at 250 MPa yield) and keep it matched with `metadata.material` in `spine.yaml`.
+- **Declarative `node_sets`:** Use `plane`, `box`, `cylinder`, `face_min`, `face_max` selectors so BCs survive remeshing and parameter sweeps.
+- **Native drop/impact loads:** For free-fall impact cases, pass `drop_height_mm` (plus optional `impactor_stiffness_n_per_mm` and `contact_compliance_mm`) directly on the load entry in `static_case["loads"]`:
 
 ```python
-static_case = {
-    "node_sets": {
-        "FLOOR_ANCHOR": {"type": "plane", "axis": "z", "at": 0.0, "tolerance": 2.0},
-        "LOAD_PAD": {"type": "box", "x": [-610.0, -540.0], "y": [440.0, 560.0], "z": [845.0, 855.0]},
-    },
-    "constraints": [
-        {"node_set": "FLOOR_ANCHOR", "dofs": [1, 2, 3], "label": "Floor anchor"}
-    ],
-    "loads": [
-        {"node_set": "LOAD_PAD", "mass_kg": 100.0, "label": "200 kg load (100 kg/side)"}
-    ],
-    "gravity": True,
-}
+"loads": [
+    {
+        "node_set": "SPOTTER_PAD",
+        "mass_kg": 100.0,
+        "drop_height_mm": 750.0,
+        "impactor_stiffness_n_per_mm": 234.0,
+        "contact_compliance_mm": 1.5,
+    }
+]
 ```
 
-### Dynamic Drop / Impact Load Conversion
-
-For a free-fall drop of mass $m$ through height $h = z_{\text{start}} - z_{\text{impact}}$, compute the energy-balance Dynamic Load Factor (DLF) using the **series static deflection** $\delta_{\text{st}} = \delta_{\text{structure}} + \delta_{\text{impactor}} + \delta_{\text{contact}}$:
-
-$$\text{DLF} = 1 + \sqrt{1 + \frac{2h}{\delta_{\text{st}}}}, \qquad F_{\text{impact}} = m g \cdot \text{DLF}$$
-
-Pass the equivalent static impact load per side into `loads` and set an appropriate emergency impact `required_safety_factor` (e.g. `2.0`).
+`engbench_fea_run` automatically runs a 1-pass static compliance solve to measure $\delta_{\text{structure}}$, computes the energy-balance Dynamic Load Factor $\text{DLF} = 1 + \sqrt{1 + 2h / \delta_{\text{st}}}$, and solves the equivalent impact load in one call.
 
 ## Step 3: Preflight, Mesh, and Solve
 
-- Run `engbench_fea_preflight` (or check `res["preflight"]`) to confirm:
-  - `connected_components == 1`
-  - Every `node_set` captures non-zero nodes at the intended centroid/bbox.
-- **Mesh & element order:**
-  - Use `element_order=1` (C3D4, `mesh_size_mm` ~ 12–20 mm) for fast, contiguous-node-ID sweeps and multi-feature thin-walled frames.
-  - Use `element_order=2` (C3D10) for higher bending accuracy on clean single solids; if Gmsh/CalculiX falls back or reports non-contiguous node IDs (`node > nk`), switch to `element_order=1` with a finer `mesh_size_mm` and verify mesh convergence.
-- Always pass `force_mesh=True` whenever the `.step` geometry changes.
-- Use `engbench_fea_sweep` / `svc.fea_sweep(...)` when running multiple load cases on the same geometry so Gmsh meshes only once.
+- Run `engbench_fea_preflight` (or check `res["preflight"]`) to confirm `connected_components == 1` and non-zero node counts on every `node_set`.
+- **Mesh & element order:** Both `element_order=1` (C3D4, fast iteration) and `element_order=2` (C3D10, higher bending accuracy; automatic C3D10→C3D4 fallback now compacts node IDs contiguously `1..N`) are supported cleanly. Always pass `force_mesh=True` whenever the `.step` geometry changes.
+- Use `engbench_fea_sweep` / `svc.fea_sweep(...)` for multiple load cases on the same geometry so Gmsh meshes only once.
 
 ## Step 4: Evaluate Results & Close the Design Loop
 
 Inspect `spatial_summary` from `fea-field.json`:
 
 - **Stress & Margin:** Check `peak_stress_mpa`, `p99_stress_mpa`, `singularity_ratio` (`peak / p99`), `safety_factor`, `safety_factor_p99`, and `passed_margin` against `required_safety_factor`.
-- **Deflection:** Check `max_displacement_mm` and `max_displacement_location_mm`.
-- **Hotspots:** Use `top_hotspots` to identify whether the governing stress is at mid-span, a joint/fillet, or a load pad.
-- **If `passed_margin` is `False`:** Increase section height/wall thickness or add gussets, re-export both `<subassembly>_fea.step` and the full assembly `.glb`/`.step`, re-run CalculiX with `force_mesh=True`, and update `spine.yaml` only once CalculiX confirms `safety_factor >= required_safety_factor`.
+- **Deflection & Hotspots:** Check `max_displacement_mm`, `max_displacement_location_mm`, and `top_hotspots`.
+- **If `passed_margin` is `False`:** Increase section height/wall thickness or add gussets, re-export via `engbench_cad_build(..., saveToSpine=True)` once CalculiX confirms `safety_factor >= required_safety_factor`.
 
-## Step 5: Keep 3D Build Simulation Tabs Clean
+## Step 5: Curate Clean 3D Build Simulation Tabs
 
-- Each completed run writes `runs/<run_id>/fea-field.json`, which **3D Build** renders automatically as a simulation tab to the right of **Build it** (with live **Strength used** vs **Deflection** 3D heatmaps, exaggerated bending, weak-point spotlight, force arrows, clamp hatching, and the docked **Results** HUD).
-- Keep `projects/<project>/runs/` focused on the **2–3 most important user-facing load cases** (e.g. one per key load-bearing component or critical drop case). Move intermediate convergence/baseline scratch runs to `runs_archive/` so the viewer top bar stays clean.
+- Pass `featured=True` and a stable `case_key` (e.g. `"spotter-bar-200kg"`, `"barbell-drop-200kg"`, `"squat-hook-200kg"`) for the **2–3 primary user-facing load cases**, and `featured=False` for convergence, baseline, or scratch runs.
+- **3D Build** automatically detects new `runs/*/fea-field.json` files via live auto-refresh, promotes only the latest `featured: true` run per `case_key` into the top bar, hot-swaps the active view when a case is re-run, and keeps non-featured/historical runs accessible in the `+` menu.

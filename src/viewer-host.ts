@@ -56,12 +56,112 @@ interface SpineJointMeta {
   unit: string;
 }
 
+interface CatalogMaterial {
+  id: string;
+  name: string;
+  aliases: string[];
+  densityGCm3?: number;
+}
+
+interface ResolvedMaterial {
+  id?: string;
+  label: string;
+  densityGCm3: number;
+}
+
 interface ParsedSpine {
   projectName?: string;
   projectDescription?: string;
   defaultLengthUnit?: string;
+  defaultMaterial?: ResolvedMaterial;
+  materialCatalog?: Record<string, ResolvedMaterial>;
   parts: Record<string, SpinePartMeta>;
   joints?: SpineJointMeta[];
+}
+
+let cachedMaterialsCatalog: CatalogMaterial[] | null = null;
+
+function loadMaterialsCatalog(): CatalogMaterial[] {
+  if (cachedMaterialsCatalog) return cachedMaterialsCatalog;
+  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.join(moduleDir, '..', 'backend', 'python', 'eng_core', 'src', 'eng_core', 'data', 'materials.yaml'),
+    path.join(process.cwd(), 'backend', 'python', 'eng_core', 'src', 'eng_core', 'data', 'materials.yaml'),
+  ];
+  let raw = '';
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c)) {
+        raw = fs.readFileSync(c, 'utf8');
+        break;
+      }
+    } catch {
+      // continue
+    }
+  }
+  const items: CatalogMaterial[] = [];
+  if (!raw) {
+    cachedMaterialsCatalog = items;
+    return items;
+  }
+  const lines = raw.split(/\r?\n/);
+  let cur: CatalogMaterial | null = null;
+  for (const line of lines) {
+    const idM = line.match(/^\s{2}-\s+id:\s*(.+)$/);
+    if (idM) {
+      if (cur) items.push(cur);
+      cur = {id: stripYamlQuotes(idM[1]), name: stripYamlQuotes(idM[1]), aliases: []};
+      continue;
+    }
+    if (!cur) continue;
+    const nameM = line.match(/^\s{4}name:\s*(.+)$/);
+    if (nameM) {
+      cur.name = stripYamlQuotes(nameM[1]);
+      continue;
+    }
+    const aliasM = line.match(/^\s{4}aliases:\s*\[(.*)\]\s*$/);
+    if (aliasM) {
+      cur.aliases = aliasM[1].split(',').map(s => stripYamlQuotes(s)).filter(Boolean);
+      continue;
+    }
+    const densM = line.match(/^\s{6}density:\s*\{[^}]*value:\s*([0-9.]+)[^}]*unit:\s*([^,}]+)\}/);
+    if (densM) {
+      let val = Number(densM[1]);
+      const unit = stripYamlQuotes(densM[2]).toLowerCase();
+      if (Number.isFinite(val) && val > 0) {
+        if (unit.includes('kg/m')) val = val / 1000;
+        cur.densityGCm3 = val;
+      }
+    }
+  }
+  if (cur) items.push(cur);
+  cachedMaterialsCatalog = items;
+  return items;
+}
+
+function resolveMaterialFromCatalog(query: string): ResolvedMaterial | null {
+  const q = query.trim().toLowerCase();
+  if (!q) return null;
+  const catalog = loadMaterialsCatalog();
+  for (const m of catalog) {
+    if (
+      m.id.toLowerCase() === q ||
+      m.name.toLowerCase() === q ||
+      m.aliases.some(a => a.toLowerCase() === q)
+    ) {
+      return {id: m.id, label: m.name, densityGCm3: m.densityGCm3 ?? 1.0};
+    }
+  }
+  for (const m of catalog) {
+    if (
+      m.name.toLowerCase().includes(q) ||
+      q.includes(m.id.toLowerCase()) ||
+      m.aliases.some(a => a.toLowerCase().includes(q) || q.includes(a.toLowerCase()))
+    ) {
+      return {id: m.id, label: m.name, densityGCm3: m.densityGCm3 ?? 1.0};
+    }
+  }
+  return null;
 }
 
 interface CachedBuffer {
@@ -469,6 +569,9 @@ function parseSpineYaml(spinePath: string): ParsedSpine {
           }
         }
         current.description = desc;
+      } else if (/^\s+material:\s*(.+)$/.test(line)) {
+        const matM = line.match(/^\s+material:\s*(.+)$/);
+        if (matM) current.material = stripYamlQuotes(matM[1]);
       } else if (/^\s+metadata:\s*$/.test(line)) {
         section = 'meta';
         sectionIndent = indent;
@@ -1153,7 +1256,46 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     }
 
     const spinePath = input.spinePath || findNearestSpine(path.dirname(gltfPath));
-    const spine = spinePath ? parseSpineYaml(spinePath) : {parts: {}};
+    const spine: ParsedSpine = spinePath ? parseSpineYaml(spinePath) : {parts: {}};
+    const matCatalogMap: Record<string, ResolvedMaterial> = {};
+    for (const m of loadMaterialsCatalog()) {
+      matCatalogMap[m.id.toLowerCase()] = {id: m.id, label: m.name, densityGCm3: m.densityGCm3 ?? 1.0};
+    }
+    spine.materialCatalog = matCatalogMap;
+    // Resolve project defaultMaterial from spine.yaml or latest FEA run (never hardcoded PETG)
+    const simProjectRoot = spinePath
+      ? (spinePath.endsWith('.db') ? path.dirname(path.dirname(spinePath)) : path.dirname(spinePath))
+      : path.dirname(gltfPath);
+    let firstPartMat = Object.values(spine.parts).find(p => p.material)?.material;
+    if (!firstPartMat && spinePath?.endsWith('.db')) {
+      const yamlFallback = path.join(simProjectRoot, 'spine.yaml');
+      if (fs.existsSync(yamlFallback)) {
+        const yamlSpine = parseSpineYaml(yamlFallback);
+        firstPartMat = Object.values(yamlSpine.parts).find(p => p.material)?.material;
+      }
+    }
+    if (firstPartMat) {
+      spine.defaultMaterial = resolveMaterialFromCatalog(firstPartMat) || {label: firstPartMat, densityGCm3: 1.0};
+    } else {
+      const runsDir = path.join(simProjectRoot, 'runs');
+      try {
+        if (fs.existsSync(runsDir)) {
+          const runDirs = fs.readdirSync(runsDir).sort().reverse();
+          for (const d of runDirs) {
+            const fp = path.join(runsDir, d, 'fea-field.json');
+            if (!fs.existsSync(fp)) continue;
+            const fdata = JSON.parse(fs.readFileSync(fp, 'utf8'));
+            const mname = fdata?.summary?.material_name;
+            if (typeof mname === 'string' && mname.trim()) {
+              spine.defaultMaterial = resolveMaterialFromCatalog(mname) || {label: mname, densityGCm3: 7.85};
+              break;
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
     const electronics = collectElectronicsSummary(gltfPath, cached.parsedPcb);
 
     // Read revisions & recent studies directly from .engbench/project.db if available

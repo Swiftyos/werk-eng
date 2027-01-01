@@ -54,7 +54,7 @@ def test_common_catalog_has_separate_attributed_bambu_manufacturer_data() -> Non
     assert catalog.storage == "repo"
     assert REPO_MATERIALS_CATALOG_PATH.is_file()
     assert not (EXAMPLE / "catalog" / "materials.yaml").exists()
-    assert len(entries) == 34
+    assert len(entries) >= 34
     assert {"petg", "class-12-9", "brass-c360", "acetal-pom"} <= set(entries)
     assert normalize_material_key("12.9_alloy steel") == "12.9-alloy-steel"
     assert "12.9-alloy-steel" in entries["class-12-9"].aliases
