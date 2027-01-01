@@ -1,11 +1,84 @@
-# 3D Build (n8n Werk Mod)
+# Werk Engineering Toolkit
 
-Unified n8n Werk mod combining:
+**3D Build** is a full professional engineering toolkit for **n8n Werk**. It combines an AI-guided engineering lifecycle, specialist design and simulation tools, an eng-bench backend, and an interactive 3D viewer. Use it for mechanical products, electronics, robotics, aircraft, and mixed hardware projects, from the first brief through requirements, design, verification, manufacturing preparation, and release review.
 
-- **3D Build viewer** (`src/ui/viewer.html`): Interactive 3D CAD artifact tab for SolidCraft (`.sc`), glTF, GLB, STEP (`.step`/`.stp` via OpenCASCADE WASM), and `spine.yaml` materials with studio lighting, X-Ray, exploded view, section cuts, and saved views.
-- **Backend setup** (`src/ui/panel.html`): Check the bundled eng-bench backend, probe adapters, compare tool versions and install dependencies. Engineering operations remain available through `mod:3d-build`.
+The toolkit helps structure and perform engineering work; it does not replace engineering judgment or certify a design. Viewer previews, animations, and simulations are not physical validation. Review requirements, assumptions, evidence, and open issues before manufacture or release.
 
-## Try it
+## What is included
+
+| Area | Capabilities |
+| --- | --- |
+| Engineering lifecycle | Concept briefs, measurable requirements, standards and hazards, architecture, interfaces, sizing, design reviews, verification, pilot builds, and release records |
+| Mechanical and robotics | Parametric CAD, assemblies and fit checks, DFM/DFA review and animated assembly guides |
+| Electronics and wiring | KiCad schematics and PCBs, ERC/DRC checks, harness routing, clipping, slack, and motion studies |
+| Simulation and analysis | Structural FEA, thermal and CFD studies, RF and antenna simulation, aircraft aerodynamics, flight dynamics, and powered-wake studies |
+| 3D Build viewer | SolidCraft `.sc`, glTF/GLB, STEP, and `spine.yaml`; parts and feature history, supported parameter edits, STEP export, exploded and section views, finishes, wiring, and animated assembly guides |
+| Product media | Blender renders, annotated and exploded views, product videos, and web-ready GIFs |
+
+Specialist skills load only when needed. Every project keeps its own revisioned requirements, design files, evidence, and progress rather than relying on chat alone.
+
+## Install
+
+### Prerequisites
+
+- n8n Werk with access to **Settings → Mods**.
+- Node.js 22.21+ and npm.
+- Git to clone or update the repository.
+- Python 3, `uv`, and `pnpm` for the engineering backend. Individual adapters can have additional requirements; 3D Build reports platform exclusions and setup issues.
+
+From a checkout of this repository:
+
+```sh
+npm ci
+npm run install:mod
+```
+
+This builds the mod and copies it into the n8n Werk user mods folder. In Werk, open **Settings → Mods → Reload**, then open **3D Build** from the left rail.
+
+To distribute or install an archive instead:
+
+```sh
+npm run pack
+```
+
+Install the generated `dist/3d-build.werkmod` through **Settings → Mods**.
+
+### Set up the engineering backend
+
+1. Open **3D Build** and check core readiness.
+2. Install any missing prerequisites. Review the proposed commands before confirming.
+3. Use **Installation options** for a dry run or individual tool groups, or choose **Install all tools** for the full toolkit.
+4. Open **Tool inventory** to probe adapters, inspect pins and install options, and check for updates. Update only compatible tools; some apps, including Blender on Apple Silicon, must be quit before updating.
+5. Open a model in the separate **3D Build** viewer. A custom backend path in **3D Build → Settings** must point to updated backend code after an upgrade.
+
+## Create your first project
+
+The fastest way is to let Werk guide the lifecycle. Open a workspace with this mod installed and send:
+
+> Create revision A of an indoor wall-mounted temperature sensor in `projects/my_sensor/A`. Follow `engineering-start`. Start with the brief, measurable requirements, standards, and hazards. Ask me for missing operating constraints. Do not start fabrication or claim release readiness.
+
+Then:
+
+1. **Define the outcome.** Describe what the product must do, where it will operate, who it is for, expected quantity, constraints, and measurable success criteria.
+2. **Create a revision folder.** The agent initializes `projects/my_sensor/A` with templates such as `brief.md`, `requirements.csv`, `hazards.csv`, `progress.csv`, CAD, BOM, test, and release records. Templates are starting points, not completed engineering.
+3. **Complete the first phases.** Replace templates with project-specific content, record exact identifiers and units, and link claims to real evidence. Update `progress.csv` only when the required review evidence exists.
+4. **Continue at the next gate.** Ask Werk to continue. It reads the current revision and loads the next appropriate specialist instead of restarting or skipping unresolved dependencies.
+5. **Inspect and verify.** Open generated GLB or STEP files in **3D Build**. Run the planned analyses and tests, record results, and use `design-review` before reusing results, claiming completion, or handing off for manufacture.
+
+To scaffold the same revision manually from the repository root:
+
+```sh
+python3 scripts/project/project.py init projects/my_sensor/A
+python3 scripts/project/project.py check projects/my_sensor/A
+```
+
+Use a new revision directory such as `B` for the next revision; do not overwrite earlier evidence. `project.py check` validates handoff structure and finds the next incomplete phase. It does not establish engineering validity or authorize production.
+
+Progress IDs are tracker labels, not skill names. Existing robotics revisions use the same checker. Aircraft and VTOL projects add `aircraft-design`.
+
+## Feature reference
+
+### Try it
 
 **Mine · mapping network** is an original 96 × 144 m tunnel layout inspired by subterranean mapping challenges. In Simulation → Survey progress, explore three ground loops, five blind headings, six junctions and four excavated halls. From junction 02, rise to 18 m and fly east through the cyan-marked upper passage to the 42 m shaft at 03. Survey history is separate for each altitude band. The 18 m horizontal scan uses ideal pose and box intersections, not SLAM or the Gazebo simulator. Reset clears the trail. **Inspection drone course** has six over/under targets in two directions from the launch apron. Centre-height proximity counts a visit, not proof of obstacle clearance.
 
@@ -17,11 +90,11 @@ Agents can call the 3D Build mod RPC `open.viewer` with a payload like `{"filePa
 
 The outdoor renderer incorporates Aura-Lab code under `vendor/aura/LICENSE`. See `vendor/aura/rebuild.mjs` and `vendor/try-maps/CREDITS.md` for provenance.
 
-## Shared aerodynamic studies
+### Shared aerodynamic studies
 
 The [Metal wind tunnel](backend/aero/README.md) accepts GLB/STL assemblies on uniform or nested grids. It supports interpolated walls, [powered actuator disks](backend/aero/disks.md), six-component histories and grid screening. Use the [independent OpenFOAM workflow](backend/aero/foam.md) for unpowered comparisons. Use the [experimental comparison workflow](backend/aero/experiment.md) for measured aircraft and rotor loads. These are standalone backend commands, not viewer settings.
 
-## Physical wiring
+### Physical wiring
 
 Open [the bench demo](projects/wiring_demo/bench.gltf) in the built mod, then choose **Wiring harness**. The demo is an illustrative envelope study, not production hardware. With Node dependencies installed, run `npm run build` and `cd backend && uv sync --all-packages`. Install the updated mod to use it in Werk; an existing custom backend override must also point to updated code. No WireViz dependency is required for 3D routing.
 
@@ -31,7 +104,7 @@ Use Z-up millimetres in the assembly frame. For multi-model projects set `physic
 
 The viewer discovers [electronics/harness.yaml](projects/wiring_demo/electronics/harness.yaml) beside the model or in its project root. Existing electrical-only harnesses remain report-only. Pick two ports to connect them, select a wire to route it, or use **Install** for playback. Live edits rewrite YAML (including formatting and comments); use a version-controlled copy. The electrical report is a snapshot, not a live result. Run `wiring_harness` again after changes. See the [wiring skill](.agents/skills/wiring-design/SKILL.md) for schema, tools and limits.
 
-## Native SolidCraft workbench
+### Native SolidCraft workbench
 
 Open a ZIP-format .sc file with **3D Build**, or open a project and choose an SC entry from its model menu. A project-root native document ranks ahead of previews; archives rank behind current models. An explicit file always opens that file. Discovery skips managed runs; use the artifact link or file path for a run snapshot.
 
@@ -45,7 +118,7 @@ Open a ZIP-format .sc file with **3D Build**, or open a project and choose an SC
 
 **Regression:** on Node 22.21+ run `npm ci`, `npm run build`, `npm run typecheck` and `node --test scripts/test-*.mjs`. The native test skips without the app. It works in temporary directories on a generated two-body model and a copy of the historical 91-feature rack, not the current assembly. None of these commands install or reload the mod.
 
-## Visual finishes
+### Visual finishes
 
 Keep the engineering material in `metadata.material`. Add `metadata.finish` to a spine part or `extras.finish` to a glTF node to change appearance without changing density or simulation inputs. An explicit spine color tints the finish. Textures and transparent surfaces are preserved.
 
@@ -68,29 +141,3 @@ npm install
 npm run typecheck
 npm run build
 ```
-
-## Install into n8n Werk
-
-### Option 1: Symlink for local development
-
-```sh
-npm run install:mod
-```
-
-(Or `npm run install:mod:copy` to copy instead of symlinking.)
-
-### Option 2: Build a `.werkmod` archive
-
-```sh
-npm run pack
-```
-
-This creates `dist/3d-build.werkmod`, which can be installed directly in n8n Werk (**Settings → Mods**).
-
-## First-time setup inside Werk
-
-1. Open **3D Build** in the left rail.
-2. Check core readiness. Install missing prerequisites (pnpm, uv and Python 3) before running **Install all tools**. Review the commands before confirming. **Installation options** includes a dry run and individual groups.
-3. The **Tool inventory** probes the backend registry automatically. Expand a row for its adapter, pin and install or release options. **Check for updates** queries PyPI, Homebrew, GitHub and conda-forge without changing installed versions. 3D Build checks releases on backend startup and daily. Its badge counts installed tools with newer releases or installer pins. The Updates filter shows the same tools. An exclamation mark indicates a separate setup issue. Platform exclusions do not trigger warnings.
-4. **Update all** asks once before applying compatible updates. Gmsh and its Python bindings share one upgrade when both use the backend environment. Quit Blender first on Apple Silicon Macs. The standalone app updater verifies the download and signature, tests it headlessly, and keeps the old app in a backup folder under `/Applications`.
-5. Open the separate **3D Build** viewer from a thread to inspect a model.

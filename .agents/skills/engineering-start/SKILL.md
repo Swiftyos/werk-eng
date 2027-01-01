@@ -7,7 +7,7 @@ description: Required first step when starting, resuming or taking over any hard
 
 1. Identify the project, requested outcome and revision. Look for existing files before creating anything. On resume, read the latest handoff, spine.yaml, progress.csv and relevant evidence where available. Continue at the first unresolved dependency for the requested scope. Recheck affected work if inputs changed. Never reset progress.
 2. For new work, establish purpose, operating conditions, constraints, quantity and success criteria. Ask only for missing decisions that block the next step.
-3. Preserve the existing phase system. For a new lifecycle use `robot-process` for robotics, otherwise `engineering-process`. Follow its phase map for requirements, hazards, architecture, sizing, drawings, BOM, manufacturing, verification and release. Add `aircraft-design` for aircraft, drones and VTOL integration, not a second lifecycle. For a focused task, check prerequisites and go straight to its specialist.
+3. Use `projects/<name>/` for new 3D Build work. For a full revision, use `python3 scripts/project/project.py init projects/<name>/A` from the toolkit root only for a new folder. Use `check` instead of `init` to resume a tracked revision. Progress IDs are record labels, not skills. For focused tasks, check prerequisites and go directly to the specialist. For robotics, check link frames, actuator loads, travel limits and safe stop behavior. For aircraft, drones and VTOL, load `aircraft-design`.
 
 ## Load only when needed
 

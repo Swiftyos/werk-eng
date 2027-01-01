@@ -13,14 +13,17 @@ test('3D Build exposes its engineering router, specialists and support files', a
   assert.match(prompt, /engineering-start/);
   assert.ok(prompt.includes('skills.load'));
   const {skills} = await load({});
-  assert.ok(skills.length >= 50);
+  assert.deepEqual(skills.filter(name => /^(engineering|robot)-/.test(name)), [
+    'engineering-render', 'engineering-start', 'engineering-video', 'engineering-web-gif',
+  ]);
   for (const name of skills) {
     const {content, resources} = await load({name});
     assert.ok(content.includes(`name: ${name}\n`), name);
     for (const file of resources) assert.ok((await load({name, file})).content.length);
   }
-  for (const name of ['robot-process', 'engineering-process']) {
-    assert.ok((await load({name})).resources.includes('templates/progress.csv'));
+  const router = await load({name: 'engineering-start'});
+  for (const [, name] of router.content.matchAll(/`([a-z][a-z-]+)`/g)) {
+    if (!['init', 'check'].includes(name)) assert.ok(skills.includes(name), name);
   }
   await assert.rejects(load({name: 'engineering-start', file: '../../../mod.json'}));
   await assert.rejects(load({name: '../other'}));

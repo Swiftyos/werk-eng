@@ -14,7 +14,7 @@ design change.
 
 ## Inputs and scope
 
-Optional branch after engineering-cad. Read the revision's cad.md, assembly tree and intended view. For standalone work record the supplied model and units. Keep a separate render copy under media/; never modify engineering geometry. Confirm permission for any third-party parts or confidential internals before preparing public views. Use Blender 4.2 or compatible and Pillow 10.1+ for annotations. The command above runs a **project driver you write**, not a bundled render.py. Use blender on PATH on Linux. Resolve scripts/ relative to this SKILL.md.
+Optional branch after `part-design`. Read the revision's cad.md, assembly tree and intended view. For standalone work record the supplied model and units. Keep a separate render copy under media/; never modify engineering geometry. Confirm permission for any third-party parts or confidential internals before preparing public views. Use Blender 4.2 or compatible and Pillow 10.1+ for annotations. The command above runs a **project driver you write**, not a bundled render.py. Use blender on PATH on Linux. Resolve scripts/ relative to this SKILL.md.
 
 ## Workflow
 
@@ -66,6 +66,6 @@ Roughly in order of effect:
 
 ## Review and handoff
 
-Save the driver, .blend with resolved dependencies, preview, final PNG and optional clean/annotated pair. Export anchors with studio.project and JSON; run ordinary Python: `python3 scripts/annotate.py render.png anchors.json labels.json annotated.png`. Inspect all warnings, visibility and callouts against the BOM. Never substitute these images for engineering-drawings.
+Save the driver, .blend with resolved dependencies, preview, final PNG and optional clean/annotated pair. Export anchors with studio.project and JSON; run ordinary Python: `python3 scripts/annotate.py render.png anchors.json labels.json annotated.png`. Inspect all warnings, visibility and callouts against the BOM. Never substitute these images for manufacturing drawings.
 
 Record source revision, Blender version, material assumptions, camera, resolution, color transform, samples and actual preview checks in media/notes.md. Block delivery on clipped features, missing parts or unmarked stand-ins. Next: engineering-video if motion is requested.
