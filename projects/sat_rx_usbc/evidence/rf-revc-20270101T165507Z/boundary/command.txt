@@ -1,0 +1,2 @@
+openems-python -B projects/sat_rx_usbc/scripts/rf_edge_study.py projects/sat_rx_usbc/evidence/rf-revc-20270101T165507Z/boundary
+openems-python -B projects/sat_rx_usbc/scripts/rf_edge_study.py projects/sat_rx_usbc/evidence/rf-revc-20270101T165507Z/boundary --solve

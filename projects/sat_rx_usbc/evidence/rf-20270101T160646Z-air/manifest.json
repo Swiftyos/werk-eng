@@ -1,0 +1,10 @@
+{
+  "projects/sat_rx_usbc/electronics/sat_rx_spec.yaml": "3817f2156899f2fef11a2d1bee094ea0ff32f1113a9aee324622e3d2ff7d7c34",
+  "projects/sat_rx_usbc/electronics/sat_rx_usbc.kicad_pcb": "f31500f626d664671015ec884bbaa436176d9bd455e97a74faa53049a5d23fd3",
+  "projects/sat_rx_usbc/evidence/rf-20270101T160646Z-air/case.json": "bace0e75f3d3aab084b237e3b2cd2aa60ace61172e28a1df72293948f3919e06",
+  "projects/sat_rx_usbc/evidence/rf-20270101T160646Z-air/command.txt": "2595dbaa143ba03acc2c1749627edec8958f56b5d109706b58447ee7e0eef717",
+  "projects/sat_rx_usbc/evidence/rf-20270101T160646Z-air/preflight/openems_fdtd/inputs.json": "7f4e0607d9fd2e4691a74a4f06112f2c05143acb2d8f7bef16a19b8aabf6e1a6",
+  "projects/sat_rx_usbc/evidence/rf-20270101T160646Z-air/preflight/openems_fdtd/model.xml": "9ee88665950159078075d41c5e7f31c97cbd22341b0afe9a81cb756ee8da793d",
+  "projects/sat_rx_usbc/scripts/openems_patch_sim.py": "2aa088fedb9987d7b039a5dc4bf9857b0b26de0109a09c63d6186fd18f500c45",
+  "projects/sat_rx_usbc/scripts/validate_rf.py": "d50accdc6a8165dba21dd075a243f0bee83606bd8d7d1c74023c223e5ccc8687"
+}

@@ -1,0 +1,46 @@
+{
+  "run": "power-20270101T160555683835Z",
+  "scope": "Assumed adapter; not supplier, USB compliance or SDR verification",
+  "harness_errors": 0,
+  "logical_flips": 2,
+  "wire_loop_ohm": 0.0285,
+  "budget_loop_ohm": 0.16,
+  "dc_points": 33,
+  "min_dc_v": 4.67,
+  "max_drop_v": 0.08,
+  "ac_Hz_V_per_V": [
+    [
+      100.0,
+      1.0
+    ],
+    [
+      1000.0,
+      1.000019
+    ],
+    [
+      10000.0,
+      1.001895
+    ],
+    [
+      100000.0,
+      1.144476
+    ],
+    [
+      1000000.0,
+      0.0486733
+    ]
+  ],
+  "step_10ns_5ns_minV_maxV_peakA": [
+    [
+      4.645661,
+      4.758338,
+      0.561772
+    ],
+    [
+      4.645661,
+      4.758338,
+      0.561772
+    ]
+  ],
+  "caution": "Transient host peak exceeds 500 mA in assumed RLC. Scope actual host current and VBUS; assess limiting, attach, suspend and configuration before use."
+}

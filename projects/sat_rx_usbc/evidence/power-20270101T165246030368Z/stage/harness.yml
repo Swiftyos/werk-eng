@@ -1,0 +1,53 @@
+name: rev_c_mac_to_internal_nesdr_v5
+assembly:
+  receiver: Nooelec NESDR SMArt v5 USB-A male retained inside J2; SMA female
+  cable: Qualify 0.50 m, 18 AWG equivalent per power leg, mated cable loop ≤66 mΩ at 60 C including both Type-C ends, no shield credit. External passive unmarked USB 2.0 Type-C to Type-C data cable (not charge-only). Verify actual length, resistance, USB-IF evidence, ratings and both plugs.
+  entry: J1 USB4105-GF-A receptacle at housing; check seating, overmould, both flips and ingress separately.
+  signal: 90 ohm differential target. See usb_interface/REVIEW.md for pair branches, D+ transitions and skew. Test TDR, HS eye, enumeration and sustained stream.
+  shield: Cable screen between shells. J1 and J2 shells bonded to PCB ground; no screen credit for return current.
+  power: Assume attached 5 V host, default USB 2.0 budget. Limit to 100 mA before configuration then obey descriptor and granted current up to 500 mA. Verify suspend and attach inrush separately.
+  limitations: J1 directly feeds J2 even without SDR. No hub, PD, CC monitor, power switch, reverse isolation or local overcurrent protection. Never power from J2 or expose as general downstream port. U1 protects data and clamps VBUS, not CC.
+  reference: USB-IF Type-C Cable and Connector Specification (USB 2.0 C-C assemblies); USB 2.0 sections 7.2 and 9.6.3.
+# One through CC conductor; no cable Rd. Plug B5 and SBU unused here.
+interface:
+  VBUS: [A4, A9, B4, B9]
+  GND: [A1, A12, B1, B12]
+  rd_to_ground: {A5: R1, B5: R2}
+  rd_ohm: 5100
+  tolerance_pct: 1
+  open: [A8, B8]
+  receptacle_map_each_end:
+    normal: {cc: A5, dp: A6, dm: A7}
+    flipped: {cc: B5, dp: B6, dm: B7}
+connectors:
+  HOST:
+    type: C plug at Mac
+    pins: &pins [VBUS, A7, A6, GND, SH, A5]
+    pinlabels: &labels [VBUS, DM, DP, GND, SHIELD, CC]
+  DEVICE:
+    type: C plug at J1
+    pins: *pins
+    pinlabels: *labels
+# Screening assumptions only. Equivalent conductor AWG; SH is a continuity proxy.
+wires:
+  - {id: P, net: VBUS, from: HOST.VBUS, to: DEVICE.VBUS, awg: 18, length_m: 0.50, current_a: 0.5, voltage_v: 5}
+  - {id: M, net: DM, from: HOST.A7, to: DEVICE.A7, awg: 28, length_m: 0.50}
+  - {id: D, net: DP, from: HOST.A6, to: DEVICE.A6, awg: 28, length_m: 0.50}
+  - {id: N, net: GND, from: HOST.GND, to: DEVICE.GND, awg: 18, length_m: 0.50, current_a: 0.5, voltage_v: 5}
+  - {id: S, net: SHIELD, from: HOST.SH, to: DEVICE.SH, awg: 28, length_m: 0.50}
+  - {id: CC, net: CC, from: HOST.A5, to: DEVICE.A5, awg: 28, length_m: 0.50}
+# Separate RF assembly: no assumed AWG or length in DC wire solver.
+coax:
+  type: Internal 50 ohm SMA male (standard polarity) to underside probe; leave bias off
+  paths: {SMA.center: probe.patch, SMA.body: probe.ground}
+  check: Short shield bond at underside ground; insulate probe through ground clearance. Confirm continuity, center isolation, routing, retention, connector torque and installed VNA response.
+# Design allocations, NOT measured or guaranteed. Require ratings at operating temperature.
+study:
+  copper_c: 60
+  per_leg_wire_max_ohm: 0.013
+  per_mated_group_max_ohm: 0.030  # host C, J1 C, J2 A on each leg incl terminations
+  pcb_vbus_ohm: 0.050  # compare routed copper estimate; includes via allowance
+  pcb_ground_ohm: 0.020  # proxy for planes, solder and vias; measure both legs
+  required_group_rating_a: 1.0  # minimum screening target, not a vendor rating
+  loop_drop_limit_v: 0.10  # retained design target, flag misses
+  provisional_device_floor_v: 4.50  # verify actual module minimum

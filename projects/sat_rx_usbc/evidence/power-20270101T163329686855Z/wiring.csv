@@ -1,0 +1,7 @@
+id,from_pin,to_pin,wire,length,tolerance,terminal,tool,label,test
+P,HOST.VBUS,DEVICE.VBUS,22 AWG,0.500 m,+/- 10 mm,,,VBUS,continuity < 0.5 ohm; rail 5 V
+M,HOST.A7,DEVICE.A7,28 AWG,0.500 m,+/- 10 mm,,,DM,continuity < 0.5 ohm
+D,HOST.A6,DEVICE.A6,28 AWG,0.500 m,+/- 10 mm,,,DP,continuity < 0.5 ohm
+N,HOST.GND,DEVICE.GND,22 AWG,0.500 m,+/- 10 mm,,,GND,continuity < 0.5 ohm; rail 5 V
+S,HOST.SH,DEVICE.SH,28 AWG,0.500 m,+/- 10 mm,,,SHIELD,continuity < 0.5 ohm
+CC,HOST.A5,DEVICE.A5,28 AWG,0.500 m,+/- 10 mm,,,CC,continuity < 0.5 ohm

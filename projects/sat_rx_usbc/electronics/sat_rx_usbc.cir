@@ -1,30 +1,24 @@
-* sat_rx_usbc — 50-Ohm L-Band RF Frontend AC Frequency Response (ngspice-47)
-* ANT1 (50 Ohm) -> C1 (100 pF) -> U1 SPF5189Z LNA -> FL1 1.694 GHz SAW BPF -> U2 SDR (50 Ohm)
-
-V_ANT ant_src 0 DC 0 AC 2.0
-R_ANT ant_src rf_ant 50
-C1 rf_ant lna_in 100p
-
-* U1: SPF5189Z 50-ohm matched LNA (+18.7 dB matched gain = 8.61x -> 17.22x open-circuit)
-R_LNA_IN lna_in 0 50
-E_LNA lna_drv 0 lna_in 0 17.22
-R_LNA_OUT lna_drv rf_lna_out 50
-
-* FL1: 1.694 GHz SAW Bandpass Filter (coupled series/shunt RLC resonator, ~1.8 dB IL)
-L_SAW1 rf_lna_out saw_m1 120n
-C_SAW1 saw_m1 saw_mid 73.54f
-R_SAW1 saw_mid rf_filt_out 11.5
-L_SAW_SH saw_mid 0 0.45n
-C_SAW_SH saw_mid 0 19.61p
-
-* U2: RTL2832U SDR 50-ohm input termination
-R_SDR_IN rf_filt_out 0 50
-
-.ac dec 200 500Meg 3.5G
-.meas ac vout_1694m find v(rf_filt_out) at=1.694e9
-.meas ac vout_peak max v(rf_filt_out) from=1.5e9 to=1.9e9
-.meas ac f_peak_hz max_at v(rf_filt_out) from=1.5e9 to=1.9e9
-.meas ac vout_900m find v(rf_filt_out) at=900e6
-.meas ac vout_2400m find v(rf_filt_out) at=2.4e9
-.meas ac vlna_1694m find v(rf_lna_out) at=1.694e9
+* Rev C attached Mac -> C-C -> J1 -> interface -> J2 -> captive SDR.
+* Assumptions only: total VBUS load at device. No attach, CC, protection or data simulation.
+* 10m per qualified Type-C rail group; 30m per Type-A rail. PCB ground and dynamic L/C/ESR are proxies.
+Vhost host 0 DC 4.75 AC 1
+Rmac host cp 10m
+Rcable cp endp 13m
+Rj1 endp j1p 10m
+Rboard j1p j2p 50m
+Rj2 j2p lead 30m
+Lloop lead bus 500n
+Rj2g ret j2g 30m
+Rplane j2g j1g 20m
+Rj1g j1g endg 10m
+Rcableg endg cg 13m
+Rmacg cg 0 10m
+Resr bus bulk 50m
+Cbulk bulk ret 4.7u
+Iload bus ret DC 0.1 PULSE(0.1 0.5 10u 1u 1u 45u 100u)
+* Unloaded differential sense: magnitude per volt of host ripple.
+Esense device 0 bus ret 1
+.ac dec 100 100 1Meg
+.print ac vm(device)
+* power_check.py substitutes transient analysis of the same circuit for step tests.
 .end

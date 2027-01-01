@@ -1,65 +1,70 @@
 schema_version: 1
 project:
   name: sat_rx_usbc
-  description: L-Band Satellite Receiver PCB with Integrated Microstrip Patch Antenna, USB-C to MacBook, and RF-Transparent Mechanical Enclosure
+  description: Rev C sheltered 1694 MHz receiver prototype, not released
 root:
   id: sat_rx_assembly
   kind: assembly
-  description: Complete L-band satellite receiver assembly combining 4-layer patch-antenna PCB, USB-C interface, and 2-piece weather-resistant radome enclosure
+  description: Passive patch and internal NESDR SMArt v5 with populated USB interface board and recessed USB-C socket. No ingress rating.
+  requirements:
+    - id: match
+      description: Enclosed S11 at 1694 MHz must not exceed -10 dB.
+      category: performance
+      metric: enclosed_s11_1694
+      operator: "<="
+      target: { value: -10, unit: dB }
+    - id: tuning
+      description: Absolute enclosed resonance offset from 1694 MHz.
+      category: performance
+      metric: resonance_offset
+      operator: "<="
+      target: { value: 5, unit: MHz }
+    - id: reception
+      description: Output SNR at specified service bandwidth, site and pointing (conditions pending).
+      category: performance
+      metric: output_snr
+      operator: ">="
+      target: { value: 8, unit: dB }
+    - id: host
+      description: Sustain USB 2.0 streaming to the target Mac in both plug orientations within granted power.
+      category: interface
+    - id: sheltered
+      description: Verify lid and socket protection, condensation management and module temperatures for agreed sheltered exposure before outdoor use.
+      category: interface
   children:
     - id: bottom_shell
       kind: part
-      description: Lower shelled enclosure with M3 standoffs, USB-C cutout, and LED light-pipe hole
-      metadata:
-        material: PETG (Matte Charcoal)
-        color: "#29303b"
-      parameters:
-        width: { value: 123, unit: mm }
-        depth: { value: 73, unit: mm }
-        wall_thickness: { value: 2.5, unit: mm }
+      description: Tray with recessed USB-C entry and bosses
+      metadata: { material: UV stabilized PC }
     - id: radome_lid
       kind: part
-      description: RF-transparent top radome cover with raised 50mm patch window, SMA port aperture, and M3 countersinks
-      metadata:
-        material: Polycarbonate (RF-Transparent)
-        color: "#dce3ed"
-      parameters:
-        width: { value: 123, unit: mm }
-        depth: { value: 73, unit: mm }
-        wall_thickness: { value: 2.0, unit: mm }
+      description: 4 mm opaque lid with eight bearing seats
+      metadata: { material: UV stabilized PC }
     - id: pcb_board
       kind: part
-      description: 4-layer FR-4 satellite receiver PCB (115x65x1.6mm) with integrated patch antenna, LNA, SAW filter, and USB-C bridge
-      metadata:
-        material: FR-4 TG170 (4-layer)
-        color: "#0f572b"
-      parameters:
-        board_width: { value: 115, unit: mm }
-        board_height: { value: 65, unit: mm }
-        board_thickness: { value: 1.6, unit: mm }
-    - id: patch_antenna_element
+      description: 65 x 65 x 1.6 mm Rev B probe-fed patch board
+      metadata: { material: FR4 }
+    - id: masked_patch
       kind: part
-      description: 35.6x35.6mm ENIG gold microstrip patch radiator retuned for 1.694 GHz inside Al/ASA enclosure
-      metadata:
-        material: Copper / ENIG Gold
-        color: "#e0b338"
-      parameters:
-        patch_size: { value: 35.6, unit: mm }
-    - id: usbc_receptacle
+      description: 41.55 mm square masked radiator integral to PCB
+      metadata: { material: Copper }
+    - id: NESDR_v5_envelope
       kind: part
-      description: Edge-mounted USB-C receptacle (GCT USB4105) for direct connection to MacBook
-      metadata:
-        material: Stainless Steel 304
-        color: "#c2c7d1"
-    - id: sma_connector
+      description: Nooelec 100701 tuner with USB and SMA, provisional envelope
+      metadata: { material: Aluminum }
+    - id: SMA_mated_envelope
       kind: part
-      description: Vertical SMA coaxial RF test port
-      metadata:
-        material: Brass (Gold-Plated)
-        color: "#dbad33"
-    - id: m3_screw
+      description: Internal 50 ohm coax assembly, SMA male
+      metadata: { material: Brass }
+    - id: usb_interface
       kind: part
-      description: M3x12 stainless socket head cap screws (x4) securing radome lid to enclosure standoffs
-      metadata:
-        material: Stainless Steel 304
-        color: "#bdc2cc"
+      description: 55 x 30 mm four-layer board, GCT USB4105-GF-A, TE 292303-7, USBLC6-2SC6 and two 5.1k CC resistors
+      metadata: { material: FR4 }
+    - id: compressed_perimeter_seal
+      kind: part
+      description: 2 mm foam compressed to 1.5 mm
+      metadata: { material: Silicone }
+    - id: mounting
+      kind: part
+      description: 12 M3x6 and 4 M2.5x5 socket screws with threaded inserts
+      metadata: { material: Stainless steel }

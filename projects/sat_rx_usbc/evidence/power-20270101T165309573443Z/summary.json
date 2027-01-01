@@ -1,0 +1,81 @@
+{
+  "run": "power-20270101T165309573443Z",
+  "scope": "Rev C attached VBUS assumptions; not USB compliance or SDR verification",
+  "board": {
+    "through_CC_host_J1_Rd": {
+      "AA": [
+        "A5",
+        "A5",
+        "R1"
+      ],
+      "AB": [
+        "A5",
+        "B5",
+        "R2"
+      ],
+      "BA": [
+        "B5",
+        "A5",
+        "R1"
+      ],
+      "BB": [
+        "B5",
+        "B5",
+        "R2"
+      ]
+    },
+    "checked_pin_nets": 32,
+    "vbus_all_segment_squares": 85.3590957004456,
+    "trace_only_ohm": 0.04741322186138672,
+    "vbus_vias": 4
+  },
+  "harness_errors": 0,
+  "logical_flips": 4,
+  "wire_loop_ohm": 0.02362,
+  "budget_loop_ohm": 0.196,
+  "qualified_mated_cable_ohm": 0.066,
+  "original_contacts_with_new_wire_drop_v": 0.138,
+  "acceptance": "Conditional only: Kelvin-test both rails at temperature, after wear and in all flips. No measured contacts.",
+  "drop_target_v": 0.1,
+  "drop_target_status": "pass",
+  "max_loop_for_target_at_500mA_ohm": 0.2,
+  "provisional_floor_v": 4.5,
+  "dc_points": 33,
+  "min_dc_v": 4.652,
+  "max_drop_v": 0.098,
+  "ac_Hz_V_per_V": [
+    [
+      100.0,
+      1.000001
+    ],
+    [
+      1000.0,
+      1.000067
+    ],
+    [
+      10000.0,
+      1.006771
+    ],
+    [
+      100000.0,
+      1.384627
+    ],
+    [
+      1000000.0,
+      0.01937089
+    ]
+  ],
+  "step_10ns_5ns_minV_maxV_peakA": [
+    [
+      4.592767,
+      4.789633,
+      0.610732
+    ],
+    [
+      4.592767,
+      4.789633,
+      0.610732
+    ]
+  ],
+  "caution": "Ideal host after attach; RLC peak is not a grant. No current limiting, reverse blocking or CC monitoring on board. Verify source sag, contact ratings, actual device floor, inrush, suspend and descriptor current. Hold for any target miss."
+}

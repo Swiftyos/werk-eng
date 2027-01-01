@@ -1,0 +1,11 @@
+{
+  ".agents/skills/design-review/scripts/check_inputs.py": "85a2a3fad8486fc7ff867dedd0d1d008a76cfeb81b0e39ad62722b42f8353fc4",
+  "backend/python/eng_core/src/eng_core/adapters/wiring_harness_adapter.py": "dab622e03e3e037a50e19ca275b5c7fc0bbebb0fda7c6bd63937ed9586a0f65a",
+  "projects/sat_rx_usbc/electronics/harness.yaml": "0670d7d389d8997421905a3e8a86288c220ff6fe553ec60fdf2d7386f0717c64",
+  "projects/sat_rx_usbc/electronics/sat_rx_power_dc.cir": "0db3c9b13994624df1c74becc63117787191726aa4cc1fe1e15d0989c75e8b91",
+  "projects/sat_rx_usbc/electronics/sat_rx_usbc.cir": "f7661254221a257f4e825a27293a8ef1fbee5da289b65abe26ec2437dfbd2e2e",
+  "projects/sat_rx_usbc/evidence/power-20270101T160555683835Z/case.json": "43c6ac69629c11f3556cc5765ce2eb017c7ea805eb72afca85faff13fafc2e63",
+  "projects/sat_rx_usbc/evidence/power-20270101T160555683835Z/step-10n.cir": "e9a6134a02fd144fb05010e18b79ccb82f7b6fa4c5ac34caac1465700fc98d3e",
+  "projects/sat_rx_usbc/evidence/power-20270101T160555683835Z/step-5n.cir": "3486deb477e3a693575e68bab50085ad6f3d1a1a1022ccc45bc12e6401db7700",
+  "projects/sat_rx_usbc/scripts/power_check.py": "7dc9bde07ce30df4e8eff160b178ba29773ae18e7250eb923800faed78e1fb83"
+}

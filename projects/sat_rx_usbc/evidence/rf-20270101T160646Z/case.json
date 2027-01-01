@@ -1,0 +1,154 @@
+{
+  "id": "rf-20270101T160646Z",
+  "source": "Working tree 280cce7 plus local edits; electronics/sat_rx_spec.yaml A and sat_rx_usbc.kicad_pcb. Housing, z and tuner bounds from screening brief, not legacy enclosure.py or spine.",
+  "scope": "Standalone dry sheltered outdoor nominal screen. No verified NESDR gain/noise/BW or incident link provided; 8 dB requires input noise + 8 dB sensitivity. No SNR claim.",
+  "limits": "PEC zero-thickness conductors. Ignore copper loss, mask, holes, launch antipad/PTH/shield and cable; approximate with 50 ohm z-port at probe. Simplified PC box ignores edge details, mounting and penetrations. Floating PEC tuner proxy; no USB/SMA or common mode. Total gain, no polarization correction.",
+  "acceptance": "S11 at 1694 MHz <= -10 dB, minimum within 5 MHz. Screen only; convergence requires decay, finer mesh and larger domain.",
+  "steps": 18000,
+  "decay": 0.0001,
+  "threads": 6,
+  "refine": 1,
+  "air_mm": 40,
+  "enclosed": true,
+  "board": [
+    65,
+    65,
+    14.035,
+    1.53
+  ],
+  "ground_inset_mm": 0.55,
+  "patch": [
+    32.5,
+    32.5,
+    42,
+    42
+  ],
+  "feed": [
+    39.5,
+    32.5
+  ],
+  "materials": {
+    "substrate": {
+      "type": "dielectric",
+      "er": 4.3,
+      "tan_d": 0.02,
+      "source": "FR4 per spec A nominal assumed"
+    },
+    "copper": {
+      "type": "PEC",
+      "source": "ideal bound"
+    },
+    "PC": {
+      "type": "dielectric",
+      "er": 3,
+      "tan_d": 0.01,
+      "source": "UV stabilized PC per brief assumed"
+    },
+    "NESDR": {
+      "type": "PEC",
+      "source": "SMArt v5 approximate metal envelope per brief"
+    }
+  },
+  "hardware": [
+    [
+      "NESDR",
+      6,
+      [
+        96,
+        22.5,
+        5.5
+      ],
+      [
+        166,
+        42.5,
+        19.5
+      ]
+    ]
+  ],
+  "housing": [
+    [
+      "PC",
+      4,
+      [
+        -14,
+        -14,
+        0
+      ],
+      [
+        212,
+        79,
+        3
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -14,
+        -14,
+        3
+      ],
+      [
+        -2,
+        79,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        200,
+        -14,
+        3
+      ],
+      [
+        212,
+        79,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -2,
+        -14,
+        3
+      ],
+      [
+        200,
+        -2,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -2,
+        67,
+        3
+      ],
+      [
+        200,
+        79,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -14,
+        -14,
+        24
+      ],
+      [
+        212,
+        79,
+        28
+      ]
+    ]
+  ]
+}

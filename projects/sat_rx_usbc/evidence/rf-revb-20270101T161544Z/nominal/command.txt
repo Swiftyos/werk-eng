@@ -1,0 +1,2 @@
+openems-python -B projects/sat_rx_usbc/scripts/rf_edge_study.py projects/sat_rx_usbc/evidence/rf-revb-20270101T161544Z/nominal
+openems-python -B projects/sat_rx_usbc/scripts/rf_edge_study.py projects/sat_rx_usbc/evidence/rf-revb-20270101T161544Z/nominal --solve

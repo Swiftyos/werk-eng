@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="256" viewBox="0 0 720 256">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<text x="20" y="24" fill="#e2e8f0" font-family="monospace" font-size="14" font-weight="bold">Wiring Harness Diagram</text>
+<rect x="20" y="46" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="28" y="60" fill="#f8fafc" font-family="monospace" font-size="11">HOST.VBUS</text>
+<line x1="150" y1="56" x2="570" y2="56" stroke="#38bdf8" stroke-width="2"/>
+<text x="360" y="52" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10">P | 22 AWG | 0.50 m | 0.5 A (0.3% drop)</text>
+<rect x="570" y="46" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="578" y="60" fill="#f8fafc" font-family="monospace" font-size="11">DEVICE.VBUS</text>
+<rect x="20" y="72" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="28" y="86" fill="#f8fafc" font-family="monospace" font-size="11">HOST.A7</text>
+<line x1="150" y1="82" x2="570" y2="82" stroke="#38bdf8" stroke-width="2"/>
+<text x="360" y="78" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10">M | 28 AWG | 0.50 m</text>
+<rect x="570" y="72" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="578" y="86" fill="#f8fafc" font-family="monospace" font-size="11">DEVICE.A7</text>
+<rect x="20" y="98" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="28" y="112" fill="#f8fafc" font-family="monospace" font-size="11">HOST.A6</text>
+<line x1="150" y1="108" x2="570" y2="108" stroke="#38bdf8" stroke-width="2"/>
+<text x="360" y="104" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10">D | 28 AWG | 0.50 m</text>
+<rect x="570" y="98" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="578" y="112" fill="#f8fafc" font-family="monospace" font-size="11">DEVICE.A6</text>
+<rect x="20" y="124" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="28" y="138" fill="#f8fafc" font-family="monospace" font-size="11">HOST.GND</text>
+<line x1="150" y1="134" x2="570" y2="134" stroke="#38bdf8" stroke-width="2"/>
+<text x="360" y="130" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10">N | 22 AWG | 0.50 m | 0.5 A (0.3% drop)</text>
+<rect x="570" y="124" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="578" y="138" fill="#f8fafc" font-family="monospace" font-size="11">DEVICE.GND</text>
+<rect x="20" y="150" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="28" y="164" fill="#f8fafc" font-family="monospace" font-size="11">HOST.SH</text>
+<line x1="150" y1="160" x2="570" y2="160" stroke="#38bdf8" stroke-width="2"/>
+<text x="360" y="156" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10">S | 28 AWG | 0.50 m</text>
+<rect x="570" y="150" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="578" y="164" fill="#f8fafc" font-family="monospace" font-size="11">DEVICE.SH</text>
+<rect x="20" y="176" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="28" y="190" fill="#f8fafc" font-family="monospace" font-size="11">HOST.A5</text>
+<line x1="150" y1="186" x2="570" y2="186" stroke="#38bdf8" stroke-width="2"/>
+<text x="360" y="182" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10">CC | 28 AWG | 0.50 m</text>
+<rect x="570" y="176" width="130" height="20" rx="4" fill="#1e293b" stroke="#475569"/>
+<text x="578" y="190" fill="#f8fafc" font-family="monospace" font-size="11">DEVICE.A5</text>
+</svg>

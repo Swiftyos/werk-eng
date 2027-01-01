@@ -1,0 +1,78 @@
+{
+  "run": "power-20270101T163329686855Z",
+  "scope": "Rev C attached VBUS assumptions; not USB compliance or SDR verification",
+  "board": {
+    "through_CC_host_J1_Rd": {
+      "AA": [
+        "A5",
+        "A5",
+        "R1"
+      ],
+      "AB": [
+        "A5",
+        "B5",
+        "R2"
+      ],
+      "BA": [
+        "B5",
+        "A5",
+        "R1"
+      ],
+      "BB": [
+        "B5",
+        "B5",
+        "R2"
+      ]
+    },
+    "checked_pin_nets": 32,
+    "vbus_all_segment_squares": 85.3590957004456,
+    "trace_only_ohm": 0.04741322186138672,
+    "vbus_vias": 4
+  },
+  "harness_errors": 0,
+  "logical_flips": 4,
+  "wire_loop_ohm": 0.05972,
+  "budget_loop_ohm": 0.31,
+  "drop_target_v": 0.1,
+  "drop_target_status": "fail",
+  "max_loop_for_target_at_500mA_ohm": 0.2,
+  "provisional_floor_v": 4.5,
+  "dc_points": 33,
+  "min_dc_v": 4.595,
+  "max_drop_v": 0.155,
+  "ac_Hz_V_per_V": [
+    [
+      100.0,
+      1.0
+    ],
+    [
+      1000.0,
+      1.000037
+    ],
+    [
+      10000.0,
+      1.003712
+    ],
+    [
+      100000.0,
+      0.9486419
+    ],
+    [
+      1000000.0,
+      0.0193024
+    ]
+  ],
+  "step_10ns_5ns_minV_maxV_peakA": [
+    [
+      4.563399,
+      4.750604,
+      0.549791
+    ],
+    [
+      4.563399,
+      4.750604,
+      0.549791
+    ]
+  ],
+  "caution": "Ideal host after attach; RLC peak is not a grant. No current limiting, reverse blocking or CC monitoring on board. Verify source sag, contact ratings, actual device floor, inrush, suspend and descriptor current. Hold for any target miss."
+}

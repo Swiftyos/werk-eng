@@ -1,0 +1,6 @@
+108100	% number of cells
+7.877080862055152e-13	% timestep (s)
+18000	% number of iterations
+1.417874555169927e-08	% total numerical time (s)
+2.461959	% simulation time (s)
+790346224.2872444	% speed (cells/s)

@@ -1,0 +1,98 @@
+{'x': [108, np.float64(0.5499999999999972), np.float64(7.5)], 'y': [70, np.float64(0.5499999999999972), np.float64(7.5)], 'z': [40, np.float64(0.3824999999999985), np.float64(7.5)]}
+openEMS - dump simulation statistics to 'openEMS_run_stats.txt' and 'openEMS_stats.txt'
+openEMS - fixed number of threads: 8
+openEMS - verbose level 1
+ ---------------------------------------------------------------------- 
+ | openEMS 64bit -- version v0.37.0-137-g82ca365
+ | (C) 2010-2026 Thorsten Liebig <thorsten.liebig@gmx.de>  GPL license
+ ---------------------------------------------------------------------- 
+	Used external libraries:
+		CSXCAD -- Version: v0.8.0-alpha1-28-gce729a6
+		hdf5   -- Version: 1.14.6
+		          compiled against: HDF5 library version: 1.14.6
+		tinyxml -- compiled against: 2.6.2
+		fparser
+		boost  -- compiled against: 1_90
+		zlib   -- Version: 1.2.12
+		          compiled against: 1.2.12
+
+Create FDTD operator (compressed SSE + multi-threading)
+Memory: 96.0 GiB available, the engine needs at least 0.0 GiB
+Building the operator on 8 threads.
+Operator: 6975 distinct materials for 317299 nodes (16718 in the tables of the build threads)
+Operator: 6979 entries in the material table with the extensions, 896 KiB
+Compressing the FDTD operator... this may take a while...
+------- Stat: FDTD Operator -------
+Dimensions		: 109x71x41 = 317299 Cells (0.317299 MCells)
+Size of Operator	: 15230352 Byte (14.5248 MiB) 
+Size of Field-Data	: 7615176 Byte (7.2624 MiB) 
+-----------------------------------
+Background materials (epsR/mueR/kappa/sigma): 1/1/0/0
+-----------------------------------
+Number of PEC edges	: 13488
+in x direction		: 5214
+in y direction		: 4980
+in z direction		: 3294
+-----------------------------------
+Timestep (s)		: 6.01838e-13
+Timestep method name	: Rennings_2
+Nyquist criteria (TS)	: 354
+Nyquist criteria (s)	: 2.13051e-10
+-----------------------------------
+SSE compression enabled	: yes
+Unique SSE operators	: 20555
+-----------------------------------
+-----------------------------------
+--- Excitation Extension ---
+Voltage excitations	: 4	 (0, 0, 4)
+Current excitations	: 0	 (0, 0, 0)
+Excitation Length (TS)	: 7324
+Excitation Length (s)	: 4.40786e-09
+--- Uniaxial PML Extension ---
+ PML range		: [0,0,0] to [6,70,40]
+ Grading function	: " -log(1e-6)*log(2.5)/(2*dl*Z*(pow(2.5,W/dl)-1)) * pow(2.5, D/dl) "
+--- Uniaxial PML Extension ---
+ PML range		: [102,0,0] to [108,70,40]
+ Grading function	: " -log(1e-6)*log(2.5)/(2*dl*Z*(pow(2.5,W/dl)-1)) * pow(2.5, D/dl) "
+--- Uniaxial PML Extension ---
+ PML range		: [7,0,0] to [101,6,40]
+ Grading function	: " -log(1e-6)*log(2.5)/(2*dl*Z*(pow(2.5,W/dl)-1)) * pow(2.5, D/dl) "
+--- Uniaxial PML Extension ---
+ PML range		: [7,64,0] to [101,70,40]
+ Grading function	: " -log(1e-6)*log(2.5)/(2*dl*Z*(pow(2.5,W/dl)-1)) * pow(2.5, D/dl) "
+--- Uniaxial PML Extension ---
+ PML range		: [7,7,0] to [101,63,6]
+ Grading function	: " -log(1e-6)*log(2.5)/(2*dl*Z*(pow(2.5,W/dl)-1)) * pow(2.5, D/dl) "
+--- Uniaxial PML Extension ---
+ PML range		: [7,7,34] to [101,63,40]
+ Grading function	: " -log(1e-6)*log(2.5)/(2*dl*Z*(pow(2.5,W/dl)-1)) * pow(2.5, D/dl) "
+--- Series/Parallel Lumped RLC load ---
+Active cells		: 0
+-----------------------------------
+Creation time for operator: 0.081696 s
+FDTD simulation size: 109x71x41 --> 317299 FDTD cells 
+FDTD timestep is: 6.01838e-13 s; Nyquist rate: 354 timesteps @2.34686e+09 Hz
+Excitation signal length is: 7324 timesteps (4.40786e-09s)
+Max. number of timesteps: 100000 ( --> 13.6537 * Excitation signal length)
+Create FDTD engine (compressed SSE + multi-threading)
+Setting up processing...
+Setup time: 0.082893 s
+Running FDTD engine... this may take a while... grab a cup of coffee?!?
+Evaluating the end criteria every 354 timestep(s) during the first 60 s, with the progress report after that
+Multithreaded engine using 8 threads. Utilization: (14;14;14;14;14;13;13;13)
+[@        4s] Timestep:         3608 || Speed:  282.6 MC/s (  891 TS/s) || Energy: ~4.67e-14 (- 0.00dB)
+[@        8s] Timestep:         7216 || Speed:  279.9 MC/s (  882 TS/s) || Energy: ~9.96e-15 (-11.99dB)
+[@       12s] Timestep:        10620 || Speed:  265.8 MC/s (  838 TS/s) || Energy: ~7.13e-15 (-13.44dB)
+[@       16s] Timestep:        14080 || Speed:  270.7 MC/s (  853 TS/s) || Energy: ~5.62e-15 (-14.48dB)
+[@       20s] Timestep:        17424 || Speed:  261.3 MC/s (  824 TS/s) || Energy: ~2.42e-16 (-28.14dB)
+[@       24s] Timestep:        20768 || Speed:  258.6 MC/s (  815 TS/s) || Energy: ~6.02e-16 (-24.18dB)
+[@       28s] Timestep:        24072 || Speed:  261.4 MC/s (  824 TS/s) || Energy: ~1.27e-16 (-30.93dB)
+[@       32s] Timestep:        27456 || Speed:  262.3 MC/s (  827 TS/s) || Energy: ~1.75e-17 (-39.54dB)
+[@       36s] Timestep:        30888 || Speed:  267.7 MC/s (  844 TS/s) || Energy: ~1.31e-17 (-40.81dB)
+[@       40s] Timestep:        34232 || Speed:  258.6 MC/s (  815 TS/s) || Energy: ~3.81e-19 (-56.16dB)
+[@       44s] Timestep:        37664 || Speed:  267.4 MC/s (  843 TS/s) || Energy: ~3.59e-19 (-56.42dB)
+[@       48s] Timestep:        41064 || Speed:  268.7 MC/s (  847 TS/s) || Energy: ~2.84e-19 (-57.44dB)
+RunFDTD: end-criteria of -70dB reached after 42834 timesteps (-71.81dB)
+Time for 42834 iterations with 317299 cells : 50.9106 sec
+Speed: 266.962 MCells/s 
+{"radiation_efficiency": 0.3850096498650557, "mismatch_factor": 0.9787453560149912, "directivity_dbi": 5.469773579648014, "peak_gain_dbi": 1.2311868716297578, "boresight_gain_dbi": -0.8748604623048983, "front_to_back_db": 4.223470154760559, "solver": "openEMS 3D FDTD + NF2FF (simplified)", "enclosure_modeled": true, "frequency_ghz": 1.694, "s11_target_db": -16.725461650624702, "vswr_target": 1.3413438811158511, "s11_min_db": -22.52673379826653, "vswr_min": 1.1615989082618716, "target_frequency_ghz": 1.694, "resonant_frequency_ghz": 1.7, "bandwidth_10db_mhz": 31.0, "target_ohm": [44.69688654839531, 12.884347942162622], "min_ohm": [43.65034348285892, 2.957633903862778], "run_id": "refined"}

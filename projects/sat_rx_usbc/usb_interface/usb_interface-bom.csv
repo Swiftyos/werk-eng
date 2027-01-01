@@ -1,0 +1,5 @@
+Reference,Qty,Manufacturer,MPN,Value,Footprint
+J1,1,GCT,USB4105-GF-A,USB4105-GF-A,Interface:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal_G20
+J2,1,TE Connectivity,292303-7,292303-7,Interface:USB_A_TE_292303-7_Horizontal_Edge
+U1,1,STMicroelectronics,USBLC6-2SC6,USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6
+R1 R2,2,Yageo,RC0603FR-075K1L,5.1k 1%,Resistor_SMD:R_0603_1608Metric

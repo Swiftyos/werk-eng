@@ -7,6 +7,15 @@ description: Design KiCad schematics, PCB layouts, wiring harnesses, and populat
 
 Design, route, and verify KiCad schematics, multi-layer PCBs, wiring harnesses, and mechanical enclosures under `projects/<project_name>/`, fixing every KiCad ERC and DRC error as part of the design loop and exporting real populated 3D PCB models (with STEP components, copper traces, and silkscreen labels) so a broken or blank-slab board is never presented as finished.
 
+Before routing, verify each conversion stage against the part data sheet (e.g. a demodulator is not an L-band tuner). Compare pin count, exposed pads, local pad coordinates, orientation and net functions against the exact orderable part. Compare actual trace widths to project rules independently of DRC. Check USB orientation and power in both directions of plug insertion. For SPICE compare AC magnitude, not signed real voltage, and balance source current against loads and quiescent current.
+
+## First pass: eliminate expensive rework
+
+1. List every board, cable and bought-in module. In parallel run the [KiCad preflight](../design-review/scripts/check_kicad.py) on each paired PCB, request missing mating drawings and calculate the DC budget. Reuse project checkers before writing new ones. From repo root, e.g. for sat_rx_usbc run backend/.venv/bin/python projects/sat_rx_usbc/scripts/power_check.py and backend/.venv/bin/python projects/sat_rx_usbc/scripts/check_sdr_fit.py. Inspect the summary status, not just exit codes.
+2. Compute Rmax = allowed drop / peak sustained load. Subtract board, vias, joints, both rails of each mated interface and hot wire resistance. If fixed losses consume the budget, stop resizing wire. Rank losses and test one change at a time. Keep the original contact corner; lower limits require a qualified BOM or Kelvin tests, not a new default. Never divide contact resistance by pin count without checking sharing.
+3. Check per-element values against both SPICE decks, not just their sum. Test minimum supply, all flips, steady load and load steps. Extend the plateau if needed for settling, retain peak limits and refine timestep. Distinguish wire-only, end-to-end DC and transient results.
+4. Locate the module from the fully mated connector face and axes, not the case center. Before detailed CAD, check maximum shell, shoulder gap, insertion, lateral guides, compressed pads and far-end connector together. Perturb offsets in the exported STEP. Missing vendor dimensions? Return a measurement list and conditional fit, not a pass. Keep these quick checks runnable after each edit.
+
 ## Offline Terminology Reference
 
 Use `references/pcb-terms.md` in this skill folder as the offline glossary of 64 standard PCB, stackup, routing, via, footprint, finish, signal-integrity, assembly, and DFM terms (with KiCad / DFM rules of thumb). Do not make web calls to look up PCB terminology.
@@ -44,22 +53,7 @@ Every electronics project lives under `projects/<project_name>/`:
 
 KiCad ERC and DRC are **agent-owned engineering checks**, not user-facing UI tabs. Run them, read every violation, fix the root cause in the schematic/PCB, and re-run until clean:
 
-```bash
-# 1. Schematic Electrical Rules Check (must have 0 errors)
-kicad-cli sch erc --format json --severity-error --exit-code-violations \
-  -o /tmp/erc.json projects/<project_name>/electronics/<project_name>.kicad_sch
-
-# 2. PCB Design Rules Check (must have 0 errors and 0 unconnected items)
-kicad-cli pcb drc --format json --severity-error --refill-zones --schematic-parity --exit-code-violations \
-  -o /tmp/drc.json projects/<project_name>/electronics/<project_name>.kicad_pcb
-```
-
-Check installed CLI flags first. Require zero schematic parity errors as well as zero ERC/DRC errors and unconnected items. Inspect warnings and exclusions separately. If parity is unavailable, compare the exported schematic netlist to PCB pad nets by reference and pin.
-
-Or run the backend adapters through `engbench_run` / `EngineeringService`:
-- `pcb_design` (KiCad ERC + schematic integrity)
-- `pcb_dfm` (KiCad DRC + manufacturing clearances)
-- `wiring_harness` (connector/pinout/wire-gauge continuity when a harness exists)
+Run `python3 .agents/skills/design-review/scripts/check_kicad.py projects/NAME/electronics/NAME.kicad_pcb` from the repository root. Read both reports including warnings, exclusions, ignored rules and schematic parity. Require zero parity issues. Error-only checks and backend summaries cannot replace this step. If unsupported, inspect CLI capabilities and independently compare exported pin nets with board pad nets; mark missing checks unverified. Also run `wiring_harness` when applicable.
 
 ### Common ERC / DRC Fixes (Fix Directly, Do Not Ignore)
 
@@ -114,5 +108,13 @@ Before reporting completion to the user:
      projects/<project_name>/electronics/<project_name>.kicad_pcb
    ```
 2. **Re-run `kicad-cli pcb drc`** after any silkscreen or 3D model edit to confirm `0 violations, 0 unconnected items`.
-3. **Open in 3D Build** (`werk_mods` `open.viewer` with `filePath` and `projectPath`) and confirm the populated 3D PCB (with real 3D parts, copper traces, and white silkscreen labels), **Circuit** tab, **Circuit sim** (SPICE), **Wiring harness**, and **RF field** views all reflect the verified design.
+3. **Open in 3D Build** (`werk_mods` `open.viewer` with `filePath` and `projectPath`) and confirm the populated 3D PCB (with real 3D parts, copper traces, and white silkscreen labels), **Circuit** tab, **Circuit → SPICE**, **Wiring harness**, and **RF field** views all reflect the verified design.
 4. Report the exact verified check results (`0 ERC errors`, `0 DRC errors`, `0 unconnected items`) in the final summary.
+
+## Acceptance and shared review
+
+Before work, read the [shared design review](../design-review/SKILL.md). Apply its six checks to the requested scope before reporting completion. For solver evidence, run its input freshness check before reuse; flag stale or unverified results.
+
+- Record differential impedance target and stackup source, routed widths and spacing, pair skew, via transitions and return-path discontinuities against interface limits. Identify unverified signal-integrity claims separately from connectivity.
+- Compare specified and third-party cables, including short shoulders, bulky grips and both orientations. Check strain relief, bend radius and neighbouring ports. Inspect front and oblique port views for oversized openings or visible PCB; repeat fit checks after cosmetic changes.
+- For circuit studies, fingerprint the actual netlist, included device models, stimuli, solver options and source design. Recheck bias and relevant load or supply corners after electrical changes.

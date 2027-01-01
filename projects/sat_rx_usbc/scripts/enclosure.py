@@ -1,286 +1,35 @@
-"""Parametric mechanical enclosure + internal PCB assembly for sat_rx_usbc.
-
-KiCad coordinates (Y down) match electronics/sat_rx_usbc.kicad_pcb (115 x 65 x 1.6 mm):
-- Board origin: (0, 0) to (115, 65) in XY, seated on standoffs at Z = 5.0..6.6 mm
-- M3 mounting holes: (4.5, 4.5), (110.5, 4.5), (4.5, 60.5), (110.5, 60.5)
-- Integrated 35.6x35.6 mm L-band patch antenna: centered at (32.0, 32.5)
-- USB-C receptacle J1: right edge at (111.325, 32.5)
-- SMA RF test port J2: (69.0, 11.0)
+"""Sheltered receiver, mm. PCB XY datum lower left, +Z toward sky.
+Module, mated connectors, compressed seals and thread cylinders are envelopes.
 """
-
-from __future__ import annotations
-
 import json
-import shutil
 import struct
-import subprocess
-import tempfile
 from pathlib import Path
 import cadquery as cq
+import yaml
 
-# Shared mechanical & PCB coordinate constants (mm)
-PCB_W = 115.0
-PCB_H = 65.0
-PCB_T = 1.6
-CLEARANCE = 1.5
-WALL = 2.5
-EXT_W = PCB_W + 2 * (CLEARANCE + WALL)   # 123.0 mm
-EXT_H = PCB_H + 2 * (CLEARANCE + WALL)   # 73.0 mm
-CX = PCB_W / 2.0                          # 57.5 mm
-CY = PCB_H / 2.0                          # 32.5 mm
-
-STANDOFF_Z = 5.0
-SPLIT_Z = 12.0
-LID_TOP_Z = 21.0
-# KiCad uses a top-left origin; CadQuery uses a bottom-left origin.
-def board_xy(x: float, y: float) -> tuple[float, float]:
-    return x, PCB_H - y
+ROOT = Path(__file__).resolve().parents[1]
+# Board datum from the USB-A face (0.235 mm overhang) and mating axis.
+USB_X = 169.235
+USB_Z = 12.5 - 5.750 - .035
+LIP = USB_X + 55
+AXIS = USB_Z + .035 + 3.345
+EDGE = LIP + .20
+CX, CY = (EDGE-10)/2, 32.5
+DARK, WHITE, STEEL = (.14,.18,.22,1), (.85,.88,.91,1), (.64,.68,.73,1)
+BLACK, GOLD = (.05,.06,.07,1), (.87,.62,.19,1)
 
 
-MOUNT_HOLES = [board_xy(x, y) for y in (4.5, 60.5) for x in (4.5, 110.5)]
-SMA_XY = board_xy(69.0, 11.0)
-LED_Y = board_xy(94.0, 55.0)[1]
-USB_XY = board_xy(111.325, 32.5)
-PATCH_XY = board_xy(32.0, 32.5)
+def block(x, y, z, w, d, h, radius=0):
+    obj = cq.Workplane('XY', origin=(x,y,z)).box(w,d,h,centered=(True,True,False))
+    return obj.edges('|Z').fillet(radius) if radius else obj
 
 
-# A recessed face hides the PCB without forcing a plug through 4 mm of wall.
-# Datum: USB4105 metal mouth at the board edge, centre 1.73 above PCB top.
-USB_AXIS_Z = STANDOFF_Z + PCB_T + 1.73
-USB_FACE_X = PCB_W + 0.8
+def post(x,y,z,r,h):
+    return cq.Workplane('XY', origin=(x,y,z)).circle(r).extrude(h)
 
 
-def usb_profile(x: float, width: float, height: float, radius: float,
-                depth: float) -> cq.Workplane:
-    return (cq.Workplane("YZ").workplane(offset=x)
-            .center(USB_XY[1], USB_AXIS_Z).rect(width, height).extrude(depth)
-            .edges("|X").fillet(radius))
-
-
-def usb_pocket() -> cq.Workplane:
-    # Overmould relief across both halves, with a small lead-in at the rim.
-    outside = CX + EXT_W / 2.0
-    pocket = usb_profile(USB_FACE_X, 14.0, 8.2, 2.5, outside - USB_FACE_X + 1.0)
-    rim = usb_profile(outside - 0.3, 14.6, 8.8, 2.8, 1.0)
-    return pocket.union(rim.faces("<X").edges().chamfer(0.3))
-
-
-def make_bottom_shell() -> cq.Workplane:
-    # Outer rounded box from Z = 0..SPLIT_Z
-    outer = (
-        cq.Workplane("XY")
-        .center(CX, CY)
-        .rect(EXT_W, EXT_H)
-        .extrude(SPLIT_Z)
-        .edges("|Z")
-        .fillet(4.0)
-    )
-    # Hollow interior cavity leaving WALL on sides and 2.2mm floor
-    cavity = (
-        cq.Workplane("XY")
-        .workplane(offset=2.2)
-        .center(CX, CY)
-        .rect(EXT_W - 2 * WALL, EXT_H - 2 * WALL)
-        .extrude(SPLIT_Z)
-        .edges("|Z")
-        .fillet(2.0)
-    )
-    shell = outer.cut(cavity)
-
-    # Add 4 internal M3 standoffs up to STANDOFF_Z
-    for hx, hy in MOUNT_HOLES:
-        boss = (
-            cq.Workplane("XY")
-            .workplane(offset=2.0)
-            .center(hx, hy)
-            .circle(3.4)
-            .extrude(STANDOFF_Z - 2.0)
-        )
-        bore = (
-            cq.Workplane("XY")
-            .workplane(offset=1.5)
-            .center(hx, hy)
-            .circle(1.6)
-            .extrude(STANDOFF_Z)
-        )
-        shell = shell.union(boss).cut(bore)
-
-    # Keep the bezel below the lid split. Leave 0.2 mm behind the face
-    # for board insertion and 0.6 mm of material around the capsule slot.
-    bezel = usb_profile(PCB_W + 0.2, 17.0, 10.5, 3.0, CLEARANCE)
-    bezel = bezel.cut(cq.Workplane("XY").workplane(offset=SPLIT_Z)
-                      .center(PCB_W, CY).rect(10, 25).extrude(5))
-    slot = usb_profile(PCB_W, 9.6, 3.9, 1.85, 2.0)
-    shell = shell.union(bezel).cut(usb_pocket()).cut(slot)
-
-    # LED light-pipe hole on right wall aligned with LED1
-    led_cut = (
-        cq.Workplane("YZ")
-        .workplane(offset=CX + EXT_W / 2.0 - 4.0)
-        .center(LED_Y, STANDOFF_Z + PCB_T + 1.8)
-        .circle(1.4)
-        .extrude(8.0)
-    )
-    shell = shell.cut(led_cut)
-    return shell
-
-
-def make_radome_lid() -> cq.Workplane:
-    lid_h = LID_TOP_Z - SPLIT_Z
-    outer = (
-        cq.Workplane("XY")
-        .workplane(offset=SPLIT_Z)
-        .center(CX, CY)
-        .rect(EXT_W, EXT_H)
-        .extrude(lid_h)
-        .edges("|Z")
-        .fillet(4.0)
-    )
-    # Hollow interior leaving 2.0mm RF-transparent radome top wall
-    cavity = (
-        cq.Workplane("XY")
-        .workplane(offset=SPLIT_Z - 0.5)
-        .center(CX, CY)
-        .rect(EXT_W - 2 * WALL, EXT_H - 2 * WALL)
-        .extrude(lid_h - 1.5)
-        .edges("|Z")
-        .fillet(2.0)
-    )
-    # Continue the recessed face above the split so the pocket has no
-    # open slit into the case along its top edge.
-    upper_bezel = (cq.Workplane("XY").workplane(offset=SPLIT_Z)
-                   .center(PCB_W + 0.2 + CLEARANCE / 2, USB_XY[1])
-                   .rect(CLEARANCE, 17.0).extrude(1.8))
-    lid = outer.cut(cavity).union(upper_bezel).cut(usb_pocket())
-
-    # Subtle raised radome panel over the 35.6x35.6mm patch antenna (x=32, y=32.5)
-    radome_cap = (
-        cq.Workplane("XY")
-        .workplane(offset=LID_TOP_Z - 0.2)
-        .center(*PATCH_XY)
-        .rect(50.0, 50.0)
-        .extrude(1.4)
-        .edges("|Z")
-        .fillet(3.0)
-    )
-    lid = lid.union(radome_cap)
-
-    # J2 shoulder Z=8.905, first thread ~10.86, tip 15.455 mm.
-    # Recess only the coupling nut, preserving the antenna's radome spacing.
-    seat_z = 9.6
-    well_bottom = seat_z - 1.2
-
-    # Clear the 6.35 mm square SMA shoulder even at its corners.
-    def port_cylinder(radius: float, z: float) -> cq.Workplane:
-        return (cq.Workplane("XY").workplane(offset=z).center(*SMA_XY)
-                .circle(radius).extrude(LID_TOP_Z - z))
-
-    lid = lid.union(port_cylinder(10.0, well_bottom))
-    lid = lid.cut(port_cylinder(8.0, seat_z))
-    lid = lid.cut(port_cylinder(5.1, well_bottom - 0.5))
-
-    # 4 corner M3 through-holes + countersinks
-    for hx, hy in MOUNT_HOLES:
-        thru = (
-            cq.Workplane("XY")
-            .workplane(offset=SPLIT_Z - 1.0)
-            .center(hx, hy)
-            .circle(1.7)
-            .extrude(lid_h + 3.0)
-        )
-        csink = (
-            cq.Workplane("XY")
-            .workplane(offset=LID_TOP_Z - 2.6)
-            .center(hx, hy)
-            .circle(3.1)
-            .extrude(4.0)
-        )
-        lid = lid.cut(thru).cut(csink)
-    return lid
-
-
-def make_pcb_board() -> cq.Workplane:
-    pcb = (
-        cq.Workplane("XY")
-        .workplane(offset=STANDOFF_Z)
-        .center(CX, CY)
-        .rect(PCB_W, PCB_H)
-        .extrude(PCB_T)
-    )
-    for hx, hy in MOUNT_HOLES:
-        hole = (
-            cq.Workplane("XY")
-            .workplane(offset=STANDOFF_Z - 0.5)
-            .center(hx, hy)
-            .circle(1.6)
-            .extrude(PCB_T + 1.0)
-        )
-        pcb = pcb.cut(hole)
-    return pcb
-
-
-def make_patch_antenna() -> cq.Workplane:
-    patch = (
-        cq.Workplane("XY")
-        .workplane(offset=STANDOFF_Z + PCB_T)
-        .center(*PATCH_XY)
-        .rect(35.6, 35.6)
-        .extrude(0.25)
-    )
-    feed = (
-        cq.Workplane("XY")
-        .workplane(offset=STANDOFF_Z + PCB_T)
-        .center(56.5, 32.5)
-        .rect(6.0, 1.8)
-        .extrude(0.25)
-    )
-    return patch.union(feed)
-
-
-def make_usbc_receptacle() -> cq.Workplane:
-    return (
-        cq.Workplane("XY")
-        .workplane(offset=STANDOFF_Z + PCB_T)
-        .center(*USB_XY)
-        .rect(7.6, 9.0)
-        .extrude(3.2)
-    )
-
-
-def make_sma_connector() -> cq.Workplane:
-    base = (
-        cq.Workplane("XY")
-        .workplane(offset=STANDOFF_Z + PCB_T)
-        .center(*SMA_XY)
-        .rect(6.4, 6.4)
-        .extrude(2.2)
-    )
-    barrel = (
-        cq.Workplane("XY")
-        .workplane(offset=STANDOFF_Z + PCB_T + 2.2)
-        .center(*SMA_XY)
-        .circle(3.1)
-        .extrude(11.0)
-    )
-    return base.union(barrel)
-
-
-def make_m3_screw(hx: float, hy: float) -> cq.Workplane:
-    shank = (
-        cq.Workplane("XY")
-        .workplane(offset=STANDOFF_Z + 1.0)
-        .center(hx, hy)
-        .circle(1.45)
-        .extrude(LID_TOP_Z - STANDOFF_Z - 3.2)
-    )
-    head = (
-        cq.Workplane("XY")
-        .workplane(offset=LID_TOP_Z - 2.4)
-        .center(hx, hy)
-        .circle(2.75)
-        .extrude(2.4)
-    )
-    return shank.union(head)
+def cable(x,r,length):
+    return cq.Workplane('YZ', origin=(x,CY,12.5)).circle(r).extrude(length)
 
 
 def export_multi_part_glb(parts: list[tuple[str, cq.Workplane, tuple[float, float, float, float], float, float]], out_path: Path) -> None:
@@ -410,181 +159,113 @@ def export_multi_part_glb(parts: list[tuple[str, cq.Workplane, tuple[float, floa
     out_path.write_bytes(glb)
 
 
-def merge_kicad_pcb_glb(enc_glb_path: Path, kicad_glb_path: Path) -> None:
-    """Merge KiCad's exported 3D PCB GLB (real 3D component models, copper tracks,
-    pads, vias, solder mask, and white silkscreen labels) into the enclosure GLB."""
-    def unpack_glb(p: Path):
-        raw = p.read_bytes()
-        jlen, _ = struct.unpack_from("<II", raw, 12)
-        gltf = json.loads(raw[20 : 20 + jlen].decode("utf-8"))
-        boff = 20 + jlen
-        blen, _ = struct.unpack_from("<II", raw, boff)
-        return gltf, raw[boff + 8 : boff + 8 + blen]
+def build():
+    spec = yaml.safe_load((ROOT/'electronics/sat_rx_spec.yaml').read_text())
+    b, ant = spec['board'], spec['antenna']
+    assert (b['width_mm'], b['height_mm'], b['thickness_mm']) == (65,65,1.6)
+    assert [ant['probe'][k] for k in ('x_mm','y_mm')] == [41.2,32.5]
+    parts = []
+    def add(name, shape, color, metal=0):
+        assert shape.val().isValid(), name
+        parts.append((name,shape,color,metal,.43))
 
-    g1, b1 = unpack_glb(enc_glb_path)
-    g2, b2 = unpack_glb(kicad_glb_path)
+    base = block(CX,CY,0,EDGE+18,93,24,8).cut(block(CX+4,CY,3,EDGE+2,69,23,4))
+    lid = block(CX,CY,24,EDGE+18,93,4,8).edges('>Z').fillet(1)
+    # 2 mm foam strip compressed to 1.5 mm inside bolt line.
+    seal = block(CX+3.5,CY,22.5,EDGE+8,76,1.5,7.5).cut(block(CX+3.5,CY,22,EDGE+4,72,3,5.5))
+    base = base.cut(seal)
+    add('compressed_perimeter_seal',seal,BLACK)
+    # Rounded tongue clearance and a recessed, flared pocket for the overmould.
+    def profile(x, width, height, length):
+        return (cq.Workplane('YZ',origin=(x,CY,AXIS)).slot2D(width,height).extrude(length))
+    pocket = (cq.Workplane('YZ',origin=(EDGE+.55,CY,AXIS))
+              .slot2D(21,11).workplane(offset=4).slot2D(23,13).loft())
+    base = base.cut(pocket).cut(profile(LIP-.1,10,4.1,2))
+    # Removable friction-fit dust bung, shown separately in the service STEP.
+    cap = profile(EDGE+.7,20.8,10.8,3.7).union(profile(EDGE+4.4,25,16,1.5))
+    cap = cap.union(profile(EDGE+5.9,12,4,2))
+    cq.exporters.export(cap,str(ROOT/'artifacts/latest/usb_dust_cover.step'))
 
-    if len(b1) % 4:
-        b1 += b"\x00" * (4 - (len(b1) % 4))
-    b_off = len(b1)
-    merged_bin = b1 + b2
-    if len(merged_bin) % 4:
-        merged_bin += b"\x00" * (4 - (len(merged_bin) % 4))
+    # Mechanical envelopes only. Distinguish the case, collars, mating shell
+    # and wrench flats; do not represent guessed internals as vendor CAD.
+    body = block(131,CY,5.5,70,20,14,2).edges('|X').fillet(1)
+    add('NESDR_v5_envelope',body,(.08,.10,.12,1),.65)
+    add('USB_A_plug_exposed',block(167.5,CY,10.25,3,12,4.5,.35),STEEL,.8)
+    add('SMA_ferrule',cable(76,2.2,6),STEEL,.8)
+    add('SMA_hex_coupling',cq.Workplane('YZ',origin=(82,CY,12.5)).polygon(6,9.24).extrude(8),GOLD,.75)
+    add('SMA_barrel',cable(90,3.15,4),GOLD,.8)
+    add('SMA_seat',cable(94,4.5,2),STEEL,.8)
+    add('coax_jacket',cable(46.7,1.25,29.3),BLACK)
+    add('coax_braid',cable(43.7,1.25,3).union(block(44.7,CY,13.5,2,1,0.5)),STEEL,.75)
+    add('probe',cable(41.2,.25,2.5).union(post(41.2,CY,12.5,.25,3.1)),GOLD,.9)
+    # Compliant capture pads bonded to shell and lid. Installed dimensions.
+    for x in (108,154):
+        add(f'pad_bottom_{x}',block(x,CY,3,12,20,2.5),BLACK)
+        add(f'pad_top_{x}',block(x,CY,19.5,12,20,4.5),BLACK)
+        for y in (21,44):
+            base = base.union(block(x,y,3,12,2.5,13))
+    rest = block(52,CY,3,6,7,10.97).cut(cable(48,1.25,8))
+    for j in range(2):
+        add(f'coax_saddle_{j}',rest.intersect(block(52,CY,3+j*9.5,8,8,9.5)),BLACK)
 
-    bv_off = len(g1.get("bufferViews", []))
-    acc_off = len(g1.get("accessors", []))
-    mat_off = len(g1.get("materials", []))
-    mesh_off = len(g1.get("meshes", []))
-    node_off = len(g1.get("nodes", []))
-    tex_off = len(g1.get("textures", []))
-    img_off = len(g1.get("images", []))
-    samp_off = len(g1.get("samplers", []))
+    for x in (USB_X+4,USB_X+51):
+        for y in (21,44):
+            label = f'{x:.3f}_{y}'
+            boss, seat = USB_Z-.015, USB_Z+1.615
+            base = base.union(post(x,y,3,3.1,boss-3)).cut(post(x,y,boss-4.8,2,4.8))
+            insert = post(x,y,boss-4,2,4).cut(post(x,y,boss-5,1.25,6))
+            head = post(x,y,seat,2.25,2.5).cut(cq.Workplane('XY',origin=(x,y,seat+1.1)).polygon(6,2.31).extrude(2))
+            add('M2_5_'+label,head.union(post(x,y,seat-5,1.25,5)),STEEL,.85)
+            add('USB_insert_'+label,insert,GOLD,.7)
 
-    for bv in g2.get("bufferViews", []):
-        nbv = dict(bv)
-        nbv["buffer"] = 0
-        nbv["byteOffset"] = int(nbv.get("byteOffset", 0)) + b_off
-        g1.setdefault("bufferViews", []).append(nbv)
-    for acc in g2.get("accessors", []):
-        nacc = dict(acc)
-        if "bufferView" in nacc:
-            nacc["bufferView"] += bv_off
-        g1.setdefault("accessors", []).append(nacc)
-    for img in g2.get("images", []):
-        nimg = dict(img)
-        if "bufferView" in nimg:
-            nimg["bufferView"] += bv_off
-        g1.setdefault("images", []).append(nimg)
-    for samp in g2.get("samplers", []):
-        g1.setdefault("samplers", []).append(dict(samp))
-    for tex in g2.get("textures", []):
-        ntex = dict(tex)
-        if "source" in ntex:
-            ntex["source"] += img_off
-        if "sampler" in ntex:
-            ntex["sampler"] += samp_off
-        g1.setdefault("textures", []).append(ntex)
+    def joint(label,x,y,seat,boss,length):
+        nonlocal base
+        # M3 tapped insert major-diameter representation, nominal contact.
+        base = base.cut(post(x,y,boss-7,2.5,7))
+        insert = post(x,y,boss-6,2.5,6).cut(post(x,y,boss-7,1.5,8))
+        add('insert_'+label,insert,GOLD,.8)
+        head = post(x,y,seat,2.75,3).cut(cq.Workplane('XY',origin=(x,y,seat+1.5)).polygon(6,2.887).extrude(2))
+        add('M3_'+label,head.union(post(x,y,seat-length,1.5,length)),STEEL,.85)
+        engagement = boss - (seat-length)
+        assert 4 <= engagement <= 5.5
 
-    def remap_tex(obj):
-        if isinstance(obj, dict):
-            return {k: (v + tex_off if k == "index" and isinstance(v, int) else remap_tex(v)) for k, v in obj.items()}
-        if isinstance(obj, list):
-            return [remap_tex(x) for x in obj]
-        return obj
-
-    for mat in g2.get("materials", []):
-        g1.setdefault("materials", []).append(remap_tex(mat))
-    for msh in g2.get("meshes", []):
-        nmsh = dict(msh)
-        prims = []
-        for prim in msh.get("primitives", []):
-            np_ = dict(prim)
-            if "attributes" in np_:
-                np_["attributes"] = {k: v + acc_off for k, v in np_["attributes"].items()}
-            if "indices" in np_:
-                np_["indices"] += acc_off
-            if "material" in np_:
-                np_["material"] += mat_off
-            prims.append(np_)
-        nmsh["primitives"] = prims
-        g1.setdefault("meshes", []).append(nmsh)
-    for nd in g2.get("nodes", []):
-        nnd = dict(nd)
-        if "mesh" in nnd:
-            nnd["mesh"] += mesh_off
-        if "children" in nnd:
-            nnd["children"] = [c + node_off for c in nnd["children"]]
-        g1.setdefault("nodes", []).append(nnd)
-
-    wrapper_idx = len(g1["nodes"])
-    g1["nodes"].append({
-        "name": "kicad_populated_pcb",
-        "children": [r + node_off for r in g2["scenes"][0]["nodes"]],
-        # KiCad 10 exports the substrate bottom at zero, not the mid-plane.
-        "translation": [-CX * 1e-3, CY * 1e-3, STANDOFF_Z * 1e-3],
-        "rotation": [0.7071067811865475, 0.0, 0.0, 0.7071067811865476],
-    })
-    g1["scenes"][0]["nodes"].append(wrapper_idx)
-    g1["buffers"] = [{"byteLength": len(merged_bin)}]
-
-    jbytes = json.dumps(g1, separators=(",", ":")).encode("utf-8")
-    if len(jbytes) % 4:
-        jbytes += b" " * (4 - (len(jbytes) % 4))
-    total_len = 12 + 8 + len(jbytes) + 8 + len(merged_bin)
-    enc_glb_path.write_bytes(
-        struct.pack("<4sII", b"glTF", 2, total_len)
-        + struct.pack("<I4s", len(jbytes), b"JSON")
-        + jbytes
-        + struct.pack("<I4s", len(merged_bin), b"BIN\x00")
-        + merged_bin
-    )
+    for x in (-9,70,150,EDGE-5):
+        for y in (-9,74):
+            lid = lid.cut(post(x,y,23,1.8,7)).cut(post(x,y,26,3.25,4))
+            joint(f'lid_{x}_{y}',x,y,26,24,6)
+    for hole in b['mounting_holes']:
+        x,y = hole['x_mm'],65-hole['y_mm']
+        base = base.union(post(x,y,3,4,10.985))
+        joint(hole['ref'],x,y,15.615,13.985,6)
+    add('bottom_shell',base,DARK)
+    add('radome_lid',lid,WHITE)
+    return parts
 
 
-def main() -> None:
-    proj = Path(__file__).resolve().parents[1]
-    out_dir = proj / "artifacts" / "latest"
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    pcb_file = proj / "electronics" / "sat_rx_usbc.kicad_pcb"
-    kicad_cli = shutil.which("kicad-cli")
-    kicad_glb_tmp = None
-    if kicad_cli and pcb_file.is_file():
-        tmp_dir = Path(tempfile.mkdtemp(prefix="sat_rx_pcb_glb_"))
-        cand = tmp_dir / "pcb.glb"
-        models_dir = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/3dmodels"
-        r = subprocess.run(
-            [
-                kicad_cli, "pcb", "export", "glb",
-                "-o", str(cand),
-                "-D", f"KICAD8_3DMODEL_DIR={models_dir}",
-                "-D", f"KICAD9_3DMODEL_DIR={models_dir}",
-                "--include-tracks", "--include-pads", "--include-zones",
-                "--include-silkscreen", "--include-soldermask", "--subst-models",
-                str(pcb_file),
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if r.returncode == 0 and cand.is_file():
-            kicad_glb_tmp = cand
-
-    parts: list[tuple[str, cq.Workplane, tuple[float, float, float, float], float, float]] = [
-        ("bottom_shell", make_bottom_shell(), (0.16, 0.19, 0.23, 1.0), 0.15, 0.48),
-        ("radome_lid", make_radome_lid(), (0.86, 0.89, 0.93, 0.72), 0.05, 0.28),
-        ("patch_antenna_element", make_patch_antenna(), (0.88, 0.70, 0.22, 1.0), 0.90, 0.22),
-    ]
-    if not kicad_glb_tmp:
-        parts.extend([
-            ("pcb_board", make_pcb_board(), (0.06, 0.34, 0.17, 1.0), 0.10, 0.45),
-            ("usbc_receptacle", make_usbc_receptacle(), (0.76, 0.78, 0.82, 1.0), 0.88, 0.26),
-            ("sma_connector", make_sma_connector(), (0.86, 0.68, 0.20, 1.0), 0.92, 0.20),
-        ])
-    for idx, (hx, hy) in enumerate(MOUNT_HOLES):
-        parts.append((f"m3_screw_{idx}", make_m3_screw(hx, hy), (0.74, 0.76, 0.80, 1.0), 0.90, 0.28))
-
-    glb_path = out_dir / "sat_rx_enclosure.glb"
-    export_multi_part_glb(parts, glb_path)
-    if kicad_glb_tmp:
-        merge_kicad_pcb_glb(glb_path, kicad_glb_tmp)
-        shutil.rmtree(kicad_glb_tmp.parent, ignore_errors=True)
-
-    # Also export STEP assembly for mechanical CAD interoperability
-    assy = cq.Assembly(name="sat_rx_enclosure")
-    for name, wp, _, _, _ in parts:
-        assy.add(wp, name=name)
-    step_path = out_dir / "sat_rx_enclosure.step"
-    assy.save(str(step_path))
-
-    print(json.dumps({
-        "ok": True,
-        "glb": str(glb_path),
-        "glb_bytes": glb_path.stat().st_size,
-        "step": str(step_path),
-        "step_bytes": step_path.stat().st_size,
-        "part_count": len(parts),
-        "parts": [p[0] for p in parts],
-    }))
-
-
-if __name__ == "__main__":
-    main()
+if __name__ == '__main__':
+    parts = build()
+    out = ROOT/'artifacts/latest/sat_rx_enclosure'
+    assembly = cq.Assembly(name='sat_rx_enclosure')
+    for name, wp, color, _, _ in parts:
+        assembly.add(wp, name=name, color=cq.Color(*color))
+    from kicad_assembly import add_board
+    glb = out.with_suffix('.glb')
+    export_multi_part_glb(parts,glb)
+    add_board(assembly,glb,ROOT/'electronics/sat_rx_usbc.kicad_pcb','Antenna',0,0,14,65,65,CX,CY)
+    add_board(assembly,glb,ROOT/'usb_interface/usb_interface.kicad_pcb','USB',USB_X,17.5,USB_Z,55,30,CX,CY)
+    from kicad_assembly import _read_glb, _encode_glb
+    doc, data = _read_glb(glb)
+    scene = doc['scenes'][0]
+    # Service view removes the cover, lid-mounted pads and lid screws together.
+    scene['nodes'] = [i for i in scene['nodes'] if not doc['nodes'][i]['name'].startswith(
+        ('radome_lid','pad_top_', 'M3_lid_'))]
+    # In this inspection export only, hide mask sheets to expose etched copper.
+    for node in doc['nodes']:
+        if 'children' in node:
+            node['children'] = [i for i in node['children']
+                                if not doc['nodes'][i].get('name','').endswith('_soldermask')]
+    (out.parent/'sat_rx_service.glb').write_bytes(_encode_glb(doc,data))
+    step = out.with_suffix('.step')
+    assembly.export(str(step))
+    step.write_text("".join(line.rstrip()+"\n" for line in step.read_text().splitlines()))
+    print(len(parts), 'mechanical parts + two KiCad boards')

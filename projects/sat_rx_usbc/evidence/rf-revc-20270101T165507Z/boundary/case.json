@@ -1,0 +1,293 @@
+{
+  "source": "Rev C enclosure and USB interface with Rev B antenna. STEP 0a3d86827c08a8f93f60369f213a40a6745c19c429f3da63098b4e91ea617b85; board upper copper face nominal at 15.565.",
+  "scope": "Standalone dry sheltered outdoor nominal screen. No verified NESDR gain/noise/BW or incident link provided; 8 dB requires input noise + 8 dB sensitivity. No SNR claim.",
+  "limits": "Ideal PEC patch and inset ground, no probe antipad, mask, holes, supports, seals, screws, rounding or finite conductivity. PEC coax box bonds along ground; SDR, SMA and USB shells simplified. USB PCB represented by equivalent PEC plane in FR4, no traces or external cable. Approximate rectangular aperture, dry PC. No polarization or link claim. Inner end wall snapped 0.2 mm to USB lip, recess approximated as through cut. Plug top snapped to 14.035, USB board proxy x169 z6.6..8.245 for mesh clearance.",
+  "acceptance": "1694 MHz S11 <= -10 dB and minimum within 5 MHz. Energy <= -70 dB. Vary mesh and PML distance: <=2 MHz, <=1 dB S11, <=0.02 efficiency, <=0.25 dB peak and boresight.",
+  "steps": 100000,
+  "decay": 1e-7,
+  "threads": 6,
+  "refine": 1,
+  "air_mm": 45,
+  "enclosed": true,
+  "board": [
+    65,
+    65,
+    14.035,
+    1.53
+  ],
+  "ground_inset_mm": 0.55,
+  "patch": [
+    32.5,
+    32.5,
+    41.55,
+    41.55
+  ],
+  "feed": [
+    41.2,
+    32.5
+  ],
+  "materials": {
+    "substrate": {
+      "type": "dielectric",
+      "er": 4.3,
+      "tan_d": 0.02,
+      "source": "Rev B FR4 nominal assumption"
+    },
+    "copper": {
+      "type": "PEC",
+      "source": "ideal bound"
+    },
+    "PC": {
+      "type": "dielectric",
+      "er": 3,
+      "tan_d": 0.01,
+      "source": "UV stabilized PC per brief assumed"
+    },
+    "NESDR": {
+      "type": "PEC",
+      "source": "SMArt v5 approximate metal envelope per brief"
+    }
+  },
+  "hardware": [
+    [
+      "NESDR",
+      6,
+      [
+        96,
+        22.5,
+        5.5
+      ],
+      [
+        166,
+        42.5,
+        19.5
+      ]
+    ],
+    [
+      "NESDR",
+      6,
+      [
+        76,
+        27,
+        7
+      ],
+      [
+        96,
+        38,
+        18
+      ]
+    ],
+    [
+      "NESDR",
+      6,
+      [
+        43.7,
+        31.25,
+        11.25
+      ],
+      [
+        76,
+        33.75,
+        14.035
+      ]
+    ],
+    [
+      "substrate",
+      7,
+      [
+        169,
+        17.5,
+        6.6
+      ],
+      [
+        224.235,
+        47.5,
+        8.245
+      ]
+    ],
+    [
+      "copper",
+      9,
+      [
+        169,
+        17.5,
+        7.5
+      ],
+      [
+        224.235,
+        47.5,
+        7.5
+      ]
+    ],
+    [
+      "NESDR",
+      10,
+      [
+        166,
+        26.5,
+        10.25
+      ],
+      [
+        169,
+        38.5,
+        14.035
+      ]
+    ],
+    [
+      "NESDR",
+      10,
+      [
+        169,
+        25,
+        8.245
+      ],
+      [
+        184.36,
+        40,
+        16.125
+      ]
+    ],
+    [
+      "NESDR",
+      10,
+      [
+        216.455,
+        28,
+        8.245
+      ],
+      [
+        224.235,
+        37,
+        11.675
+      ]
+    ]
+  ],
+  "housing": [
+    [
+      "PC",
+      4,
+      [
+        -14,
+        -14,
+        0
+      ],
+      [
+        228.435,
+        79,
+        3
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -14,
+        -14,
+        3
+      ],
+      [
+        -2,
+        79,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -2,
+        -14,
+        3
+      ],
+      [
+        224.235,
+        -2,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -2,
+        67,
+        3
+      ],
+      [
+        224.235,
+        79,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -14,
+        -14,
+        24
+      ],
+      [
+        228.435,
+        79,
+        28
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        224.235,
+        -14,
+        3
+      ],
+      [
+        228.435,
+        22.5,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        224.235,
+        42.5,
+        3
+      ],
+      [
+        228.435,
+        79,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        224.235,
+        22.5,
+        3
+      ],
+      [
+        228.435,
+        42.5,
+        5
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        224.235,
+        22.5,
+        15.565
+      ],
+      [
+        228.435,
+        42.5,
+        24
+      ]
+    ]
+  ]
+}

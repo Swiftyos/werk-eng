@@ -1,0 +1,2 @@
+openems-python -B projects/sat_rx_usbc/scripts/rf_edge_study.py projects/sat_rx_usbc/evidence/rf-edge-20270101T160954Z/refined
+openems-python -B projects/sat_rx_usbc/scripts/rf_edge_study.py projects/sat_rx_usbc/evidence/rf-edge-20270101T160954Z/refined --solve

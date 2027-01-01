@@ -1,0 +1,2 @@
+%time	timestep	speed	energy
+4.00429	31691	8.55532e+08	1.25751e-18

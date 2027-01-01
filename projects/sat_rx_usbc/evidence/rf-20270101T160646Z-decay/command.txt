@@ -1,0 +1,7 @@
+set -e; export S=$PWD/projects/sat_rx_usbc/scripts R=$PWD/projects/sat_rx_usbc/evidence/rf-20270101T160646Z-decay; export SAT_RF_CASE=$R/case.json PYTHONDONTWRITEBYTECODE=1; python3 .agents/skills/design-review/scripts/check_inputs.py record projects/sat_rx_usbc/evidence/rf-20270101T160646Z-decay/manifest.json projects/sat_rx_usbc/electronics/sat_rx_spec.yaml projects/sat_rx_usbc/electronics/sat_rx_usbc.kicad_pcb projects/sat_rx_usbc/scripts/openems_patch_sim.py projects/sat_rx_usbc/scripts/validate_rf.py projects/sat_rx_usbc/evidence/rf-20270101T160646Z-decay/case.json projects/sat_rx_usbc/evidence/rf-20270101T160646Z-decay/preflight/openems_fdtd/{inputs.json,model.xml} projects/sat_rx_usbc/evidence/rf-20270101T160646Z-decay/command.txt; cd $R/solve; python3 - <<'PY'
+import json,os,subprocess
+from pathlib import Path
+os.environ['SAT_RF_SOLVE']=json.loads(Path('../preflight/openems_fdtd/inputs.json').read_text())['model_sha256']
+with open('solver.log','w') as out:
+ subprocess.run(['openems-python',os.environ['S']+'/openems_patch_sim.py'],stdout=out,stderr=subprocess.STDOUT,check=True,timeout=65)
+PY

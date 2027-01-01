@@ -1,0 +1,68 @@
+schema_version: 1
+project:
+  name: elegoo_scope_pwm
+  description: Visual 3D Build guide for testing a Rigol DHO804 with an Elegoo Uno PWM LED circuit.
+  default_length_unit: mm
+root:
+  id: elegoo_scope_pwm_assembly
+  kind: assembly
+  description: Instructional low-voltage Arduino PWM LED and oscilloscope probe setup. Not a fabrication assembly.
+  source:
+    script: scripts/elegoo_scope_pwm.py
+    entrypoint: build
+    length_unit: mm
+    timeout_seconds: 180
+  parameters:
+    arduino_width: { value: 68.6, unit: mm }
+    arduino_depth: { value: 53.4, unit: mm }
+    breadboard_width: { value: 120.0, unit: mm }
+    breadboard_depth: { value: 65.0, unit: mm }
+  children:
+    - id: 00_table
+      kind: part
+      description: Bench surface; all parts sit above Z = 0.
+      metadata: { material: abs, color: "#3b424d" }
+    - id: 01_arduino_uno
+      kind: part
+      description: Elegoo Uno R3 compatible board. Upload the PWM sketch before probing.
+      metadata: { material: abs, color: "#147d73" }
+    - id: 02_breadboard
+      kind: part
+      description: Photo-matched breadboard with columns 1-30, rows a-j, 420 grouped tie-point markers, and outer minus/inner plus rails.
+      metadata: { material: abs, color: "#f2f0e9" }
+    - id: 03_pin9_red_jumper
+      kind: part
+      description: Red jumper from Arduino digital pin 9 to the resistor input node.
+      metadata: { material: copper-c110, color: "#e63946" }
+    - id: 04_resistor_230ohm
+      kind: part
+      description: "230 ohm 1% resistor between 8c and 14c. Five bands: red, orange, black, black, separated brown tolerance."
+      metadata: { material: abs, color: "#d8b78a" }
+    - id: 05_led_anode_long_leg
+      kind: part
+      description: LED anode, the long leg. Connect through the resistor to pin 9.
+      metadata: { material: stainless-304, color: "#c0c5cc" }
+    - id: 06_led_cathode_short_leg
+      kind: part
+      description: LED cathode, the short leg. Connect to GND.
+      metadata: { material: stainless-304, color: "#c0c5cc" }
+    - id: 07_ground_black_jumper
+      kind: part
+      description: Black ground connection from the LED cathode to Arduino GND.
+      metadata: { material: copper-c110, color: "#20252b" }
+    - id: 08_scope_red_probe_pin9
+      kind: part
+      description: Red scope probe tip on the pin 9 side of the resistor.
+      metadata: { material: silicone-rubber, color: "#e63946" }
+    - id: 09_scope_black_probe_gnd
+      kind: part
+      description: Black scope ground clip on the circuit GND node.
+      metadata: { material: silicone-rubber, color: "#20252b" }
+    - id: 10_scope_dho804
+      kind: part
+      description: Simplified Rigol DHO804. Use DC coupling and trigger on the CH1 signal.
+      metadata: { material: abs, color: "#d7d9dc" }
+    - id: 11_elegoo_power_module
+      kind: part
+      description: "Reference envelope of the black Elegoo power module. Verify the exact pinout before connecting it."
+      metadata: { material: abs, color: "#111418" }

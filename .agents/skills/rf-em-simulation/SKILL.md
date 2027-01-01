@@ -7,6 +7,8 @@ description: Run real full-wave 3D FDTD electromagnetic simulations with openEMS
 
 Run physically accurate full-wave 3D electromagnetic simulations with **openEMS + CSXCAD + NF2FF** and receiver cascade / link-budget analyses with **`rf_network`**, then stream the real simulated 3D radiation pattern into the **3D Build** viewer's **RF field** tab.
 
+Before FDTD, reconcile required SNR and sensitivity using the same bandwidth, noise, polarization, losses and antenna gain. Check tuner coverage and receiver bandwidth. Reject clipped efficiency, nonphysical power balance or directivity labelled as gain. Derive realized gain from directivity, radiation efficiency and mismatch exactly once; compare grid peak and link input at the same frequency and direction.
+
 ## Core Rules
 
 1. **Never fabricate or hardcode analytical radiation lobes.**
@@ -87,4 +89,11 @@ The **3D Build** viewer automatically merges `electromagnetics` + `rf_network` i
 
 - Confirm the `electromagnetics` run succeeded and `runs/<run_id>/stage/openems-summary.json` has a non-flat `farfield_3d.gain_dbi` grid (verify boresight vs horizon vs back-lobe values are physically distinct).
 - Confirm `f_res` is on target, `S11 <= -10 dB`, and all CAD / PCB / `spine.yaml` files match the simulated dimensions.
-- Reopen the project in **3D Build** and verify the **RF field** tab displays the latest run.
+- Reopen the project in **3D Build** and verify the **RF field** tab displays the verified run ID for this revision.
+
+## Acceptance and shared review
+
+Before work, read the [shared design review](../design-review/SKILL.md). Apply its six checks to the requested scope before reporting completion. For solver evidence, run its input freshness check before reuse; flag stale or unverified results.
+
+- Verify permittivity, loss tangent and conductivity at the operating frequency against material data. Bound uncertain properties rather than assuming nominal plastic or an ideal conductor gives final performance.
+- For enclosure claims, compare bare and enclosed runs with the same feed, power normalization, reference plane and frequency grid. Record changes in resonance, S11, efficiency and realized gain. Check finer meshes, domain boundaries and field decay against defined convergence limits; do not infer detuning from unmatched cases.

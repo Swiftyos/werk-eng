@@ -1040,8 +1040,19 @@ export class CadViewport {
                 this.setOverlayMaterial(part, mesh, null);
                 mesh.material = origMat;
                 const mats = Array.isArray(origMat) ? origMat : [origMat];
-                for (const m of mats)
+                for (const m of mats) {
                     m.clippingPlanes = clipPlanes;
+                    // Solid is a CAD visibility mode, not authored glass or glTF alpha.
+                    // Transparent mode uses its own overlay above.
+                    if (m.transparent || m.opacity !== 1 || !m.depthWrite || m.transmission > 0) {
+                        m.transparent = false;
+                        m.opacity = 1;
+                        m.depthWrite = true;
+                        if (m.transmission > 0)
+                            m.transmission = 0;
+                        m.needsUpdate = true;
+                    }
+                }
             }
         }
     }

@@ -5,14 +5,12 @@
   },
   "board": {
     "design_settings": {
-      "rule_severities": {
-        "lib_footprint_mismatch": "ignore"
+      "rules": {
+        "min_clearance": 0.2,
+        "min_copper_edge_clearance": 0.5,
+        "min_hole_clearance": 0.25,
+        "min_solder_mask_sliver": 0.1
       }
-    }
-  },
-  "erc": {
-    "rule_severities": {
-      "lib_symbol_issues": "ignore"
     }
   }
 }

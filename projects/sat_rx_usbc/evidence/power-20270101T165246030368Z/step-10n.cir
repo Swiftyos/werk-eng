@@ -1,0 +1,23 @@
+* Rev C attached Mac -> C-C -> J1 -> interface -> J2 -> captive SDR.
+* Assumptions only: total VBUS load at device. No attach, CC, protection or data simulation.
+* 10m per qualified Type-C rail group; 30m per Type-A rail. PCB ground and dynamic L/C/ESR are proxies.
+Vhost host 0 DC 4.75 AC 1
+Rmac host cp 10m
+Rcable cp endp 13m
+Rj1 endp j1p 10m
+Rboard j1p j2p 50m
+Rj2 j2p lead 30m
+Lloop lead bus 500n
+Rj2g ret j2g 30m
+Rplane j2g j1g 20m
+Rj1g j1g endg 10m
+Rcableg endg cg 13m
+Rmacg cg 0 10m
+Resr bus bulk 50m
+Cbulk bulk ret 4.7u
+Iload bus ret DC 0.1 PULSE(0.1 0.5 10u 1u 1u 20u 60u)
+* Unloaded differential sense: magnitude per volt of host ripple.
+Esense device 0 bus ret 1
+.tran 10n 50u 0 10n
+.print tran v(device) i(Vhost)
+.end

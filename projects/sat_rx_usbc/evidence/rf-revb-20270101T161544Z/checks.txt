@@ -1,0 +1,22 @@
+Matched 11 recorded inputs
+Matched 11 recorded inputs
+Matched 11 recorded inputs
+Matched 11 recorded inputs
+nominal RunFDTD: end-criteria of -70dB reached after 33356 timesteps (-72.03dB) sphere average vs radiated/incident: 0.38372594232607476 0.3837168988267174
+peak dBi/theta/phi (1.355025241449055, 20.0, 180.0) front/horizon/back dBi [-0.6930935133699139, -4.469984307059465, -5.088138553175431]
+{'resonant_frequency_ghz': 1.697, 's11_min_db': -22.268991584415758, 's11_target_db': -19.810589211105704, 'target_ohm': [44.32625285503334, 7.8352174056795185], 'vswr_target': 1.2276791022037028, 'radiation_efficiency': 0.3877674340367334}
+refined RunFDTD: end-criteria of -70dB reached after 50424 timesteps (-72.39dB) sphere average vs radiated/incident: 0.37718284674640185 0.3771434303792593
+peak dBi/theta/phi (1.2349058252958267, 20.0, 180.0) front/horizon/back dBi [-0.8719962203384264, -4.532421829756507, -5.0938748840529025]
+{'resonant_frequency_ghz': 1.7, 's11_min_db': -22.58501895685379, 's11_target_db': -16.721391102270264, 'target_ohm': [44.73294029011366, 12.912406900846431], 'vswr_target': 1.3415312090121403, 'radiation_efficiency': 0.3853414049385602}
+refined FAIL resonance or match
+boundary no completed solve
+finer no completed solve
+nominal to refined
+{
+  "resonant_frequency_ghz": 0.0029999999999998916,
+  "s11_target_db": 3.08919810883544,
+  "radiation_efficiency": -0.0024260290981732435,
+  "peak_gain_dbi": -0.12011941615322819,
+  "boresight_gain_dbi": -0.17890270696851251
+}
+FAIL Not converged: resonant_frequency_ghz

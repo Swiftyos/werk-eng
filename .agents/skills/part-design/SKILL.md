@@ -7,6 +7,8 @@ description: Design parametric 3D mechanical parts and multi-part assemblies in 
 
 Build parametric mechanical parts and multi-part assemblies so every component is cleanly separated in the **3D Build** part tree, structurally realistic, and aligned 1:1 with downstream FEA meshes.
 
+Before detailing the lid, section each fastening stack. Measure head bearing overlap, continuous clamp path, usable thread engagement excluding lead-in, tip clearance and tool access at tolerance extremes. Sweep plug shoulders as well as metal shells before freezing the bezel.
+
 ## Project Layout
 
 Every mechanical project lives under `projects/<project_name>/`:
@@ -64,3 +66,10 @@ For a populated assembly, follow the coordinate and cable-mating gates in the **
 - Confirm the exported `.glb` exists under `artifacts/latest/` and `.step` has the expected body count, clean welded sub-assemblies (test Explode View mentally: no split brackets/flanges, clearance holes drilled for all bolts/pins), and expected bounding box (`X/Y/Z` in mm).
 - Confirm `spine.yaml` parameters and `metadata.material` match the exported geometry and FEA material.
 - Once open in **3D Build** (`3d-build/viewer`), exporting a new `artifacts/latest/*.glb` hot-reloads in place within ~2.5 s while preserving the user's camera angle. (If you edit the `3d-build` mod code itself, run `npm run install:mod:copy` and reload `3d-build` — n8n Werk requires a copied mod folder, not a symlink.)
+
+## Acceptance and shared review
+
+Before work, read the [shared design review](../design-review/SKILL.md). Apply its six checks to the requested scope before reporting completion. For solver evidence, run its input freshness check before reuse; flag stale or unverified results.
+
+- Design the visible port and the cable clearance separately. Prefer a socket-shaped opening with consistent reveals, a finished rim and concealed internals. Use a recess or bezel only if the plug can fully seat. Check the lid seam, remaining wall and web thickness, corner radii, draft or print orientation against the chosen process.
+- Inspect assembled and exploded exports plus a straight-on port close-up. Walk the actual insertion order, driver access, thread engagement, trapped hardware and service removal. Check tolerance extremes and a range of third-party grips, neck lengths and bend radii. Do not trade compatibility for appearance without flagging it.

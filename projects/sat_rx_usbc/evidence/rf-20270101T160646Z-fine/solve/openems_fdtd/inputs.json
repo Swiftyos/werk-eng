@@ -1,0 +1,196 @@
+{
+  "openEMS": "0.37.0.post1.dev137+g82ca36536",
+  "CSXCAD": "0.8.0a1.post1.dev28+gce729a651",
+  "mesh_cells_min_max_mm": {
+    "x": [
+      132,
+      0.5499999999999972,
+      5.0
+    ],
+    "y": [
+      66,
+      0.5499999999999972,
+      5.0
+    ],
+    "z": [
+      37,
+      0.30599999999999916,
+      5.0
+    ]
+  },
+  "boundary": "MUR x6",
+  "excitation_hz": [
+    1694000000.0,
+    650000000.0
+  ],
+  "nf2ff_mm": [
+    [
+      -29,
+      -29,
+      -15
+    ],
+    [
+      227,
+      94,
+      43
+    ]
+  ],
+  "case": {
+    "id": "rf-20270101T160646Z-fine",
+    "source": "Working tree 280cce7 plus local edits; electronics/sat_rx_spec.yaml A and sat_rx_usbc.kicad_pcb. Housing, z and tuner bounds from screening brief, not legacy enclosure.py or spine.",
+    "scope": "Standalone dry sheltered outdoor nominal screen. No verified NESDR gain/noise/BW or incident link provided; 8 dB requires input noise + 8 dB sensitivity. No SNR claim.",
+    "limits": "PEC zero-thickness conductors. Ignore copper loss, mask, holes, launch antipad/PTH/shield and cable; approximate with 50 ohm z-port at probe. Simplified PC box ignores edge details, mounting and penetrations. Floating PEC tuner proxy; no USB/SMA or common mode. Total gain, no polarization correction.",
+    "acceptance": "S11 at 1694 MHz <= -10 dB, minimum within 5 MHz. Screen only; convergence requires decay, finer mesh and larger domain.",
+    "steps": 100000,
+    "decay": 1e-07,
+    "threads": 6,
+    "refine": 1.5,
+    "air_mm": 40,
+    "enclosed": true,
+    "board": [
+      65,
+      65,
+      14.035,
+      1.53
+    ],
+    "ground_inset_mm": 0.55,
+    "patch": [
+      32.5,
+      32.5,
+      42,
+      42
+    ],
+    "feed": [
+      39.5,
+      32.5
+    ],
+    "materials": {
+      "substrate": {
+        "type": "dielectric",
+        "er": 4.3,
+        "tan_d": 0.02,
+        "source": "FR4 per spec A nominal assumed"
+      },
+      "copper": {
+        "type": "PEC",
+        "source": "ideal bound"
+      },
+      "PC": {
+        "type": "dielectric",
+        "er": 3,
+        "tan_d": 0.01,
+        "source": "UV stabilized PC per brief assumed"
+      },
+      "NESDR": {
+        "type": "PEC",
+        "source": "SMArt v5 approximate metal envelope per brief"
+      }
+    },
+    "hardware": [
+      [
+        "NESDR",
+        6,
+        [
+          96,
+          22.5,
+          5.5
+        ],
+        [
+          166,
+          42.5,
+          19.5
+        ]
+      ]
+    ],
+    "housing": [
+      [
+        "PC",
+        4,
+        [
+          -14,
+          -14,
+          0
+        ],
+        [
+          212,
+          79,
+          3
+        ]
+      ],
+      [
+        "PC",
+        4,
+        [
+          -14,
+          -14,
+          3
+        ],
+        [
+          -2,
+          79,
+          24
+        ]
+      ],
+      [
+        "PC",
+        4,
+        [
+          200,
+          -14,
+          3
+        ],
+        [
+          212,
+          79,
+          24
+        ]
+      ],
+      [
+        "PC",
+        4,
+        [
+          -2,
+          -14,
+          3
+        ],
+        [
+          200,
+          -2,
+          24
+        ]
+      ],
+      [
+        "PC",
+        4,
+        [
+          -2,
+          67,
+          3
+        ],
+        [
+          200,
+          79,
+          24
+        ]
+      ],
+      [
+        "PC",
+        4,
+        [
+          -14,
+          -14,
+          24
+        ],
+        [
+          212,
+          79,
+          28
+        ]
+      ]
+    ]
+  },
+  "model_sha256": "004beb13ee6e766d730521cdddf8cf29d89dd6359049200c2fedeaa832e3492b",
+  "script_sha256": "2aa088fedb9987d7b039a5dc4bf9857b0b26de0109a09c63d6186fd18f500c45",
+  "run_dir": "/Users/swifty/dev/werk-eng/projects/sat_rx_usbc/evidence/rf-20270101T160646Z-fine/solve",
+  "convergence": "unverified: inspect decay log and compare runs"
+}

@@ -1,0 +1,40 @@
+{
+  "run": "projects/sat_rx_usbc/evidence/power-20270101T165252789322Z",
+  "commands": {
+    "dc": [
+      "ngspice",
+      "-n",
+      "-b",
+      "projects/sat_rx_usbc/electronics/sat_rx_power_dc.cir"
+    ],
+    "ac": [
+      "ngspice",
+      "-n",
+      "-b",
+      "projects/sat_rx_usbc/electronics/sat_rx_usbc.cir"
+    ],
+    "10n": [
+      "ngspice",
+      "-n",
+      "-b",
+      "projects/sat_rx_usbc/evidence/power-20270101T165252789322Z/step-10n.cir"
+    ],
+    "5n": [
+      "ngspice",
+      "-n",
+      "-b",
+      "projects/sat_rx_usbc/evidence/power-20270101T165252789322Z/step-5n.cir"
+    ]
+  },
+  "config": {
+    "wiring_harness": {
+      "harness": "electronics/harness.yaml",
+      "conductor_temp_c": 60,
+      "max_voltage_drop_pct": 5
+    }
+  },
+  "python": "3.12.9 (main, Feb 12 2025, 15:09:19) [Clang 19.1.6 ]",
+  "yaml": "6.0.5",
+  "adapter": "0.1.0",
+  "ngspice": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n******\n"
+}

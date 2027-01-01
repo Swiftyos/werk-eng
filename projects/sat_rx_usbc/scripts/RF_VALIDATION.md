@@ -1,0 +1,32 @@
+# 1694 MHz sheltered-outdoor receiver — validation procedure
+
+**Hold: no reviewed integrated-module geometry, material coupons, new solver evidence or measured RF performance supplied here.** Historical runs lack a current baseline. Do not use their patterns, match or tuner assumptions as design evidence. These scripts cover a simplified rectangular patch only, not an arbitrary tuner antenna or detailed assembled PCB.
+
+## Link first
+
+Run `python3 scripts/validate_rf.py link config.json [stage/openems-summary.json]` from the project. Without a summary, gain is a hypothesis. Input is a project-local copy of an `rf_network` request; send only supported keys to that adapter. Quantities use `{"value": 8, "unit": "dB"}` style.
+
+- `link_budget`: frequency (GHz), distance (km), tx_power (dBm, net of feeder loss), tx_gain and rx_gain (dBi), rx_loss and misc_loss (dB), rx_sensitivity (dBm). Use +Z total realized gain at 1694 MHz. Include polarization in misc_loss exactly once, with top-level scalar `polarization_loss_db` stating that share. Establish actual wave polarization and pointing independently; a scalar total-field pattern cannot establish axial ratio. Keep environmental and installation losses distinct from modeled enclosure absorption and mismatch.
+- `cascade`: bandwidth (MHz, equivalent noise bandwidth; verify occupied bandwidth separately), temperature (K, effective source at cascade input), required_snr (8 dB), and stages with numeric `gain_db`, `nf_db` at this frequency and gain setting. Include passive stages with their noise before the USB tuner module; never count one loss both in rx_loss and the cascade. Reference sensitivity and received signal to the same input plane. NF reference is 290 K. At other temperatures verify the adapter uses the same noise model.
+- Add top-level `tuner` with `module`, `source` (datasheet/revision), `min_mhz`, `max_mhz`, `usable_bw_mhz`. Verify RF filters, LO range, instantaneous USB sample throughput, host support, overload and gain control independently. A demodulator alone is not an RF tuner.
+- Sensitivity = input noise + 8 dB (tolerance 0.01 dB); margin = received power − sensitivity = SNR − 8 dB. A negative margin fails. Zero margin is a threshold, not an outdoor fade allowance. The validator prints the implied sensitivity before rejecting an inconsistent value. No reception claim without current hardware and link inputs.
+
+## Case contract and no-solve preview
+
+Supply `SAT_RF_CASE` as an absolute path to case JSON, not a prior summary. No production case is bundled pending CAD/PCB signoff. Required keys:
+
+- `board`: `[width,depth,bottom_z,thickness]`; `patch`: `[cx,cy,x_size,y_size]`; `feed`: `[x,y]`. CAD mm, board lower-left at XY zero, +Z skyward, KiCad Y reflected once. The ideal 50 Ω z port runs from a continuous bottom ground to the top patch through homogeneous substrate. Reject this approximation or extend the solver if the actual stack, ground, feed or antenna differs.
+- `materials`: map names to `{"type":"PEC","source":"ideal conductor bound"}` or dielectric objects with `type` = `dielectric`, `er`, `tan_d`, `source`. Required names: `copper` (PEC), `substrate` (dielectric). Use separate named lid and tray properties from 1694 MHz data. Dielectric conductivity is fixed at 2πf₀ε₀εᵣtanδ; broadband dispersion and finite metal loss not captured. Bound dielectric, moisture/condensation, print porosity and temperature uncertainty with independent cases.
+- `hardware` and `housing`: lists of `[material_name,priority,[xmin,ymin,zmin],[xmax,ymax,zmax]]` boxes. Include module shield, connector envelopes, and representative cable in hardware; split tray, supports, aperture walls, raised panel and lid around actual openings in housing. Priorities: substrate 8, copper 12, feed 20. Record omissions and limitations in additional case metadata. `enclosed` boolean toggles only housing, retaining its mesh. Do not assume rectangular proxies capture rounded pockets, fasteners, real cable currents, sealing or weather resistance.
+- `steps` (integer cap), `decay` (energy fraction ≤1e-4), `refine` (≥1), `air_mm` (≥30). Suggested starting controls: 60000, 1e-5, 1, 40. Inspect minimum cells and CFL cost before solving. Include source revision and material basis in case metadata.
+
+From a **fresh empty directory**, run `SAT_RF_CASE=/absolute/case.json openems-python /absolute/scripts/openems_patch_sim.py` without `SAT_RF_SOLVE`. Inspect `openems_fdtd/model.xml` and `inputs.json` against rebuilt enclosure, board, asymmetric connector landmark, stack, patch top, reference plane, air gap, lid and apertures. Check mesh survives local gaps. Do not accept an empty or stale hardware list. Record a unique workspace-relative manifest with `.agents/skills/design-review/scripts/check_inputs.py record` covering CAD and board sources, exports, stack/material data, case, reviewed XML, inputs, solver script, validator and link config before solve. Check it after solving and before reuse; changed inputs require new evidence.
+
+## Deferred solve and acceptance
+
+Only after review, pass the same absolute case path and `SAT_RF_SOLVE` equal to the reviewed XML SHA-256 into a fresh electromagnetics adapter stage. Ensure environment propagation, retain logs and run ID, verify versions and matching XML. No summary means no solution. Reject a time-step cap, missing decay evidence, or failure to reach specified energy decay; manually inspect solver log/statistics. Power values are solver spectral quantities with common excitation normalization, not measured watts. Loss residual is inferred, not independent absorption evidence.
+
+Run `python3 scripts/validate_rf.py MODE first-summary.json second-summary.json` with all other inputs identical:
+
+- `refine`: increase refinement (e.g. 1 → 1.5); `air_mm`: independently increase boundary distance (e.g. 40 → 60). Require ≤2 MHz resonance shift, ≤1 dB target S11 change, ≤0.02 absolute efficiency change, ≤0.25 dB peak and boresight changes. Repeat for both bare and enclosed. These are study gates, not measurement tolerances.
+- `enclosed`: bare → enclosed at converged controls. Reports signed deltas only; examine the 1 MHz sweep for multiple modes and independently check occupied-band match. Repeat `link` with the enclosed summary; require resonance within 5 MHz and S11 ≤ −10 dB at 1694 MHz. Recompute downstream budgets and inspect the correct run in 3D Build. Bench VNA, gain/polarization, noise, host streaming and environmental tests remain required.

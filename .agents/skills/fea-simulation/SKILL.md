@@ -7,6 +7,8 @@ description: Run CalculiX 2.24 structural, buckling, and impact-drop FEA simulat
 
 Run verified 3D finite-element simulations with **CalculiX 2.24** (`engbench_fea_preflight`, `engbench_fea_run`, `engbench_fea_sweep`, or `EngineeringService.fea_run` / `fea_sweep`) and publish clean, curated simulation tabs to the **3D Build** viewer.
 
+Before meshing, trace each applied load through real contacts to restraints. A floating screw or absent bearing surface is a geometry failure, not a reason to bond the assembly. Check reaction balance and compare a hand estimate before refinement.
+
 ## Fit and load-case gate
 
 - For connectors and other moving interfaces, check unloaded insertion, seated clearance and removal in the assembled CAD first (see the PCB skill). Preserve these interfaces in the analysis model. Never fuse a detachable plug to a wall to make a single solid. If the workflow cannot model contact, use an explicitly justified component load case and state its limitations.
@@ -58,3 +60,10 @@ Inspect `spatial_summary` from `fea-field.json`:
 
 - Pass `featured=True` and a stable `case_key` (e.g. `"spotter-bar-200kg"`, `"barbell-drop-200kg"`, `"squat-hook-200kg"`) for the **2–3 primary user-facing load cases**, and `featured=False` for convergence, baseline, or scratch runs.
 - **3D Build** automatically detects new `runs/*/fea-field.json` files via live auto-refresh, promotes only the latest `featured: true` run per `case_key` into the top bar, hot-swaps the active view when a case is re-run, and keeps non-featured/historical runs accessible in the `+` menu.
+
+## Acceptance and shared review
+
+Before work, read the [shared design review](../design-review/SKILL.md). Apply its six checks to the requested scope before reporting completion. For solver evidence, run its input freshness check before reuse; flag stale or unverified results.
+
+- Check insertion, extraction, cable pull and lateral torque as separate applicable load cases. Include standoff, boss and fastener reactions. Compare reaction forces and moments against applied loads; investigate imbalance or rigid-body modes.
+- Refine the mesh around apertures and load paths. Compare displacement and representative stress between successive meshes against a predefined criterion. Distinguish singular peaks from physical hot spots. Recheck clearances under load and report the limiting case.

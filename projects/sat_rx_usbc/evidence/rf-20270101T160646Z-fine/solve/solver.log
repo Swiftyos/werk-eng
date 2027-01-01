@@ -1,0 +1,85 @@
+{"openEMS": "0.37.0.post1.dev137+g82ca36536", "CSXCAD": "0.8.0a1.post1.dev28+gce729a651", "mesh_cells_min_max_mm": {"x": [132, 0.5499999999999972, 5.0], "y": [66, 0.5499999999999972, 5.0], "z": [37, 0.30599999999999916, 5.0]}, "boundary": "MUR x6", "excitation_hz": [1694000000.0, 650000000.0], "nf2ff_mm": [[-29, -29, -15], [227, 94, 43]], "case": {"id": "rf-20270101T160646Z-fine", "source": "Working tree 280cce7 plus local edits; electronics/sat_rx_spec.yaml A and sat_rx_usbc.kicad_pcb. Housing, z and tuner bounds from screening brief, not legacy enclosure.py or spine.", "scope": "Standalone dry sheltered outdoor nominal screen. No verified NESDR gain/noise/BW or incident link provided; 8 dB requires input noise + 8 dB sensitivity. No SNR claim.", "limits": "PEC zero-thickness conductors. Ignore copper loss, mask, holes, launch antipad/PTH/shield and cable; approximate with 50 ohm z-port at probe. Simplified PC box ignores edge details, mounting and penetrations. Floating PEC tuner proxy; no USB/SMA or common mode. Total gain, no polarization correction.", "acceptance": "S11 at 1694 MHz <= -10 dB, minimum within 5 MHz. Screen only; convergence requires decay, finer mesh and larger domain.", "steps": 100000, "decay": 1e-07, "threads": 6, "refine": 1.5, "air_mm": 40, "enclosed": true, "board": [65, 65, 14.035, 1.53], "ground_inset_mm": 0.55, "patch": [32.5, 32.5, 42, 42], "feed": [39.5, 32.5], "materials": {"substrate": {"type": "dielectric", "er": 4.3, "tan_d": 0.02, "source": "FR4 per spec A nominal assumed"}, "copper": {"type": "PEC", "source": "ideal bound"}, "PC": {"type": "dielectric", "er": 3, "tan_d": 0.01, "source": "UV stabilized PC per brief assumed"}, "NESDR": {"type": "PEC", "source": "SMArt v5 approximate metal envelope per brief"}}, "hardware": [["NESDR", 6, [96, 22.5, 5.5], [166, 42.5, 19.5]]], "housing": [["PC", 4, [-14, -14, 0], [212, 79, 3]], ["PC", 4, [-14, -14, 3], [-2, 79, 24]], ["PC", 4, [200, -14, 3], [212, 79, 24]], ["PC", 4, [-2, -14, 3], [200, -2, 24]], ["PC", 4, [-2, 67, 3], [200, 79, 24]], ["PC", 4, [-14, -14, 24], [212, 79, 28]]]}, "model_sha256": "004beb13ee6e766d730521cdddf8cf29d89dd6359049200c2fedeaa832e3492b", "script_sha256": "2aa088fedb9987d7b039a5dc4bf9857b0b26de0109a09c63d6186fd18f500c45", "run_dir": "/Users/swifty/dev/werk-eng/projects/sat_rx_usbc/evidence/rf-20270101T160646Z-fine/solve", "convergence": "unverified: inspect decay log and compare runs"}
+openEMS - dump simulation statistics to 'openEMS_run_stats.txt' and 'openEMS_stats.txt'
+openEMS - fixed number of threads: 6
+openEMS - verbose level 1
+ ---------------------------------------------------------------------- 
+ | openEMS 64bit -- version v0.37.0-137-g82ca365
+ | (C) 2010-2026 Thorsten Liebig <thorsten.liebig@gmx.de>  GPL license
+ ---------------------------------------------------------------------- 
+	Used external libraries:
+		CSXCAD -- Version: v0.8.0-alpha1-28-gce729a6
+		hdf5   -- Version: 1.14.6
+		          compiled against: HDF5 library version: 1.14.6
+		tinyxml -- compiled against: 2.6.2
+		fparser
+		boost  -- compiled against: 1_90
+		zlib   -- Version: 1.2.12
+		          compiled against: 1.2.12
+
+Create FDTD operator (compressed SSE + multi-threading)
+Memory: 96.0 GiB available, the engine needs at least 0.0 GiB
+Building the operator on 6 threads.
+Operator: 2281 distinct materials for 338618 nodes (5161 in the tables of the build threads)
+Operator: 2283 entries in the material table with the extensions, 448 KiB
+Compressing the FDTD operator... this may take a while...
+------- Stat: FDTD Operator -------
+Dimensions		: 133x67x38 = 338618 Cells (0.338618 MCells)
+Size of Operator	: 16253664 Byte (15.5007 MiB) 
+Size of Field-Data	: 8126832 Byte (7.75035 MiB) 
+-----------------------------------
+Background materials (epsR/mueR/kappa/sigma): 1/1/0/0
+-----------------------------------
+Number of PEC edges	: 17715
+in x direction		: 6643
+in y direction		: 6320
+in z direction		: 4752
+-----------------------------------
+Timestep (s)		: 5.30274e-13
+Timestep method name	: Rennings_2
+Nyquist criteria (TS)	: 402
+Nyquist criteria (s)	: 2.1317e-10
+-----------------------------------
+SSE compression enabled	: yes
+Unique SSE operators	: 2922
+-----------------------------------
+-----------------------------------
+--- Excitation Extension ---
+Voltage excitations	: 5	 (0, 0, 5)
+Current excitations	: 0	 (0, 0, 0)
+Excitation Length (TS)	: 8312
+Excitation Length (s)	: 4.40764e-09
+--- Mur ABC Extension ---
+ Active direction	: x at line: 0
+--- Mur ABC Extension ---
+ Active direction	: x at line: 132
+--- Mur ABC Extension ---
+ Active direction	: y at line: 0
+--- Mur ABC Extension ---
+ Active direction	: y at line: 66
+--- Mur ABC Extension ---
+ Active direction	: z at line: 0
+--- Mur ABC Extension ---
+ Active direction	: z at line: 37
+--- Series/Parallel Lumped RLC load ---
+Active cells		: 0
+-----------------------------------
+Creation time for operator: 0.075564 s
+FDTD simulation size: 133x67x38 --> 338618 FDTD cells 
+FDTD timestep is: 5.30274e-13 s; Nyquist rate: 402 timesteps @2.34554e+09 Hz
+Excitation signal length is: 8312 timesteps (4.40764e-09s)
+Max. number of timesteps: 100000 ( --> 12.0308 * Excitation signal length)
+Create FDTD engine (compressed SSE + multi-threading)
+Setting up processing...
+Setup time: 0.076468 s
+Running FDTD engine... this may take a while... grab a cup of coffee?!?
+Evaluating the end criteria every 402 timestep(s) during the first 60 s, with the progress report after that
+Multithreaded engine using 6 threads. Utilization: (23;22;22;22;22;22)
+[@        4s] Timestep:        13900 || Speed: 1172.3 MC/s ( 3462 TS/s) || Energy: ~6.60e-14 (- 9.23dB)
+[@        8s] Timestep:        23100 || Speed:  762.0 MC/s ( 2250 TS/s) || Energy: ~4.85e-15 (-20.56dB)
+[@       12s] Timestep:        28140 || Speed:  425.1 MC/s ( 1255 TS/s) || Energy: ~1.07e-15 (-27.13dB)
+[@       16s] Timestep:        33700 || Speed:  467.4 MC/s ( 1380 TS/s) || Energy: ~2.17e-16 (-34.07dB)
+[@       20s] Timestep:        40200 || Speed:  543.4 MC/s ( 1605 TS/s) || Energy: ~3.50e-17 (-41.98dB)
+RunFDTD: end-criteria of -70dB reached after 51456 timesteps (-70.26dB)
+Time for 51456 iterations with 338618 cells : 23.5399 sec
+Speed: 740.186 MCells/s 
+{"power": {"incident": 9.69832020443659e-25, "reflected": 6.5826938303788805e-25, "accepted": 3.115626374057708e-25, "radiated": 1.3565095162396282e-25, "loss_residual": 1.75911685781808e-25}, "radiation_efficiency": 0.43538902081925396, "mismatch_factor": 0.32125422840054674, "directivity_dbi": 5.919798030679361, "peak_gain_dbi": -2.622938710369578, "boresight_gain_dbi": -3.2384299814073576, "front_to_back_db": 15.54902678270481, "solver": "openEMS 3D FDTD + NF2FF (simplified)", "enclosure_modeled": true, "frequency_ghz": 1.694, "s11_target_db": -1.6829286293052896, "vswr_target": 10.354622758035903, "s11_min_db": -8.818983533918583, "vswr_min": 2.1361991337425827, "target_frequency_ghz": 1.694, "resonant_frequency_ghz": 1.637, "bandwidth_10db_mhz": 0.0, "inputs": {"openEMS": "0.37.0.post1.dev137+g82ca36536", "CSXCAD": "0.8.0a1.post1.dev28+gce729a651", "mesh_cells_min_max_mm": {"x": [132, 0.5499999999999972, 5.0], "y": [66, 0.5499999999999972, 5.0], "z": [37, 0.30599999999999916, 5.0]}, "boundary": "MUR x6", "excitation_hz": [1694000000.0, 650000000.0], "nf2ff_mm": [[-29, -29, -15], [227, 94, 43]], "case": {"id": "rf-20270101T160646Z-fine", "source": "Working tree 280cce7 plus local edits; electronics/sat_rx_spec.yaml A and sat_rx_usbc.kicad_pcb. Housing, z and tuner bounds from screening brief, not legacy enclosure.py or spine.", "scope": "Standalone dry sheltered outdoor nominal screen. No verified NESDR gain/noise/BW or incident link provided; 8 dB requires input noise + 8 dB sensitivity. No SNR claim.", "limits": "PEC zero-thickness conductors. Ignore copper loss, mask, holes, launch antipad/PTH/shield and cable; approximate with 50 ohm z-port at probe. Simplified PC box ignores edge details, mounting and penetrations. Floating PEC tuner proxy; no USB/SMA or common mode. Total gain, no polarization correction.", "acceptance": "S11 at 1694 MHz <= -10 dB, minimum within 5 MHz. Screen only; convergence requires decay, finer mesh and larger domain.", "steps": 100000, "decay": 1e-07, "threads": 6, "refine": 1.5, "air_mm": 40, "enclosed": true, "board": [65, 65, 14.035, 1.53], "ground_inset_mm": 0.55, "patch": [32.5, 32.5, 42, 42], "feed": [39.5, 32.5], "materials": {"substrate": {"type": "dielectric", "er": 4.3, "tan_d": 0.02, "source": "FR4 per spec A nominal assumed"}, "copper": {"type": "PEC", "source": "ideal bound"}, "PC": {"type": "dielectric", "er": 3, "tan_d": 0.01, "source": "UV stabilized PC per brief assumed"}, "NESDR": {"type": "PEC", "source": "SMArt v5 approximate metal envelope per brief"}}, "hardware": [["NESDR", 6, [96, 22.5, 5.5], [166, 42.5, 19.5]]], "housing": [["PC", 4, [-14, -14, 0], [212, 79, 3]], ["PC", 4, [-14, -14, 3], [-2, 79, 24]], ["PC", 4, [200, -14, 3], [212, 79, 24]], ["PC", 4, [-2, -14, 3], [200, -2, 24]], ["PC", 4, [-2, 67, 3], [200, 79, 24]], ["PC", 4, [-14, -14, 24], [212, 79, 28]]]}, "model_sha256": "004beb13ee6e766d730521cdddf8cf29d89dd6359049200c2fedeaa832e3492b", "script_sha256": "2aa088fedb9987d7b039a5dc4bf9857b0b26de0109a09c63d6186fd18f500c45", "run_dir": "/Users/swifty/dev/werk-eng/projects/sat_rx_usbc/evidence/rf-20270101T160646Z-fine/solve", "convergence": "unverified: inspect decay log and compare runs"}, "enclosure_materials": {"substrate": {"type": "dielectric", "er": 4.3, "tan_d": 0.02, "source": "FR4 per spec A nominal assumed"}, "copper": {"type": "PEC", "source": "ideal bound"}, "PC": {"type": "dielectric", "er": 3, "tan_d": 0.01, "source": "UV stabilized PC per brief assumed"}, "NESDR": {"type": "PEC", "source": "SMArt v5 approximate metal envelope per brief"}}}

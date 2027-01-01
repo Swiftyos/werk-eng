@@ -1,4 +1,64 @@
 # Generated from spine.yaml; do not edit this review view.
 schema_version: 1
 source: spine.yaml
-requirements: []
+requirements:
+- id: match
+  description: Enclosed S11 at 1694 MHz must not exceed -10 dB.
+  category: performance
+  metric: enclosed_s11_1694
+  operator: <=
+  target:
+    value: -10.0
+    unit: dB
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: sat_rx_assembly
+- id: tuning
+  description: Absolute enclosed resonance offset from 1694 MHz.
+  category: performance
+  metric: resonance_offset
+  operator: <=
+  target:
+    value: 5.0
+    unit: MHz
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: sat_rx_assembly
+- id: reception
+  description: Output SNR at specified service bandwidth, site and pointing (conditions
+    pending).
+  category: performance
+  metric: output_snr
+  operator: '>='
+  target:
+    value: 8.0
+    unit: dB
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: sat_rx_assembly
+- id: host
+  description: Sustain USB 2.0 streaming to the target Mac in both plug orientations
+    within granted power.
+  category: interface
+  operator: ==
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: sat_rx_assembly
+- id: sheltered
+  description: Verify lid and socket protection, condensation management and module
+    temperatures for agreed sheltered exposure before outdoor use.
+  category: interface
+  operator: ==
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: sat_rx_assembly

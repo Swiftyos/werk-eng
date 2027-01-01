@@ -1,0 +1,181 @@
+{
+  "source": "Rev A 280cce7+local, STEP inspected via CadQuery 2.8.0. Length/feed sweep overrides masked_patch & probe only; candidate is not the current PCB.",
+  "scope": "Standalone dry sheltered outdoor nominal screen. No verified NESDR gain/noise/BW or incident link provided; 8 dB requires input noise + 8 dB sensitivity. No SNR claim.",
+  "limits": "PEC zero thickness ground and patch, ideal 50 ohm lumped z port ignores antipad, mask and probe geometry. PEC SMA and shield box bonded to underside ground and module proxy, no USB cable or port, stand-offs, fasteners, pads, wall cutouts or seals. PC and FR4 losses assumed. Total field only.",
+  "acceptance": "1694 MHz S11 <= -10 dB and minimum within 5 MHz. Energy <= -70 dB. Vary mesh and PML distance: <=2 MHz, <=1 dB S11, <=0.02 efficiency, <=0.25 dB peak and boresight.",
+  "steps": 100000,
+  "decay": 1e-7,
+  "threads": 6,
+  "refine": 1,
+  "air_mm": 30,
+  "enclosed": true,
+  "board": [
+    65,
+    65,
+    14.035,
+    1.53
+  ],
+  "ground_inset_mm": 0.55,
+  "patch": [
+    32.5,
+    32.5,
+    41.55,
+    41.55
+  ],
+  "feed": [
+    41.2,
+    32.5
+  ],
+  "materials": {
+    "substrate": {
+      "type": "dielectric",
+      "er": 4.3,
+      "tan_d": 0.02,
+      "source": "FR4 per spec A nominal assumed"
+    },
+    "copper": {
+      "type": "PEC",
+      "source": "ideal bound"
+    },
+    "PC": {
+      "type": "dielectric",
+      "er": 3,
+      "tan_d": 0.01,
+      "source": "UV stabilized PC per brief assumed"
+    },
+    "NESDR": {
+      "type": "PEC",
+      "source": "SMArt v5 approximate metal envelope per brief"
+    }
+  },
+  "hardware": [
+    [
+      "NESDR",
+      6,
+      [
+        96,
+        22.5,
+        5.5
+      ],
+      [
+        166,
+        42.5,
+        19.5
+      ]
+    ],
+    [
+      "NESDR",
+      6,
+      [
+        76,
+        27,
+        7
+      ],
+      [
+        96,
+        38,
+        18
+      ]
+    ],
+    [
+      "NESDR",
+      6,
+      [
+        42,
+        31.25,
+        11.25
+      ],
+      [
+        76,
+        33.75,
+        14.035
+      ]
+    ]
+  ],
+  "housing": [
+    [
+      "PC",
+      4,
+      [
+        -14,
+        -14,
+        0
+      ],
+      [
+        212,
+        79,
+        3
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -14,
+        -14,
+        3
+      ],
+      [
+        -2,
+        79,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        200,
+        -14,
+        3
+      ],
+      [
+        212,
+        79,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -2,
+        -14,
+        3
+      ],
+      [
+        200,
+        -2,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -2,
+        67,
+        3
+      ],
+      [
+        200,
+        79,
+        24
+      ]
+    ],
+    [
+      "PC",
+      4,
+      [
+        -14,
+        -14,
+        24
+      ],
+      [
+        212,
+        79,
+        28
+      ]
+    ]
+  ]
+}

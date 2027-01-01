@@ -1,0 +1,31 @@
+Matched 14 recorded inputs
+Matched 14 recorded inputs
+Matched 14 recorded inputs
+nominal RunFDTD: end-criteria of -70dB reached after 33900 timesteps (-70.41dB) sphere average vs radiated/incident: 0.4386461954188965 0.4383348621291358
+peak dBi/theta/phi (2.390564881678999, 5.0, 300.0) front/horizon/back dBi [2.367519896422975, -4.931117201408222, -10.489893563275354]
+{'resonant_frequency_ghz': 1.699, 's11_min_db': -17.639787372258237, 's11_target_db': -16.145507954917274, 'target_ohm': [39.78641596143774, 9.684366562939047], 'vswr_target': 1.369265095881734, 'radiation_efficiency': 0.44924763210924307}
+refined RunFDTD: end-criteria of -70dB reached after 44704 timesteps (-74.91dB) sphere average vs radiated/incident: 0.4375694533204311 0.43719075820662545
+peak dBi/theta/phi (2.3706342042048694, 5.0, 300.0) front/horizon/back dBi [2.3493057147997236, -4.948482892685551, -10.39841641145322]
+{'resonant_frequency_ghz': 1.7, 's11_min_db': -17.57706274488775, 's11_target_db': -15.334951261202551, 'target_ohm': [39.91331560662195, 11.789973683677678], 'vswr_target': 1.4128390728336018, 'radiation_efficiency': 0.4503757502632119}
+refined FAIL resonance or match
+boundary RunFDTD: end-criteria of -70dB reached after 38775 timesteps (-73.16dB) sphere average vs radiated/incident: 0.43848243714969976 0.43856183392506787
+peak dBi/theta/phi (2.3918872387385828, 5.0, 300.0) front/horizon/back dBi [2.3691300437642857, -4.924987064640266, -10.537853958659284]
+{'resonant_frequency_ghz': 1.699, 's11_min_db': -17.67237813651656, 's11_target_db': -16.131030211121686, 'target_ohm': [39.82094891893092, 9.764309538219136], 'vswr_target': 1.369995064648709, 'radiation_efficiency': 0.4495176240089633}
+nominal to refined
+{
+  "resonant_frequency_ghz": 0.0009999999999998899,
+  "s11_target_db": 0.810556693714723,
+  "radiation_efficiency": 0.001128118153968849,
+  "peak_gain_dbi": -0.019930677474129688,
+  "boresight_gain_dbi": -0.018214181623251502
+}
+Numerical comparison only; independently verify decay and input freshness
+nominal to boundary
+{
+  "resonant_frequency_ghz": 0.0,
+  "s11_target_db": 0.014477743795588083,
+  "radiation_efficiency": 0.0002699918997202122,
+  "peak_gain_dbi": 0.001322357059583723,
+  "boresight_gain_dbi": 0.0016101473413105971
+}
+Numerical comparison only; independently verify decay and input freshness

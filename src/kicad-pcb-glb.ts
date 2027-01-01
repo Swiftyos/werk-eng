@@ -1540,8 +1540,13 @@ export function collectElectronicsSummary(
 
   const runsDir = path.join(projectRoot, 'runs');
   if (fs.existsSync(runsDir) && fs.statSync(runsDir).isDirectory()) {
+    // Keep the historical run log intact, but do not mix superseded hardware
+    // into this revision's circuit, link budget or field overlays.
+    const selection = readJsonSafe(path.join(projectRoot, 'electronics', 'study-selection.json'));
+    const retired = new Set(Array.isArray(selection?.superseded) ? selection.superseded : []);
     const runDirs = fs
       .readdirSync(runsDir)
+      .filter(id => !retired.has(id))
       .sort()
       .reverse()
       .map(d => path.join(runsDir, d))
@@ -1553,6 +1558,11 @@ export function collectElectronicsSummary(
         }
       });
 
+    // Standalone harness checks can be retained outside adapter-managed runs.
+    const harnessId = selection?.harnessEvidence;
+    if (typeof harnessId === 'string' && /^[a-zA-Z0-9_-]+$/.test(harnessId)) {
+      runDirs.push(path.join(projectRoot, 'evidence', harnessId));
+    }
     for (const rdir of runDirs) {
       if (!summary.diagnostics) {
         const kicadRep = readJsonSafe(path.join(rdir, 'kicad-report.json'));

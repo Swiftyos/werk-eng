@@ -1,0 +1,13 @@
+{
+  "projects/sat_rx_usbc/artifacts/latest/sat_rx_enclosure.step": "b47fa2cfe50dc1e8aa7804ed12224801d9fa414346711d4ca0883d6e4aed231c",
+  "projects/sat_rx_usbc/electronics/sat_rx_spec.yaml": "3817f2156899f2fef11a2d1bee094ea0ff32f1113a9aee324622e3d2ff7d7c34",
+  "projects/sat_rx_usbc/electronics/sat_rx_usbc.kicad_pcb": "f31500f626d664671015ec884bbaa436176d9bd455e97a74faa53049a5d23fd3",
+  "projects/sat_rx_usbc/evidence/rf-edge-20270101T160954Z/offset87/case.json": "d7beff1011d365c6d078183c3f1ef88f510c04bc76ee403731a0343c69d3429f",
+  "projects/sat_rx_usbc/evidence/rf-edge-20270101T160954Z/offset87/command.txt": "ce71a64638f581b9a20a4efae8967d70225ae292b04d1c375c040e1e48ce04e5",
+  "projects/sat_rx_usbc/evidence/rf-edge-20270101T160954Z/offset87/preview/inputs.json": "a7fd0a503c0fdb3fde7f91a2d9a7e5938d54a5c33057ebe227ad5a694c949ff0",
+  "projects/sat_rx_usbc/evidence/rf-edge-20270101T160954Z/offset87/preview/model.xml": "27bdcc8bb70ecd2d31c24edf0619e20ec26354b0b9dd7dbdcfc4230f12fba090",
+  "projects/sat_rx_usbc/scripts/enclosure.py": "dce59a808514a1b465bcf3dcca23472cfdda4dd09ecbb7a014a52768a1cc6d0e",
+  "projects/sat_rx_usbc/scripts/openems_patch_sim.py": "2aa088fedb9987d7b039a5dc4bf9857b0b26de0109a09c63d6186fd18f500c45",
+  "projects/sat_rx_usbc/scripts/rf_edge_study.py": "9c1131d70f1cf77efafdb6f8322cfa466d93ecb9da100348dc6a2249b1adf94e",
+  "projects/sat_rx_usbc/scripts/validate_rf.py": "d50accdc6a8165dba21dd075a243f0bee83606bd8d7d1c74023c223e5ccc8687"
+}
