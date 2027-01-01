@@ -1,0 +1,27 @@
+name: usbc_macbook_link
+ambient_temp_c: 25
+connectors:
+  J1_PCB:
+    type: USB-C Receptacle (GCT USB4105)
+    pins:
+      "1": VBUS_5V
+      "2": GND
+      "3": USB_DP
+      "4": USB_DM
+      "5": USB_CC1
+      "6": USB_CC2
+  J_MACBOOK:
+    type: MacBook USB-C Host Port
+    pins:
+      "1": VBUS_5V
+      "2": GND
+      "3": USB_DP
+      "4": USB_DM
+      "5": USB_CC1
+      "6": USB_CC2
+wires:
+  - { id: W1, net: VBUS_5V, from: J_MACBOOK.1, to: J1_PCB.1, awg: 24, length_m: 1.0, current_a: 0.35, voltage_v: 5.0, max_drop_pct: 5.0, color: red }
+  - { id: W2, net: GND, from: J_MACBOOK.2, to: J1_PCB.2, awg: 24, length_m: 1.0, current_a: 0.35, voltage_v: 5.0, max_drop_pct: 5.0, color: black }
+  - { id: W3, net: USB_DP, from: J_MACBOOK.3, to: J1_PCB.3, awg: 28, length_m: 1.0, current_a: 0.02, voltage_v: 3.3, max_drop_pct: 5.0, color: green }
+  - { id: W4, net: USB_DM, from: J_MACBOOK.4, to: J1_PCB.4, awg: 28, length_m: 1.0, current_a: 0.02, voltage_v: 3.3, max_drop_pct: 5.0, color: white }
+  - { id: W5, net: USB_CC1, from: J_MACBOOK.5, to: J1_PCB.5, awg: 28, length_m: 1.0, current_a: 0.005, voltage_v: 5.0, max_drop_pct: 5.0, color: blue }

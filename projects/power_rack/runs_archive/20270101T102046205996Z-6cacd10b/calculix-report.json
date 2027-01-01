@@ -1,0 +1,278 @@
+{
+  "adapter": "structural_analysis",
+  "analysis_type": "static",
+  "material_name": "ASTM A36 Structural Carbon Steel",
+  "required_safety_factor": 3.0,
+  "case_label": "Spotter Bar 200 kg",
+  "source_runs": [
+    {
+      "run_id": "20270101T102044040587Z-be4fac6e",
+      "adapter": "meshing",
+      "artifact": {
+        "path": "runs/20270101T102044040587Z-be4fac6e/stage/mesh.msh",
+        "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+        "role": "mesh-msh",
+        "media_type": "text/plain",
+        "run_id": "20270101T102044040587Z-be4fac6e",
+        "run_adapter": "meshing"
+      }
+    }
+  ],
+  "static_case": {
+    "node_sets": {
+      "FLOOR_ANCHOR": {
+        "node_count": 168
+      },
+      "SPOTTER_PAD": {
+        "node_count": 26
+      },
+      "SQUAT_HOOK_CRADLE": {
+        "node_count": 20
+      }
+    },
+    "constraints": [
+      {
+        "node_set": "FLOOR_ANCHOR",
+        "dofs": [
+          1,
+          2,
+          3
+        ],
+        "value": 0.0,
+        "label": "Floor anchor"
+      }
+    ],
+    "loads": [
+      {
+        "node_set": "SPOTTER_PAD",
+        "dof": 3,
+        "selected_node_count": 26,
+        "total_force_n": -980.665,
+        "per_node_force_n": -37.71788461538461,
+        "applied_force_total_n": -980.665,
+        "label": "Spotter bar 200 kg"
+      }
+    ],
+    "gravity_m_s2": [
+      0.0,
+      0.0,
+      -9.80665
+    ]
+  },
+  "preflight": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "node_count": 6798,
+    "solid_element_count": 20827,
+    "connected_components": 1,
+    "mesh_bbox_mm": {
+      "x": [
+        -611.0,
+        -539.0
+      ],
+      "y": [
+        -55.0,
+        1000.0
+      ],
+      "z": [
+        0.0,
+        2150.0
+      ]
+    },
+    "node_sets": {
+      "FLOOR_ANCHOR": {
+        "node_count": 168,
+        "centroid_mm": [
+          -575.0,
+          500.0,
+          0.0
+        ],
+        "bbox_mm": {
+          "x": [
+            -605.0,
+            -545.0
+          ],
+          "y": [
+            0.0,
+            1000.0
+          ],
+          "z": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "SPOTTER_PAD": {
+        "node_count": 26,
+        "centroid_mm": [
+          -575.0,
+          500.0,
+          847.75
+        ],
+        "bbox_mm": {
+          "x": [
+            -590.0,
+            -560.0
+          ],
+          "y": [
+            449.0909,
+            550.9091
+          ],
+          "z": [
+            845.5,
+            850.0
+          ]
+        }
+      },
+      "SQUAT_HOOK_CRADLE": {
+        "node_count": 20,
+        "centroid_mm": [
+          -575.0,
+          -14.0,
+          1360.0
+        ],
+        "bbox_mm": {
+          "x": [
+            -605.0,
+            -545.0
+          ],
+          "y": [
+            -40.0,
+            12.0
+          ],
+          "z": [
+            1360.0,
+            1360.0
+          ]
+        }
+      }
+    }
+  },
+  "spatial_summary": {
+    "case_label": "Spotter Bar 200 kg",
+    "analysis_type": "static",
+    "material_name": "ASTM A36 Structural Carbon Steel",
+    "yield_strength_mpa": 250.0,
+    "peak_stress_mpa": 6.8981,
+    "p99_stress_mpa": 5.4284,
+    "singularity_ratio": 1.2708,
+    "safety_factor": 36.2416,
+    "safety_factor_p99": 46.0541,
+    "required_safety_factor": 3.0,
+    "passed_margin": true,
+    "max_displacement_mm": 0.05871,
+    "peak_stress_node_id": 2801,
+    "peak_stress_location_mm": [
+      -575.0,
+      500.0,
+      850.0
+    ],
+    "max_displacement_node_id": 6615,
+    "max_displacement_location_mm": [
+      -585.5,
+      500.0,
+      823.587
+    ],
+    "applied_force_n": [
+      0.0,
+      0.0,
+      -980.665
+    ],
+    "reaction_force_n": null,
+    "equilibrium_error_pct": null,
+    "top_hotspots": [
+      {
+        "node_id": 2801,
+        "location_mm": [
+          -575.0,
+          500.0,
+          850.0
+        ],
+        "von_mises_mpa": 6.8981,
+        "safety_factor": 36.2416
+      },
+      {
+        "node_id": 3211,
+        "location_mm": [
+          -579.202,
+          920.0,
+          748.553
+        ],
+        "von_mises_mpa": 4.7235,
+        "safety_factor": 52.927
+      },
+      {
+        "node_id": 4584,
+        "location_mm": [
+          -567.608,
+          80.0,
+          743.404
+        ],
+        "von_mises_mpa": 4.209,
+        "safety_factor": 59.3965
+      },
+      {
+        "node_id": 2923,
+        "location_mm": [
+          -575.0,
+          678.182,
+          775.0
+        ],
+        "von_mises_mpa": 2.9957,
+        "safety_factor": 83.4516
+      },
+      {
+        "node_id": 2943,
+        "location_mm": [
+          -575.0,
+          321.818,
+          775.0
+        ],
+        "von_mises_mpa": 2.8851,
+        "safety_factor": 86.6531
+      }
+    ],
+    "node_count": 6798,
+    "solid_element_count": 20827,
+    "mesh_bbox_mm": {
+      "x": [
+        -611.0,
+        -539.0
+      ],
+      "y": [
+        -55.0,
+        1000.0
+      ],
+      "z": [
+        0.0,
+        2150.0
+      ]
+    },
+    "strength_used_pct": 2.76
+  },
+  "parsed": {
+    "max_displacement_mm": 0.05870982002343022,
+    "max_von_mises_mpa": 8.412393368047505
+  },
+  "inputs": [
+    {
+      "path": "runs/20270101T102044040587Z-be4fac6e/stage/mesh.msh",
+      "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+      "media_type": "text/plain",
+      "role": "mesh-msh"
+    },
+    {
+      "path": "runs/20270101T102046205996Z-6cacd10b/stage/mesh.inc",
+      "sha256": "2c62921e599de1822b9aca1f498b953919ba412548cdac51e94184a8ef20a6a3",
+      "media_type": "text/plain",
+      "role": "calculix-mesh-include"
+    },
+    {
+      "path": "runs/20270101T102046205996Z-6cacd10b/stage/case.inp",
+      "sha256": "b91dd2cb48f038b7c0b33dc3ccd1fed8500d2261d8f593a7b0d954126c39735b",
+      "media_type": "text/plain",
+      "role": "calculix-inp"
+    }
+  ]
+}

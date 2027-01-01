@@ -19,6 +19,8 @@
     <div class="sc-shell">
       <nav class="sc-modebar" id="modebar" aria-label="Workspace modes">
         <div class="sc-modebar-left">
+          <button type="button" class="sc-project-pill" id="project-pill" title="Switch active project" hidden></button>
+          <span class="sc-modebar-sep" id="project-pill-sep" aria-hidden="true" hidden></span>
           <button type="button" class="sc-mode-btn is-active" data-mode="editor">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
             <span>Editor</span>
@@ -37,16 +39,6 @@
 
         <div class="sc-modebar-right">
           <button type="button" class="sc-model-pill" id="model-pill" title="Switch 3D model or PCB" hidden></button>
-          <button
-            type="button"
-            id="elec-toggle-btn"
-            class="sc-elec-mode-btn"
-            title="Toggle Electronics & Wiring Inspector"
-            hidden
-          >
-            <span>Electronics</span>
-            <span class="sc-elec-badge" id="elec-badge" hidden></span>
-          </button>
           <button type="button" class="sc-mode-icon-btn" id="study-add-btn" title="Add study or view">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -256,19 +248,6 @@
           </div>
         </main>
 
-        <aside class="sc-elec-drawer" id="elec-drawer" hidden>
-          <div class="sc-elec-head">
-            <span class="sc-elec-title">Electronics Inspector</span>
-            <button type="button" class="sc-elec-close" id="elec-close-btn" title="Close inspector">×</button>
-          </div>
-          <div class="sc-elec-tabs" id="elec-tabs">
-            <button type="button" class="sc-elec-tab is-active" data-tab="pcb">PCB & BOM</button>
-            <button type="button" class="sc-elec-tab" data-tab="diag">ERC / DRC</button>
-            <button type="button" class="sc-elec-tab" data-tab="wiring">Wiring</button>
-            <button type="button" class="sc-elec-tab" data-tab="rf">RF & Sim</button>
-          </div>
-          <div class="sc-elec-body" id="elec-body"></div>
-        </aside>
       </div>
     </div>
 

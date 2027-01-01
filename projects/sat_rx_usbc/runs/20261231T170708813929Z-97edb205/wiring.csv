@@ -1,0 +1,6 @@
+id,from_pin,to_pin,wire,length,tolerance,terminal,tool,label,test
+W1,J_MACBOOK.1,J1_PCB.1,24 AWG red,1.000 m,+/- 10 mm,,,VBUS_5V,continuity < 0.5 ohm; rail 5 V
+W2,J_MACBOOK.2,J1_PCB.2,24 AWG black,1.000 m,+/- 10 mm,,,GND,continuity < 0.5 ohm; rail 5 V
+W3,J_MACBOOK.3,J1_PCB.3,28 AWG green,1.000 m,+/- 10 mm,,,USB_DP,continuity < 0.5 ohm; rail 3.3 V
+W4,J_MACBOOK.4,J1_PCB.4,28 AWG white,1.000 m,+/- 10 mm,,,USB_DM,continuity < 0.5 ohm; rail 3.3 V
+W5,J_MACBOOK.5,J1_PCB.5,28 AWG blue,1.000 m,+/- 10 mm,,,USB_CC1,continuity < 0.5 ohm; rail 5 V

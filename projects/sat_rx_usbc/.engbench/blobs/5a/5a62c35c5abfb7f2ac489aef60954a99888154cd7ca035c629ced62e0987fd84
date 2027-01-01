@@ -1,0 +1,14 @@
+* sat_rx_usbc — USB-C 5V to TPS7A20 3.3V LDO Power Rail DC Operating Point (ngspice-47)
+V_USB vbus_5v 0 DC 5.0
+R_Q vbus_5v 0 200k
+E_LDO ldo_int 0 VALUE = { min(3.30, max(0, V(vbus_5v) - 0.15)) }
+R_LDO_OUT ldo_int vdd_3v3 0.025
+* Active loads: SPF5189Z LNA (75 mA) + RTL2832U SDR (110 mA) + Status LED (330 Ohm)
+R_LNA_BIAS vdd_3v3 lna_vcc 0.5
+R_LNA_LOAD lna_vcc 0 43.5
+R_SDR_LOAD vdd_3v3 0 30.0
+R_LED vdd_3v3 led_a 330
+D_LED led_a 0 LED_GREEN
+.model LED_GREEN D(IS=1e-18 N=2.0 RS=5)
+.op
+.end

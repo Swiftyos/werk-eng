@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "run_id": "20270101T103354845646Z-7d73033f",
+  "run_type": "solver",
+  "adapter": "circuit_sim",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2027-01-01T10:33:54.846495Z",
+  "started_at": "2027-01-01T10:33:54.845720Z",
+  "finished_at": "2027-01-01T10:33:54.878083Z",
+  "project": "sat_rx_usbc",
+  "spine_sha256": "1dfbfea9e1a46b78e4bb937b67b3defd4e685e5ace5778c90ea4fc81297e081d",
+  "source_hashes": {},
+  "command": [
+    "/opt/homebrew/bin/ngspice",
+    "-b",
+    "circuit.cir"
+  ],
+  "inputs": [
+    {
+      "path": "electronics/sat_rx_power_dc.cir",
+      "sha256": "5a62c35c5abfb7f2ac489aef60954a99888154cd7ca035c629ced62e0987fd84",
+      "media_type": "text/plain",
+      "role": "spice-source"
+    },
+    {
+      "path": "runs/20270101T103354845646Z-7d73033f/stage/circuit.cir",
+      "sha256": "5a62c35c5abfb7f2ac489aef60954a99888154cd7ca035c629ced62e0987fd84",
+      "media_type": "text/plain",
+      "role": "spice-netlist"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20270101T103354845646Z-7d73033f/spice-report.json",
+      "sha256": "130d712a71b0941552889f10bc9ce3c9836be25b1f457dda56099c652271e107",
+      "media_type": "application/json",
+      "role": "solver-report"
+    }
+  ],
+  "metrics": {},
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "e81a369cb9fb14be1c9095b2278c01a3aea4b66619437c6dac6a570f462892ae",
+    "source_parameters": {
+      "analysis": "dc",
+      "backend": "auto",
+      "netlist": "electronics/sat_rx_power_dc.cir"
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "** ngspice-47 : Circuit level simulation program",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "e5d8d6ad919127daaba6343bd684e56af34e3241e7e29b458d863522a9b664cd",
+    "duration_seconds": 0.0149,
+    "engine": "ngspice",
+    "analysis": "dc",
+    "operating_point": {}
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "link_budget": {
+    "frequency": {
+      "value": 1.694,
+      "unit": "GHz"
+    },
+    "distance": {
+      "value": 850,
+      "unit": "km"
+    },
+    "tx_power": {
+      "value": 37.0,
+      "unit": "dBm"
+    },
+    "tx_gain": {
+      "value": 6.0,
+      "unit": "dBi"
+    },
+    "rx_gain": {
+      "value": 5.8,
+      "unit": "dBi"
+    },
+    "rx_loss": {
+      "value": 0.6,
+      "unit": "dB"
+    },
+    "misc_loss": {
+      "value": 1.2,
+      "unit": "dB"
+    },
+    "rx_sensitivity": {
+      "value": -120.0,
+      "unit": "dBm"
+    }
+  },
+  "cascade": {
+    "bandwidth": {
+      "value": 1.5,
+      "unit": "MHz"
+    },
+    "temperature": {
+      "value": 290.0,
+      "unit": "K"
+    },
+    "required_snr": {
+      "value": 8.0,
+      "unit": "dB"
+    },
+    "stages": [
+      {
+        "name": "SPF5189Z_LNA",
+        "gain_db": 19.0,
+        "nf_db": 0.65,
+        "iip3_dbm": 22.0
+      },
+      {
+        "name": "SAW_1694MHz",
+        "gain_db": -1.8,
+        "nf_db": 1.8,
+        "iip3_dbm": 40.0
+      },
+      {
+        "name": "RTL2832U_SDR",
+        "gain_db": 12.0,
+        "nf_db": 4.5,
+        "iip3_dbm": 10.0
+      }
+    ]
+  },
+  "backend": "auto"
+}

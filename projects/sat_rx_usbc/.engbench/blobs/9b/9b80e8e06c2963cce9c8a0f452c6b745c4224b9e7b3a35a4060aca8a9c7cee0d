@@ -1,0 +1,1291 @@
+{
+  "adapter": "pcb_design",
+  "tasks": [
+    "erc",
+    "bom",
+    "drc",
+    "gerbers",
+    "drill",
+    "pos",
+    "svg"
+  ],
+  "results": {
+    "erc": {
+      "erc_violations": 0,
+      "erc_errors": 0,
+      "erc_warnings": 0
+    },
+    "bom_rows": 21,
+    "drc": {
+      "drc_violations": 71,
+      "drc_errors": 66,
+      "drc_warnings": 5,
+      "unconnected_items": 0
+    },
+    "gerber_files": [
+      "sat_rx_usbc-B_Courtyard.gbr",
+      "sat_rx_usbc-B_Cu.gbl",
+      "sat_rx_usbc-B_Fab.gbr",
+      "sat_rx_usbc-B_Silkscreen.gbo",
+      "sat_rx_usbc-Edge_Cuts.gm1",
+      "sat_rx_usbc-F_Courtyard.gbr",
+      "sat_rx_usbc-F_Cu.gtl",
+      "sat_rx_usbc-F_Fab.gbr",
+      "sat_rx_usbc-F_Silkscreen.gto",
+      "sat_rx_usbc-In1_Cu.g1",
+      "sat_rx_usbc-In2_Cu.g2",
+      "sat_rx_usbc-Margin.gbr",
+      "sat_rx_usbc-job.gbrjob"
+    ],
+    "drill_files": [
+      "sat_rx_usbc.drl"
+    ]
+  },
+  "diagnostics": [
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.0750 mm)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 95.875,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [USB_DP] on B.Cu, length 3.0000 mm",
+          "pos_mm": {
+            "x": 94.0,
+            "y": 33.0
+          },
+          "net": "USB_DP",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.0750 mm)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 98.675,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [USB_DP] on B.Cu, length 14.0000 mm",
+          "pos_mm": {
+            "x": 97.0,
+            "y": 32.0
+          },
+          "net": "USB_DP",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.0750 mm)",
+      "items": [
+        {
+          "description": "Via [USB_DM] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 94.325,
+            "y": 32.5
+          },
+          "net": "USB_DM",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [USB_DP] on B.Cu, length 3.0000 mm",
+          "pos_mm": {
+            "x": 94.0,
+            "y": 33.0
+          },
+          "net": "USB_DP",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.0750 mm)",
+      "items": [
+        {
+          "description": "Via [USB_DM] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 100.225,
+            "y": 32.5
+          },
+          "net": "USB_DM",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [USB_DP] on B.Cu, length 14.0000 mm",
+          "pos_mm": {
+            "x": 97.0,
+            "y": 32.0
+          },
+          "net": "USB_DP",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.0750 mm)",
+      "items": [
+        {
+          "description": "Via [USB_DM] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 111.0,
+            "y": 33.275
+          },
+          "net": "USB_DM",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [VBUS_5V] on B.Cu, length 1.0000 mm",
+          "pos_mm": {
+            "x": 110.5,
+            "y": 33.0
+          },
+          "net": "VBUS_5V",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.0750 mm)",
+      "items": [
+        {
+          "description": "Via [USB_DP] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 111.0,
+            "y": 31.725
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [VBUS_5V] on B.Cu, length 3.0000 mm",
+          "pos_mm": {
+            "x": 111.5,
+            "y": 34.0
+          },
+          "net": "VBUS_5V",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.0750 mm)",
+      "items": [
+        {
+          "description": "Via [VBUS_5V] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 103.325,
+            "y": 32.5
+          },
+          "net": "VBUS_5V",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [USB_DP] on B.Cu, length 14.0000 mm",
+          "pos_mm": {
+            "x": 97.0,
+            "y": 32.0
+          },
+          "net": "USB_DP",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.0750 mm)",
+      "items": [
+        {
+          "description": "Track [VBUS_5V] on B.Cu, length 4.0000 mm",
+          "pos_mm": {
+            "x": 99.5,
+            "y": 41.5
+          },
+          "net": "VBUS_5V",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 101.775,
+            "y": 42.0
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.1456 mm)",
+      "items": [
+        {
+          "description": "Track [VBUS_5V] on B.Cu, length 7.0000 mm",
+          "pos_mm": {
+            "x": 103.5,
+            "y": 33.0
+          },
+          "net": "VBUS_5V",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [USB_DM] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 111.0,
+            "y": 33.275
+          },
+          "net": "USB_DM",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "clearance",
+      "severity": "error",
+      "description": "Clearance violation ( clearance 0.2000 mm; actual 0.0750 mm)",
+      "items": [
+        {
+          "description": "Track [VBUS_5V] on B.Cu, length 3.0000 mm",
+          "pos_mm": {
+            "x": 111.5,
+            "y": 34.0
+          },
+          "net": "VBUS_5V",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [USB_DM] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 111.0,
+            "y": 33.275
+          },
+          "net": "USB_DM",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "hole_clearance",
+      "severity": "error",
+      "description": "Hole clearance violation (board setup constraints hole clearance 0.2500 mm; actual 0.0000 mm)",
+      "items": [
+        {
+          "description": "Pad 1 [USB_DP] of D1 on F.Cu",
+          "pos_mm": {
+            "x": 97.125,
+            "y": 32.5
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.425,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "hole_clearance",
+      "severity": "error",
+      "description": "Hole clearance violation (board setup constraints hole clearance 0.2500 mm; actual 0.0000 mm)",
+      "items": [
+        {
+          "description": "Pad 8 [GND] of U2 on F.Cu",
+          "pos_mm": {
+            "x": 97.425,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Via [USB_DP] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.125,
+            "y": 32.5
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "items_not_allowed",
+      "severity": "error",
+      "description": "Items not allowed (keepout area 'ant_patch_keepout')",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 32.775,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "items_not_allowed",
+      "severity": "error",
+      "description": "Items not allowed",
+      "items": [
+        {
+          "description": "Track [GND] on In1.Cu, length 34.3250 mm",
+          "pos_mm": {
+            "x": 32.775,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "items_not_allowed",
+      "severity": "error",
+      "description": "Items not allowed",
+      "items": [
+        {
+          "description": "Track [RF_ANT] on F.Cu, length 30.0000 mm",
+          "pos_mm": {
+            "x": 31.225,
+            "y": 32.5
+          },
+          "net": "RF_ANT",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "items_not_allowed",
+      "severity": "error",
+      "description": "Items not allowed (keepout area 'ant_patch_keepout')",
+      "items": [
+        {
+          "description": "NPTH pad of H1",
+          "pos_mm": {
+            "x": 4.5,
+            "y": 4.5
+          }
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "items_not_allowed",
+      "severity": "error",
+      "description": "Items not allowed (keepout area 'ant_patch_keepout')",
+      "items": [
+        {
+          "description": "NPTH pad of H3",
+          "pos_mm": {
+            "x": 4.5,
+            "y": 60.5
+          }
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "items_not_allowed",
+      "severity": "error",
+      "description": "Items not allowed (keepout area 'ant_patch_keepout')",
+      "items": [
+        {
+          "description": "Pad 1 [RF_ANT] of ANT1 on F.Cu",
+          "pos_mm": {
+            "x": 31.225,
+            "y": 32.5
+          },
+          "net": "RF_ANT",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "items_not_allowed",
+      "severity": "error",
+      "description": "Items not allowed (keepout area 'ant_patch_keepout')",
+      "items": [
+        {
+          "description": "Pad 2 [GND] of ANT1 on F.Cu",
+          "pos_mm": {
+            "x": 32.775,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets CLK_IN and CLK_OUT)",
+      "items": [
+        {
+          "description": "Track [CLK_IN] on B.Cu, length 12.0000 mm",
+          "pos_mm": {
+            "x": 89.5,
+            "y": 32.5
+          },
+          "net": "CLK_IN",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [CLK_OUT] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 89.675,
+            "y": 32.5
+          },
+          "net": "CLK_OUT",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets CLK_IN and CLK_OUT)",
+      "items": [
+        {
+          "description": "Track [CLK_IN] on B.Cu, length 1.3750 mm",
+          "pos_mm": {
+            "x": 88.125,
+            "y": 32.5
+          },
+          "net": "CLK_IN",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [CLK_OUT] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 89.675,
+            "y": 32.5
+          },
+          "net": "CLK_OUT",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets CLK_OUT and CLK_IN)",
+      "items": [
+        {
+          "description": "Track [CLK_OUT] on B.Cu, length 3.3250 mm",
+          "pos_mm": {
+            "x": 89.675,
+            "y": 32.5
+          },
+          "net": "CLK_OUT",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Track [CLK_IN] on B.Cu, length 1.3750 mm",
+          "pos_mm": {
+            "x": 88.125,
+            "y": 32.5
+          },
+          "net": "CLK_IN",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets CLK_OUT and USB_DP)",
+      "items": [
+        {
+          "description": "Track [CLK_OUT] on B.Cu, length 12.0000 mm",
+          "pos_mm": {
+            "x": 93.0,
+            "y": 32.5
+          },
+          "net": "CLK_OUT",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [USB_DP] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 92.775,
+            "y": 32.5
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and USB_DP)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.425,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Pad 1 [USB_DP] of D1 on F.Cu",
+          "pos_mm": {
+            "x": 97.125,
+            "y": 32.5
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and USB_DM)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.425,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [USB_DM] on B.Cu, length 5.9000 mm",
+          "pos_mm": {
+            "x": 94.325,
+            "y": 32.5
+          },
+          "net": "USB_DM",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and USB_DP)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.425,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Via [USB_DP] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.125,
+            "y": 32.5
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and USB_DP)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.425,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Via [USB_DP] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.125,
+            "y": 32.5
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and CLK_OUT)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 94.325,
+            "y": 20.0
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [CLK_OUT] on B.Cu, length 4.2250 mm",
+          "pos_mm": {
+            "x": 92.775,
+            "y": 20.0
+          },
+          "net": "CLK_OUT",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and VBUS_5V)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 90.775,
+            "y": 48.0
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [VBUS_5V] on B.Cu, length 22.2750 mm",
+          "pos_mm": {
+            "x": 77.225,
+            "y": 48.0
+          },
+          "net": "VBUS_5V",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and VDD_3V3)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 91.225,
+            "y": 20.0
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [VDD_3V3] on In2.Cu, length 14.0000 mm",
+          "pos_mm": {
+            "x": 91.0,
+            "y": 18.0
+          },
+          "net": "VDD_3V3",
+          "layer": "In2.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and CLK_OUT)",
+      "items": [
+        {
+          "description": "Track [GND] on In1.Cu, length 3.1000 mm",
+          "pos_mm": {
+            "x": 91.225,
+            "y": 20.0
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        },
+        {
+          "description": "Via [CLK_OUT] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 92.775,
+            "y": 20.0
+          },
+          "net": "CLK_OUT",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets LED_A and GND)",
+      "items": [
+        {
+          "description": "Via [LED_A] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 93.225,
+            "y": 55.0
+          },
+          "net": "LED_A",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [GND] on In1.Cu, length 12.2750 mm",
+          "pos_mm": {
+            "x": 94.775,
+            "y": 55.0
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets CLK_OUT and VDD_3V3)",
+      "items": [
+        {
+          "description": "Via [CLK_OUT] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 89.675,
+            "y": 32.5
+          },
+          "net": "CLK_OUT",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [VDD_3V3] on In2.Cu, length 2.2250 mm",
+          "pos_mm": {
+            "x": 91.225,
+            "y": 32.5
+          },
+          "net": "VDD_3V3",
+          "layer": "In2.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and VDD_3V3)",
+      "items": [
+        {
+          "description": "Track [GND] on In1.Cu, length 29.5000 mm",
+          "pos_mm": {
+            "x": 73.0,
+            "y": 48.0
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        },
+        {
+          "description": "Via [VDD_3V3] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 72.775,
+            "y": 24.0
+          },
+          "net": "VDD_3V3",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and LED_A)",
+      "items": [
+        {
+          "description": "Track [GND] on In1.Cu, length 12.2750 mm",
+          "pos_mm": {
+            "x": 94.775,
+            "y": 55.0
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        },
+        {
+          "description": "Via [LED_A] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 89.775,
+            "y": 55.0
+          },
+          "net": "LED_A",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and VBUS_5V)",
+      "items": [
+        {
+          "description": "Track [GND] on In1.Cu, length 3.6750 mm",
+          "pos_mm": {
+            "x": 82.45,
+            "y": 48.0
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        },
+        {
+          "description": "Via [VBUS_5V] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 80.9,
+            "y": 48.0
+          },
+          "net": "VBUS_5V",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and USB_DP)",
+      "items": [
+        {
+          "description": "Track [GND] on In1.Cu, length 1.2500 mm",
+          "pos_mm": {
+            "x": 97.425,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        },
+        {
+          "description": "Via [USB_DP] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.125,
+            "y": 32.5
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and CLK_IN)",
+      "items": [
+        {
+          "description": "Track [GND] on In1.Cu, length 13.8750 mm",
+          "pos_mm": {
+            "x": 82.0,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        },
+        {
+          "description": "Via [CLK_IN] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 88.125,
+            "y": 32.5
+          },
+          "net": "CLK_IN",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and USB_DM)",
+      "items": [
+        {
+          "description": "Track [GND] on In1.Cu, length 3.3250 mm",
+          "pos_mm": {
+            "x": 98.675,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        },
+        {
+          "description": "Via [USB_DM] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 100.225,
+            "y": 32.5
+          },
+          "net": "USB_DM",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets RF_ANT and GND)",
+      "items": [
+        {
+          "description": "Track [RF_ANT] on F.Cu, length 30.0000 mm",
+          "pos_mm": {
+            "x": 31.225,
+            "y": 32.5
+          },
+          "net": "RF_ANT",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 32.775,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets GND and USB_CC1)",
+      "items": [
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 101.775,
+            "y": 42.0
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [USB_CC1] on B.Cu, length 10.7750 mm",
+          "pos_mm": {
+            "x": 100.225,
+            "y": 42.0
+          },
+          "net": "USB_CC1",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets USB_CC2 and GND)",
+      "items": [
+        {
+          "description": "Track [USB_CC2] on B.Cu, length 10.7750 mm",
+          "pos_mm": {
+            "x": 100.225,
+            "y": 46.0
+          },
+          "net": "USB_CC2",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 101.775,
+            "y": 46.0
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets USB_CC2 and GND)",
+      "items": [
+        {
+          "description": "Via [USB_CC2] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 100.225,
+            "y": 46.0
+          },
+          "net": "USB_CC2",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [GND] on In1.Cu, length 10.7750 mm",
+          "pos_mm": {
+            "x": 101.775,
+            "y": 46.0
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets USB_CC2 and USB_CC1)",
+      "items": [
+        {
+          "description": "Via [USB_CC2] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 111.0,
+            "y": 36.375
+          },
+          "net": "USB_CC2",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [USB_CC1] on B.Cu, length 7.1750 mm",
+          "pos_mm": {
+            "x": 111.0,
+            "y": 42.0
+          },
+          "net": "USB_CC1",
+          "layer": "B.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets USB_DM and GND)",
+      "items": [
+        {
+          "description": "Track [USB_DM] on B.Cu, length 5.9000 mm",
+          "pos_mm": {
+            "x": 94.325,
+            "y": 32.5
+          },
+          "net": "USB_DM",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 95.875,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets USB_DM and VBUS_5V)",
+      "items": [
+        {
+          "description": "Track [USB_DM] on B.Cu, length 10.7750 mm",
+          "pos_mm": {
+            "x": 100.225,
+            "y": 32.5
+          },
+          "net": "USB_DM",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [VBUS_5V] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 103.325,
+            "y": 32.5
+          },
+          "net": "VBUS_5V",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets USB_DP and GND)",
+      "items": [
+        {
+          "description": "Via [USB_DP] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.125,
+            "y": 32.5
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Pad 8 [GND] of U2 on F.Cu",
+          "pos_mm": {
+            "x": 97.425,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets USB_DP and GND)",
+      "items": [
+        {
+          "description": "Via [USB_DP] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 97.125,
+            "y": 32.5
+          },
+          "net": "USB_DP",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [GND] on In1.Cu, length 1.5500 mm",
+          "pos_mm": {
+            "x": 95.875,
+            "y": 32.5
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets VBUS_5V and GND)",
+      "items": [
+        {
+          "description": "Via [VBUS_5V] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 77.225,
+            "y": 48.0
+          },
+          "net": "VBUS_5V",
+          "layer": "F.Cu"
+        },
+        {
+          "description": "Track [GND] on In1.Cu, length 5.7750 mm",
+          "pos_mm": {
+            "x": 78.775,
+            "y": 48.0
+          },
+          "net": "GND",
+          "layer": "In1.Cu"
+        }
+      ]
+    },
+    {
+      "source": "drc",
+      "type": "shorting_items",
+      "severity": "error",
+      "description": "Items shorting two nets (nets VBUS_5V and GND)",
+      "items": [
+        {
+          "description": "Track [VBUS_5V] on B.Cu, length 3.1000 mm",
+          "pos_mm": {
+            "x": 80.9,
+            "y": 48.0
+          },
+          "net": "VBUS_5V",
+          "layer": "B.Cu"
+        },
+        {
+          "description": "Via [GND] on F.Cu - B.Cu",
+          "pos_mm": {
+            "x": 82.45,
+            "y": 48.0
+          },
+          "net": "GND",
+          "layer": "F.Cu"
+        }
+      ]
+    }
+  ],
+  "diagnostics_total": 71,
+  "diagnostics_truncated": true,
+  "diagnostics_by_type": {
+    "clearance": 10,
+    "hole_clearance": 2,
+    "items_not_allowed": 7,
+    "shorting_items": 40,
+    "solder_mask_bridge": 4,
+    "tracks_crossing": 3,
+    "hole_to_hole": 1,
+    "silk_over_copper": 4
+  }
+}

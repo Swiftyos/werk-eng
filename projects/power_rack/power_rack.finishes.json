@@ -1,0 +1,9 @@
+{
+  "*": "matte-powder-coat",
+  "bolt_*": "zinc-plated",
+  "spotter_pin_*": "zinc-plated",
+  "jcup_pin_*": "zinc-plated",
+  "olympic_bar": "polished-chrome",
+  "olympic_plate_*": "textured-rubber",
+  "olympic_lock_*": "brushed-metal"
+}

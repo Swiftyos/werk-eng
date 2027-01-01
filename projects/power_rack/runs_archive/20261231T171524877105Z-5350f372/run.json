@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "run_id": "20261231T171524877105Z-5350f372",
+  "run_type": "solver",
+  "adapter": "meshing",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2026-12-31T17:15:24.877981Z",
+  "started_at": "2026-12-31T17:15:24.877164Z",
+  "finished_at": "2026-12-31T17:15:26.773869Z",
+  "project": "power_rack",
+  "spine_sha256": "be19bbb9e4058b632cb6b6dc6cf1e2150d455d071faab742ba6129d0e7e25468",
+  "source_hashes": {
+    "scripts/power_rack.py": "550c5401bddf7478305051e86c4418f57814397f82b7589dd57a8cd5eafa908f"
+  },
+  "command": [
+    "/opt/homebrew/bin/gmsh",
+    "mesh.geo",
+    "-3",
+    "-format",
+    "msh2",
+    "-o",
+    "mesh.msh"
+  ],
+  "inputs": [
+    {
+      "path": "artifacts/side_frame_optimized.step",
+      "sha256": "d812e906a7738c7069f35b1454d28a870726b356e60685cdefd51cfb85df60dd",
+      "media_type": "application/step",
+      "role": "meshing-input"
+    },
+    {
+      "path": "runs/20261231T171524877105Z-5350f372/stage/mesh.geo",
+      "sha256": "a9b0f131b86877fe5126cd3f3c35e38be4156dd2845b64e866db4ff178f4ae1a",
+      "media_type": "text/plain",
+      "role": "meshing-script"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20261231T171524877105Z-5350f372/gmsh-report.json",
+      "sha256": "0701a8909a62f7e80043338c60fdb474c38e515695d91e73d596b094ca2ea644",
+      "media_type": "application/json",
+      "role": "solver-report"
+    },
+    {
+      "path": "runs/20261231T171524877105Z-5350f372/stage/mesh.msh",
+      "sha256": "15d846682e04e14bfd800ff4c2b7d15e727d2dcb157dd6da707e37208f1f5646",
+      "media_type": "text/plain",
+      "role": "mesh-msh"
+    }
+  ],
+  "metrics": {
+    "node_count": {
+      "value": 55854.0,
+      "unit": "count"
+    },
+    "element_count": {
+      "value": 49456.0,
+      "unit": "count"
+    },
+    "min_quality": {
+      "value": 1.0,
+      "unit": "dimensionless"
+    },
+    "mean_quality": {
+      "value": 1.0,
+      "unit": "dimensionless"
+    },
+    "max_aspect_ratio": {
+      "value": 1.0,
+      "unit": "dimensionless"
+    },
+    "target_mesh_size": {
+      "value": 13.0,
+      "unit": "mm"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "5c1dc8181eeb185d8b14ccc27123226f9925f485ab7eebaa12afc32c6fc9ef01",
+    "source_parameters": {
+      "backend": "auto",
+      "element_order": 2,
+      "input_file": "artifacts/side_frame_optimized.step",
+      "max_mesh_size": {
+        "unit": "mm",
+        "value": 20.8
+      },
+      "mesh_size": {
+        "unit": "mm",
+        "value": 13.0
+      },
+      "min_mesh_size": {
+        "unit": "mm",
+        "value": 5.2
+      },
+      "output_formats": [
+        "msh"
+      ]
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "5.0.0-git",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "170ac3df909b043dea0ac7201161cbe781f433220e9f08d5dfcd2e792cc49b13",
+    "duration_seconds": 1.6649,
+    "length_unit": "mm",
+    "dimension": 3,
+    "element_order": 2,
+    "physical_groups": {},
+    "exported_formats": [
+      "msh"
+    ]
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "run_id": "20261231T170940590573Z-5426afb9",
+  "run_type": "solver",
+  "adapter": "structural_analysis",
+  "adapter_version": "0.2.0",
+  "status": "failed",
+  "verification_status": "unverified",
+  "created_at": "2026-12-31T17:09:40.591707Z",
+  "started_at": "2026-12-31T17:09:40.590674Z",
+  "finished_at": "2026-12-31T17:09:40.777481Z",
+  "project": "power_rack",
+  "spine_sha256": "83040c60ea472d2fd1b0cfa29ec779006765a36cdc677b377bc83e08350377b7",
+  "source_hashes": {
+    "scripts/power_rack.py": "059c714226625f5d421bb36eb52e2d9ef7a574fcb2f692dadfa5275b64a92210"
+  },
+  "command": [],
+  "inputs": [],
+  "outputs": [],
+  "metrics": {},
+  "requirement_results": [],
+  "error": "structural_analysis failed with exit code 201 (native backend) | stdout: ...SET/ELSET: value         3744\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3745\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3746\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3747\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3748\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3749\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3750\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3751\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3752\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3753\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3754\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3755\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3756\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3757\n          in set FIXED_BASE > nk\n *WARNING reading *NSET/ELSET: value         3758\n          in set FIXED_BASE > nk\n\n STEP            1\n\n *ERROR reading *CLOAD: node          556\n        does not exist\n *ERROR reading *CLOAD. Card image:\n        556,3,-61.291562499999998\n\n *ERROR in calinput: at least one fatal\n        error message while reading the\n        input deck: CalculiX stops. | log: calculix.stderr.log",
+  "metadata": {
+    "design_sha256": "433e4abf8e0f2c6335c2fd42133ddb4a7ff671671a4115cf0f2a0cf44e20e38b",
+    "source_parameters": {
+      "analysis_type": "static",
+      "backend": "auto",
+      "case_label": "Baseline 100 kg (50 kg/side)",
+      "density": {
+        "unit": "kg/m**3",
+        "value": 7850.0
+      },
+      "material_name": "ASTM A36 Structural Carbon Steel",
+      "mesh_artifact": {
+        "run_id": "20261231T170939220809Z-91b6dd5a",
+        "sha256": "db220c3605164020bbf26a010f160188cdc5390ce010c0251c7401e74c6559fa"
+      },
+      "poissons_ratio": 0.26,
+      "preflight_strict": true,
+      "required_safety_factor": 3.0,
+      "static_case": {
+        "constraints": [
+          {
+            "dofs": [
+              1,
+              2,
+              3
+            ],
+            "label": "Floor anchor",
+            "node_set": "FIXED_BASE",
+            "value": 0.0
+          }
+        ],
+        "gravity": true,
+        "loads": [
+          {
+            "direction": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "label": "100 kg total (50 kg/side)",
+            "mass_kg": 50.0,
+            "node_set": "BARBELL_LOAD"
+          }
+        ],
+        "node_sets": {
+          "BARBELL_LOAD": {
+            "type": "box",
+            "x": [
+              -610.0,
+              -540.0
+            ],
+            "y": [
+              -25.0,
+              25.0
+            ],
+            "z": [
+              848.0,
+              852.0
+            ]
+          },
+          "FIXED_BASE": {
+            "at": 0.0,
+            "axis": "z",
+            "tolerance": 2.0,
+            "type": "plane"
+          }
+        }
+      },
+      "thermal_conductivity": {
+        "unit": "W/(m*K)",
+        "value": 51.9
+      },
+      "yield_strength": {
+        "unit": "MPa",
+        "value": 250.0
+      },
+      "youngs_modulus": {
+        "unit": "MPa",
+        "value": 200000.0
+      }
+    }
+  }
+}

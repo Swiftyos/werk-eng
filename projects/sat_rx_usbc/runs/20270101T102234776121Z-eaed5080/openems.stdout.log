@@ -1,0 +1,26 @@
+ ---------------------------------------------------------------------- 
+ | openEMS 64bit -- version v0.37.0-137-g82ca365
+ | (C) 2010-2026 Thorsten Liebig <thorsten.liebig@gmx.de>  GPL license
+ ---------------------------------------------------------------------- 
+	Used external libraries:
+		CSXCAD -- Version: v0.8.0-alpha1-28-gce729a6
+		hdf5   -- Version: 1.14.6
+		          compiled against: HDF5 library version: 1.14.6
+		tinyxml -- compiled against: 2.6.2
+		fparser
+		boost  -- compiled against: 1_90
+		zlib   -- Version: 1.2.12
+		          compiled against: 1.2.12
+
+Create FDTD operator (compressed SSE + multi-threading)
+FDTD simulation size: 35x25x21 --> 18375 FDTD cells 
+FDTD timestep is: 1.46008e-12 s; Nyquist rate: 146 timesteps @2.34552e+09 Hz
+Excitation signal length is: 3019 timesteps (4.40799e-09s)
+Max. number of timesteps: 35000 ( --> 11.5932 * Excitation signal length)
+Create FDTD engine (compressed SSE + multi-threading)
+Setup time: 0.008011 s
+Running FDTD engine... this may take a while... grab a cup of coffee?!?
+RunFDTD: end-criteria of -40dB reached after 13140 timesteps (-41.60dB)
+Time for 13140 iterations with 18375 cells : 1.37502 sec
+Speed: 175.595 MCells/s 
+{"solver": "openEMS 3D FDTD + NF2FF (with Enclosure)", "enclosure_modeled": true, "enclosure_materials": {"bottom_tray": "Al 6061-T6 (2.2mm floor, 2.5mm walls, Z=0..12mm, 4x M3 standoffs, USB-C cutout)", "top_radome_lid": "ASA/PC dielectric (er=2.9, tan_d=0.012, 2.0mm ceiling at Z=19..21mm)", "pcb_substrate": "FR-4 (115x65x1.6mm, er=4.3, tan_d=0.015, Z=5.0..6.6mm)"}, "resonant_frequency_ghz": 1.36, "target_frequency_ghz": 1.694, "s11_min_db": -19.157, "vswr_min": 1.248, "bandwidth_10db_mhz": 20.0, "directivity_dbi": 6.206, "front_to_back_db": 15.17, "radiation_efficiency": 0.05, "peak_gain_dbi": -6.804}

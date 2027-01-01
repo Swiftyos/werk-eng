@@ -1,0 +1,287 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * sat_rx_usbc — l-band satellite receiver rf frontend + 3.3v ldo power rail (ngspice-47)
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+	Node                                  Voltage
+	----                                  -------
+	----	-------
+	rf_filt_out                      0.000000e+00
+	saw_mid                          0.000000e+00
+	saw_m1                           0.000000e+00
+	rf_lna_out                       0.000000e+00
+	lna_drv                          0.000000e+00
+	lna_in                           0.000000e+00
+	rf_ant                           0.000000e+00
+	ant_src                          0.000000e+00
+	led_a                            1.883278e+00
+	lna_rf_bias                      3.257828e+00
+	lna_vcc                          3.257828e+00
+	vdd_3v3                          3.295275e+00
+	e_ldo_int1                       3.300000e+00
+	ldo_int                          3.300000e+00
+	vbus_5v                          5.000000e+00
+
+	Source	Current
+	------	-------
+
+	v_usb#branch                     -2.50000e-05
+	v_ant#branch                     0.000000e+00
+	e_ldo#branch                     -1.89014e-01
+	e_lna#branch                     0.000000e+00
+	l_choke#branch                   7.489261e-02
+	l_saw1#branch                    0.000000e+00
+	l_saw_sh#branch                  0.000000e+00
+	be_ldo#branch                    0.000000e+00
+
+ Capacitor models (Fixed capacitor)
+      model                     C
+
+        cap                     0
+         cj                     0
+       cjsw                     0
+       defw                 1e-05
+       defl                     0
+     narrow                     0
+      short                     0
+        del                     0
+        tc1                     0
+        tc2                     0
+         di                     0
+      thick                     0
+     bv_max                 1e+99
+
+ Diode models (Junction Diode model)
+      model             led_green
+
+      level                     1
+         is                 1e-18
+        jsw                     0
+         rs                     5
+        rsw                     0
+        trs                     0
+       trs2                     0
+          n                     2
+         ns                     1
+         tt                     0
+       ttt1                     0
+       ttt2                     0
+        cjo                     0
+         vj                     1
+          m                   0.5
+        tm1                     0
+        tm2                     0
+        cjp                     0
+        php                     1
+       mjsw                  0.33
+        ikf                     0
+        ikr                     0
+        ikp                     0
+        nbv                     2
+       area                     1
+         pj                     0
+       tlev                     0
+      tlevc                     0
+         eg                  1.11
+       gap1              0.000702
+       gap2                  1108
+        xti                     3
+        cta                     0
+        ctp                     0
+        tpb                     0
+       tphp                     0
+       jtun                     0
+     jtunsw                     0
+       ntun                    30
+     xtitun                     3
+        keg                     1
+         kf                     0
+         af                     1
+         fc                   0.5
+        fcs                   0.5
+         bv                     0
+        ibv                 0.001
+        tcv                     0
+        isr                 1e-14
+         nr                     2
+         vp                     0
+     fv_max                 1e+99
+     bv_max                 1e+99
+     id_max                 1e+99
+     te_max                 1e+99
+     pd_max                 1e+99
+       rth0                     0
+       cth0                 1e-05
+         lm                     0
+         lp                     0
+         wm                     0
+         wp                     0
+        xom                 10000
+        xoi                 10000
+         xm                     0
+         xp                     0
+         xw                     0
+
+ Inductor models (Fixed inductor)
+      model                     L
+
+        ind                     0
+        tc1                     0
+        tc2                     0
+      csect                     0
+        dia                     0
+     length                     0
+         nt                     0
+         mu                     1
+
+ Resistor models (Simple linear resistor)
+      model                     R
+
+        rsh                     0
+     narrow                     0
+      short                     0
+        tc1                     0
+        tc2                     0
+        tce                     0
+       defw                 1e-05
+          l                 1e-05
+         kf                     0
+         af                     0
+          r                     0
+     bv_max                 1e+99
+         lf                     1
+         wf                     1
+         ef                     1
+
+ ASRC: Arbitrary Source 
+     device                be_ldo
+      dtemp                     0
+          i                     0
+          v                   3.3
+   pos_node                     3
+   neg_node                     0
+
+ Capacitor: Fixed capacitor
+     device              c_saw_sh                c_saw1                    c1
+      model                     C                     C                     C
+capacitance             1.961e-11             7.354e-14                 1e-10
+      dtemp                     0                     0                     0
+     bv_max                 1e+99                 1e+99                 1e+99
+          i                     0                     0                     0
+          p                     0                     0                     0
+
+ Capacitor: Fixed capacitor
+     device                 c_byp             c_ldo_out              c_usb_in
+      model                     C                     C                     C
+capacitance                 1e-07                 1e-05                 1e-05
+      dtemp                     0                     0                     0
+     bv_max                 1e+99                 1e+99                 1e+99
+          i                     0                     0                     0
+          p                     0                     0                     0
+
+ Diode: Junction Diode model
+     device                 d_led
+      model             led_green
+    thermal                     0
+         vd               1.86188
+         id            0.00427887
+         gd             0.0827157
+         cd                     0
+
+ Inductor: Fixed inductor
+     device              l_saw_sh                l_saw1               l_choke
+      model                     L                     L                     L
+ inductance               4.5e-10               1.2e-07               4.7e-08
+      dtemp                     0                     0                     0
+         nt                     0                     0                     0
+       flux                     0                     0                     0
+          v                     0                     0                     0
+          i                     0                     0             0.0748926
+          p                     0                     0                     0
+
+ Resistor: Simple linear resistor
+     device              r_sdr_in                r_saw1             r_lna_out
+      model                     R                     R                     R
+ resistance                    50                  11.5                    50
+         ac                    50                  11.5                    50
+      dtemp                     0                     0                     0
+     bv_max                 1e+99                 1e+99                 1e+99
+      noisy                     1                     1                     1
+          i                     0                     0                     0
+          p                     0                     0                     0
+
+ Resistor: Simple linear resistor
+     device              r_lna_in                 r_ant                 r_led
+      model                     R                     R                     R
+ resistance                    50                    50                   330
+         ac                    50                    50                   330
+      dtemp                     0                     0                     0
+     bv_max                 1e+99                 1e+99                 1e+99
+      noisy                     1                     1                     1
+          i                     0                     0            0.00427878
+          p                     0                     0            0.00604162
+
+ Resistor: Simple linear resistor
+     device            r_sdr_load            r_lna_load            r_lna_bias
+      model                     R                     R                     R
+ resistance                    30                  43.5                   0.5
+         ac                    30                  43.5                   0.5
+      dtemp                     0                     0                     0
+     bv_max                 1e+99                 1e+99                 1e+99
+      noisy                     1                     1                     1
+          i              0.109842             0.0748926             0.0748926
+          p              0.361961              0.243987            0.00280445
+
+ Resistor: Simple linear resistor
+     device             r_ldo_out                   r_q
+      model                     R                     R
+ resistance                 0.025                200000
+         ac                 0.025                200000
+      dtemp                     0                     0
+     bv_max                 1e+99                 1e+99
+      noisy                     1                     1
+          i              0.189014               2.5e-05
+          p           0.000893156              0.000125
+
+ VCVS: Voltage controlled voltage source
+     device                 e_lna                 e_ldo
+          i                     0             -0.189014
+          v                     0                   3.3
+          p                     0             -0.623746
+
+ Vsource: Independent voltage source
+     device                 v_ant                 v_usb
+         dc                     0                     5
+      acmag                     2                     0
+      pulse                     -                     -
+        sin                     -                     -
+        exp                     -                     -
+        pwl                     -                     -
+       sffm                     -                     -
+         am                     -                     -
+    trnoise                     -                     -
+   trrandom                     -                     -
+    portnum                     0                     0
+         z0                     0                     0
+        pwr                     0                     0
+       freq                     0                     0
+      phase                     0                     0
+          i                     0              -2.5e-05
+          p                     0             -0.000125
+
+
+Total analysis time (seconds) = 0.000606
+
+Total elapsed time (seconds) = 0.005 
+
+Total DRAM available = 98304.000 MB.
+DRAM currently available = 40164.359 MB.
+Maximum ngspice program size =   10.062 MB.
+Current ngspice program size =   10.062 MB.
+

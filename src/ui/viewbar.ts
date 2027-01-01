@@ -1109,6 +1109,15 @@ export function createViewBar({
 
     const subRows = [];
 
+    if (part.finish) {
+      subRows.push({
+        id: 'finish',
+        title: 'Visual finish',
+        kind: 'Appearance',
+        fields: [{label: 'Finish', value: part.finish.replaceAll('-', ' '), unit: ''}],
+      });
+    }
+
     // 1. Envelope / Dimensions (from sizeMm or bounds)
     const sc = viewport.worldToMm || 1000;
     const sizeMm: [number, number, number] | null = part.sizeMm
@@ -1361,7 +1370,8 @@ export function createViewBar({
 
         const swatch = document.createElement('span');
         swatch.className = 'v-part-swatch';
-        swatch.style.background = meta.color || part.color || '#8b95a5';
+        swatch.style.background = part.color || meta.color || '#8b95a5';
+        if (part.finish) swatch.title = 'Visual finish: ' + part.finish.replaceAll('-', ' ');
 
         let nameEl;
         if (isRenaming) {

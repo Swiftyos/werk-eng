@@ -1,0 +1,65 @@
+schema_version: 1
+project:
+  name: sat_rx_usbc
+  description: L-Band Satellite Receiver PCB with Integrated Microstrip Patch Antenna, USB-C to MacBook, and RF-Transparent Mechanical Enclosure
+root:
+  id: sat_rx_assembly
+  kind: assembly
+  description: Complete L-band satellite receiver assembly combining 4-layer patch-antenna PCB, USB-C interface, and 2-piece weather-resistant radome enclosure
+  children:
+    - id: bottom_shell
+      kind: part
+      description: Lower shelled enclosure with M3 standoffs, USB-C cutout, and LED light-pipe hole
+      metadata:
+        material: PETG (Matte Charcoal)
+        color: "#29303b"
+      parameters:
+        width: { value: 123, unit: mm }
+        depth: { value: 73, unit: mm }
+        wall_thickness: { value: 2.5, unit: mm }
+    - id: radome_lid
+      kind: part
+      description: RF-transparent top radome cover with raised 50mm patch window, SMA port aperture, and M3 countersinks
+      metadata:
+        material: Polycarbonate (RF-Transparent)
+        color: "#dce3ed"
+      parameters:
+        width: { value: 123, unit: mm }
+        depth: { value: 73, unit: mm }
+        wall_thickness: { value: 2.0, unit: mm }
+    - id: pcb_board
+      kind: part
+      description: 4-layer FR-4 satellite receiver PCB (115x65x1.6mm) with integrated patch antenna, LNA, SAW filter, and USB-C bridge
+      metadata:
+        material: FR-4 TG170 (4-layer)
+        color: "#0f572b"
+      parameters:
+        board_width: { value: 115, unit: mm }
+        board_height: { value: 65, unit: mm }
+        board_thickness: { value: 1.6, unit: mm }
+    - id: patch_antenna_element
+      kind: part
+      description: 35.6x35.6mm ENIG gold microstrip patch radiator retuned for 1.694 GHz inside Al/ASA enclosure
+      metadata:
+        material: Copper / ENIG Gold
+        color: "#e0b338"
+      parameters:
+        patch_size: { value: 35.6, unit: mm }
+    - id: usbc_receptacle
+      kind: part
+      description: Edge-mounted USB-C receptacle (GCT USB4105) for direct connection to MacBook
+      metadata:
+        material: Stainless Steel 304
+        color: "#c2c7d1"
+    - id: sma_connector
+      kind: part
+      description: Vertical SMA coaxial RF test port
+      metadata:
+        material: Brass (Gold-Plated)
+        color: "#dbad33"
+    - id: m3_screw
+      kind: part
+      description: M3x12 stainless socket head cap screws (x4) securing radome lid to enclosure standoffs
+      metadata:
+        material: Stainless Steel 304
+        color: "#bdc2cc"

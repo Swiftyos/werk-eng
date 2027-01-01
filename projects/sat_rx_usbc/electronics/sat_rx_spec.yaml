@@ -1,0 +1,51 @@
+name: sat_rx_usbc
+board:
+  width_mm: 115
+  height_mm: 65
+  layers: 4
+  thickness_mm: 1.6
+  mounting_holes:
+    - { ref: H1, x_mm: 4.5, y_mm: 4.5, drill_mm: 3.2 }
+    - { ref: H2, x_mm: 110.5, y_mm: 4.5, drill_mm: 3.2 }
+    - { ref: H3, x_mm: 4.5, y_mm: 60.5, drill_mm: 3.2 }
+    - { ref: H4, x_mm: 110.5, y_mm: 60.5, drill_mm: 3.2 }
+  keepout_zones:
+    - { name: ant_patch_keepout, x_min_mm: 6, y_min_mm: 6, x_max_mm: 58, y_max_mm: 59 }
+components:
+  - { ref: ANT1, value: LBand_Patch_1.69GHz, footprint: RF_Antenna:Texas_SWRA117D_2.4GHz_Right, lib_id: Device:Antenna_Shield, pins: ["1", "2"], x_mm: 32, y_mm: 32.5 }
+  - { ref: C1, value: 100pF, footprint: Capacitor_SMD:C_0603_1608Metric, lib_id: Device:C, pins: ["1", "2"], x_mm: 62, y_mm: 32.5 }
+  - { ref: U1, value: SPF5189Z_LNA, footprint: Package_TO_SOT_SMD:SOT-89-3, lib_id: RF_Amplifier:SPF5189Z, pins: ["1", "2", "3"], x_mm: 69, y_mm: 32.5 }
+  - { ref: L1, value: 47nH, footprint: Inductor_SMD:L_0603_1608Metric, lib_id: Device:L, pins: ["1", "2"], x_mm: 72, y_mm: 24 }
+  - { ref: C3, value: 100nF, footprint: Capacitor_SMD:C_0603_1608Metric, lib_id: Device:C, pins: ["1", "2"], x_mm: 72, y_mm: 18 }
+  - { ref: C2, value: 100pF, footprint: Capacitor_SMD:C_0603_1608Metric, lib_id: Device:C, pins: ["1", "2"], x_mm: 76, y_mm: 32.5 }
+  - { ref: FL1, value: SAW_1694MHz, footprint: Filter:Filter_Mini-Circuits_FV1206-1, lib_id: Filter:SAW_Filter, pins: ["1", "2", "3"], x_mm: 82, y_mm: 32.5 }
+  - { ref: J2, value: SMA_RF_Test, footprint: Connector_Coaxial:SMA_Amphenol_132134-10_Vertical, lib_id: Connector:Conn_Coaxial, pins: ["1", "2"], x_mm: 69, y_mm: 11 }
+  - { ref: U2, value: RTL2832U_SDR, footprint: Package_DFN_QFN:DFN-20-1EP_5x6mm_P0.5mm_EP3.24x4.24mm, lib_id: Interface_USB:SDR_USB_Bridge, pins: ["1", "2", "3", "4", "5", "6", "7", "8"], x_mm: 92, y_mm: 32.5 }
+  - { ref: Y1, value: 26MHz_TCXO, footprint: Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm, lib_id: Device:Crystal_GND24, pins: ["1", "2", "3", "4"], x_mm: 92, y_mm: 20 }
+  - { ref: C4, value: 18pF, footprint: Capacitor_SMD:C_0603_1608Metric, lib_id: Device:C, pins: ["1", "2"], x_mm: 86, y_mm: 18 }
+  - { ref: C5, value: 18pF, footprint: Capacitor_SMD:C_0603_1608Metric, lib_id: Device:C, pins: ["1", "2"], x_mm: 98, y_mm: 18 }
+  - { ref: U3, value: TPS7A20_3V3, footprint: Package_TO_SOT_SMD:SOT-23-5, lib_id: Regulator_Linear:TPS7A20, pins: ["1", "2", "3", "4", "5"], x_mm: 84, y_mm: 48 }
+  - { ref: C6, value: 10uF, footprint: Capacitor_SMD:C_0603_1608Metric, lib_id: Device:C, pins: ["1", "2"], x_mm: 78, y_mm: 48 }
+  - { ref: C7, value: 10uF, footprint: Capacitor_SMD:C_0603_1608Metric, lib_id: Device:C, pins: ["1", "2"], x_mm: 90, y_mm: 48 }
+  - { ref: D1, value: USBLC6_ESD, footprint: Package_TO_SOT_SMD:SOT-23-6, lib_id: Power_Protection:USBLC6-2SC6, pins: ["1", "2", "3", "4", "5", "6"], x_mm: 101, y_mm: 32.5 }
+  - { ref: R1, value: 5.1k, footprint: Resistor_SMD:R_0603_1608Metric, lib_id: Device:R, pins: ["1", "2"], x_mm: 101, y_mm: 42 }
+  - { ref: R2, value: 5.1k, footprint: Resistor_SMD:R_0603_1608Metric, lib_id: Device:R, pins: ["1", "2"], x_mm: 101, y_mm: 46 }
+  - { ref: LED1, value: LOCK_GRN, footprint: LED_SMD:LED_0603_1608Metric, lib_id: Device:LED, pins: ["1", "2"], x_mm: 94, y_mm: 55 }
+  - { ref: R3, value: 1k, footprint: Resistor_SMD:R_0603_1608Metric, lib_id: Device:R, pins: ["1", "2"], x_mm: 89, y_mm: 55 }
+  - { ref: J1, value: USB_C_MacBook, footprint: Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal, lib_id: Connector:USB_C_Receptacle_USB2.0, pins: ["A4", "A9", "B4", "B9", "A1", "A12", "B1", "B12", "SH", "A6", "B6", "A7", "B7", "A5", "B5", "A8", "B8"], x_mm: 111.325, y_mm: 32.5, rotation_deg: 90 }
+nets:
+  RF_ANT: ["ANT1.1", "C1.1", "J2.1"]
+  RF_LNA_IN: ["C1.2", "U1.1"]
+  RF_LNA_OUT: ["U1.3", "L1.1", "C2.1"]
+  RF_FILT_IN: ["C2.2", "FL1.1"]
+  RF_SDR_IN: ["FL1.3", "U2.1"]
+  CLK_IN: ["Y1.1", "C4.1", "U2.2"]
+  CLK_OUT: ["Y1.3", "C5.1", "U2.3"]
+  VBUS_5V: ["J1.A4", "J1.A9", "J1.B4", "J1.B9", "D1.5", "U3.1", "U3.3", "C6.1"]
+  VDD_3V3: ["U3.5", "C7.1", "L1.2", "C3.1", "U2.4", "R3.1"]
+  USB_DP: ["J1.A6", "J1.B6", "D1.1", "U2.5"]
+  USB_DM: ["J1.A7", "J1.B7", "D1.3", "U2.6"]
+  USB_CC1: ["J1.A5", "R1.1"]
+  USB_CC2: ["J1.B5", "R2.1"]
+  LED_A: ["R3.2", "LED1.1"]
+  GND: ["ANT1.2", "J2.2", "U1.2", "C3.2", "FL1.2", "Y1.2", "Y1.4", "C4.2", "C5.2", "U3.2", "C6.2", "C7.2", "D1.2", "R1.2", "R2.2", "LED1.2", "J1.A1", "J1.A12", "J1.B1", "J1.B12", "J1.SH", "U2.7", "U2.8"]

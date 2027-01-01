@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "run_id": "20261231T171339963928Z-84d1f1ee",
+  "run_type": "solver",
+  "adapter": "mdo",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2026-12-31T17:13:39.964762Z",
+  "started_at": "2026-12-31T17:13:39.964011Z",
+  "finished_at": "2026-12-31T17:13:40.111793Z",
+  "project": "power_rack",
+  "spine_sha256": "83040c60ea472d2fd1b0cfa29ec779006765a36cdc677b377bc83e08350377b7",
+  "source_hashes": {
+    "scripts/power_rack.py": "550c5401bddf7478305051e86c4418f57814397f82b7589dd57a8cd5eafa908f"
+  },
+  "command": [
+    "python",
+    "-m",
+    "eng_core.adapters.mdo_adapter",
+    "pareto"
+  ],
+  "inputs": [
+    {
+      "path": "runs/20261231T171339963928Z-84d1f1ee/stage/mdo-config.json",
+      "sha256": "32b3b5648e61c443cdb2e6f1e79dbfbf66e9a0dc732aa47f31ed9e43d4591c86",
+      "media_type": "application/json",
+      "role": "mdo-config"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20261231T171339963928Z-84d1f1ee/mdo-report.json",
+      "sha256": "26d8be2abe6486b6ffbef108573823bdc708fb8c8a211821fc3f755ed9119df9",
+      "media_type": "application/json",
+      "role": "solver-report"
+    },
+    {
+      "path": "runs/20261231T171339963928Z-84d1f1ee/pareto-front.json",
+      "sha256": "3e2a73822afda84a1ee6ced1584ddca2eae4065f1475de807a12202dcf4e8797",
+      "media_type": "application/json",
+      "role": "mdo-pareto-front"
+    },
+    {
+      "path": "runs/20261231T171339963928Z-84d1f1ee/doe-samples.json",
+      "sha256": "ca3b2ad8a8b41d773b65f7aa3a48d3bddb9802a1005d8dcad1cdee97699fbe74",
+      "media_type": "application/json",
+      "role": "mdo-doe-samples"
+    }
+  ],
+  "metrics": {
+    "sample_count": {
+      "value": 128.0,
+      "unit": "count"
+    },
+    "feasible_count": {
+      "value": 128.0,
+      "unit": "count"
+    },
+    "pareto_front_size": {
+      "value": 6.0,
+      "unit": "count"
+    },
+    "best_rack_mass_kg": {
+      "value": 61.379472,
+      "unit": "kg"
+    },
+    "best_spotter_deflection_mm": {
+      "value": 0.041318,
+      "unit": "mm"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "433e4abf8e0f2c6335c2fd42133ddb4a7ff671671a4115cf0f2a0cf44e20e38b",
+    "source_parameters": {
+      "backend": "auto",
+      "constraints": [
+        {
+          "metric": "safety_factor_200kg",
+          "operator": ">=",
+          "target": 3.2
+        },
+        {
+          "metric": "buckling_factor",
+          "operator": ">=",
+          "target": 5.0
+        },
+        {
+          "metric": "spotter_deflection_mm",
+          "operator": "<=",
+          "target": 4.0
+        }
+      ],
+      "evaluator": "parametric",
+      "expressions": {
+        "A_spot": "0.5*tube_width*spotter_height - (0.5*tube_width - 2.0*spotter_wall)*(spotter_height - 2.0*spotter_wall)",
+        "A_tube": "tube_width**2 - (tube_width - 2.0*wall_thickness)**2",
+        "I_spot": "(0.5*tube_width*(spotter_height**3) - (0.5*tube_width - 2.0*spotter_wall)*((spotter_height - 2.0*spotter_wall)**3)) / 12.0",
+        "I_up": "(tube_width**4 - (tube_width - 2.0*wall_thickness)**4) / 12.0",
+        "L_span": "900.0 - tube_width",
+        "S_spot": "I_spot / (spotter_height / 2.0)",
+        "buckling_factor": "((3.14159265**2 * 200000.0 * I_up) / (2150.0**2)) / 490.3325",
+        "rack_mass_kg": "((4.0*2150.0 + 2.0*1000.0 + 2.0*900.0 + 2.0*1150.0)*A_tube + 2.0*L_span*A_spot) * 7.85e-6 + 9.5",
+        "safety_factor_200kg": "250.0 / spotter_stress_200kg_mpa",
+        "spotter_deflection_mm": "1.8235 * (980.665 * (L_span**3)) / (192.0 * 200000.0 * I_spot)",
+        "spotter_stress_200kg_mpa": "1.24735 * (980.665 * L_span / 8.0) / S_spot"
+      },
+      "method": "pareto",
+      "objectives": [
+        {
+          "direction": "minimize",
+          "metric": "rack_mass_kg",
+          "name": "rack_mass_kg",
+          "unit": "kg"
+        },
+        {
+          "direction": "minimize",
+          "metric": "spotter_deflection_mm",
+          "name": "spotter_deflection_mm",
+          "unit": "mm"
+        }
+      ],
+      "samples": 128,
+      "seed": 42,
+      "variables": [
+        {
+          "lower": 50.0,
+          "name": "tube_width",
+          "unit": "mm",
+          "upper": 80.0
+        },
+        {
+          "lower": 2.0,
+          "name": "wall_thickness",
+          "unit": "mm",
+          "upper": 5.0
+        },
+        {
+          "lower": 40.0,
+          "name": "spotter_height",
+          "unit": "mm",
+          "upper": 80.0
+        },
+        {
+          "lower": 2.0,
+          "name": "spotter_wall",
+          "unit": "mm",
+          "upper": 5.0
+        }
+      ]
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "1.18.1",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "a5fec7c7795a75d1cf51c4a9a6d4d8c944c6c68180cab50f881a625535927e28",
+    "duration_seconds": 0.0,
+    "method": "pareto",
+    "engine": "scipy",
+    "nested_results": []
+  }
+}

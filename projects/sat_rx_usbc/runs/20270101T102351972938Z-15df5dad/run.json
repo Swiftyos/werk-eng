@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "run_id": "20270101T102351972938Z-15df5dad",
+  "run_type": "solver",
+  "adapter": "electromagnetics",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2027-01-01T10:23:51.973964Z",
+  "started_at": "2027-01-01T10:23:51.973159Z",
+  "finished_at": "2027-01-01T10:23:53.805392Z",
+  "project": "sat_rx_usbc",
+  "spine_sha256": "1dfbfea9e1a46b78e4bb937b67b3defd4e685e5ace5778c90ea4fc81297e081d",
+  "source_hashes": {},
+  "command": [
+    "/Users/swifty/.local/bin/openems-python",
+    "sim.py"
+  ],
+  "inputs": [
+    {
+      "path": "scripts/openems_patch_sim.py",
+      "sha256": "9c5f7a97b4577552b01feb2933f1138b682d3cfa7c674e065e712baac002f5b9",
+      "media_type": "text/x-python",
+      "role": "openems-source"
+    },
+    {
+      "path": "runs/20270101T102351972938Z-15df5dad/stage/sim.py",
+      "sha256": "9c5f7a97b4577552b01feb2933f1138b682d3cfa7c674e065e712baac002f5b9",
+      "media_type": "text/x-python",
+      "role": "openems-script"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20270101T102351972938Z-15df5dad/openems-report.json",
+      "sha256": "b35a12eec290441e81414f8a92bfc78a78a876eea00a361e00c3698c921ae0e3",
+      "media_type": "application/json",
+      "role": "solver-report"
+    },
+    {
+      "path": "runs/20270101T102351972938Z-15df5dad/stage/openems-summary.json",
+      "sha256": "61cfd1e9bbf2c82d8cc9394b63a3159c32830da7b8d2ccddd3c5b12ba941c638",
+      "media_type": "application/json",
+      "role": "solver-summary"
+    }
+  ],
+  "metrics": {
+    "s11_min": {
+      "value": -14.125,
+      "unit": "dB"
+    },
+    "resonant_frequency": {
+      "value": 1.695,
+      "unit": "GHz"
+    },
+    "vswr_min": {
+      "value": 1.49,
+      "unit": "dimensionless"
+    },
+    "bandwidth_10db": {
+      "value": 20.0,
+      "unit": "MHz"
+    },
+    "radiation_efficiency": {
+      "value": 0.05,
+      "unit": "dimensionless"
+    },
+    "peak_gain": {
+      "value": -6.083,
+      "unit": "dBi"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "e81a369cb9fb14be1c9095b2278c01a3aea4b66619437c6dac6a570f462892ae",
+    "source_parameters": {
+      "backend": "auto",
+      "script": "scripts/openems_patch_sim.py"
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "openEMS==0.37.0.post1.dev137+g82ca36536",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "b7d2ddd80a55f55c86c3d9059ebd6836e6200646b8238101556d4ef6db58edd9",
+    "duration_seconds": 1.4839,
+    "script": "scripts/openems_patch_sim.py"
+  }
+}

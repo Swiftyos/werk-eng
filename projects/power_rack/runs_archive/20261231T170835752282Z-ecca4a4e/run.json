@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "run_id": "20261231T170835752282Z-ecca4a4e",
+  "run_type": "build",
+  "adapter": "cad_build",
+  "adapter_version": "0.1.0",
+  "status": "failed",
+  "verification_status": "unverified",
+  "created_at": "2026-12-31T17:08:35.753307Z",
+  "started_at": "2026-12-31T17:08:35.752551Z",
+  "finished_at": "2026-12-31T17:08:46.500404Z",
+  "project": "power_rack",
+  "spine_sha256": "83040c60ea472d2fd1b0cfa29ec779006765a36cdc677b377bc83e08350377b7",
+  "source_hashes": {
+    "scripts/power_rack.py": "059c714226625f5d421bb36eb52e2d9ef7a574fcb2f692dadfa5275b64a92210"
+  },
+  "command": [],
+  "inputs": [],
+  "outputs": [],
+  "metrics": {},
+  "requirement_results": [],
+  "error": "SolidCraft runner failed (1) for operation='build', node_id='power_rack_frame', script='/Users/swifty/dev/werk-eng/projects/power_rack/scripts/power_rack.py': stderr: solidcraft mcp: files limited to /Users/swifty/Library/Application Support/SolidCraft/recovery, /private/var/folders/t3/9g17y9z97g9b7bkw4745tq1m0000gn/T/solidcraft-mcp-9146-a6c6d30, /Users/swifty/dev/werk-eng/projects/power_rack, /Users/swifty/dev/werk-eng/projects/power_rack/scripts, /Users/swifty/dev/werk-eng/projects/power_rack/runs/20261231T170835752282Z-ecca4a4e/geometry/power_rack_frame and the folders of designs opened or saved here (--allow-path DIR adds one, --allow-any-path lifts the limit)\nTool list_commands not listed by server, cannot validate any structured content\nTool describe_command not listed by server, cannot validate any structured content\nTool describe_command not listed by server, cannot validate any structured content\nTool new_design not listed by server, cannot validate any structured content\nTool save not listed by server, cannot validate any structured content\nTraceback (most recent call last):\n  File \"/Users/swifty/dev/werk-eng/backend/python/eng_core/src/eng_core/adapters/solidcraft_runner.py\", line 527, in call_command\n    payload = await self._object_tool(\n              ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/swifty/dev/werk-eng/backend/python/eng_core/src/eng_core/adapters/solidcraft_runner.py\", line 461, in _object_tool\n    payload = await self._call_tool(name, arguments)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/swifty/dev/werk-eng/backend/python/eng_core/src/eng_core/adapters/solidcraft_runner.py\", line 431, in _call_tool\n    return _tool_payload(result, name)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/swifty/dev/werk-eng/backend/python/eng_core/src/eng_core/adapters/solidcraft_runner.py\", line 232, in _tool_payload\n    raise RuntimeError(\nRuntimeError: SolidCraft MCP call_command failed: invalid parameters for `file.export_step`: `ap242_edition` must be 1, 3 or 4, not 2 (find_commands {\"query\": \"file.export_step\", \"detail\": true} gives its parameters)\n\nThe above exception was the direct cause o... [truncated 2431 chars]",
+  "metadata": {
+    "design_sha256": "433e4abf8e0f2c6335c2fd42133ddb4a7ff671671a4115cf0f2a0cf44e20e38b",
+    "cad_implementation": "solidcraft"
+  }
+}

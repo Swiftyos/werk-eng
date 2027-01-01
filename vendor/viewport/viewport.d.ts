@@ -20,6 +20,7 @@ export interface ViewportPart {
   name?: string;
   bounds?: ViewportBounds;
   color?: string;
+  finish?: string;
   [key: string]: unknown;
 }
 
@@ -43,7 +44,7 @@ export class CadViewport {
   selectedPartId: string | null;
   hoveredPartId: string | null;
   constructor(container: HTMLElement, callbacks?: CadViewportCallbacks);
-  loadGltf(source: string | ArrayBuffer | Uint8Array, options?: Record<string, unknown>): Promise<ViewportPart[]>;
+  loadGltf(source: string | ArrayBuffer | Uint8Array, parts?: ViewportPart[], catalog?: Record<string, {label: string}>, finishes?: Record<string, string>): Promise<ViewportPart[]>;
   setTheme(theme: 'light' | 'dark'): void;
   setStyle(patch: Partial<{translucent: boolean; partTints: boolean; edges: boolean; grid: boolean}>): void;
   setExplode(amount: number): void;

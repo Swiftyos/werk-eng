@@ -1,0 +1,8 @@
+Error in netlist line no. 48, new internal line no. 48:
+
+Undefined parameter [gain_peak_db]
+Error in netlist line no. 48, new internal line no. 48:
+
+Cannot compute substitute
+
+ERROR: fatal error in ngspice, exit(1)

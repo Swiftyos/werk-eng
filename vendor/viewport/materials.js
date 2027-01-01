@@ -6,6 +6,31 @@ const DEFAULT_PRESET = {
     roughness: 0.52,
     surface: { kind: "plain" },
 };
+// Optical properties only. Never substitute these names for engineering IDs.
+const FINISHES = {
+    "matte-powder-coat": { color: "#34373b", metalness: 0, roughness: 0.56, clearcoat: 0.12, clearcoatRoughness: 0.49, surface: { kind: "rubber" } },
+    "satin-paint": { color: "#a5a8ad", metalness: 0, roughness: 0.38, clearcoat: 0.25, surface: { kind: "plain" } },
+    "gloss-paint": { color: "#a5a8ad", metalness: 0, roughness: 0.22, clearcoat: 0.85, clearcoatRoughness: 0.11, surface: { kind: "plain" } },
+    "zinc-plated": { color: "#c4c9cf", metalness: 0.95, roughness: 0.32, surface: { kind: "metal", a: 0.6 } },
+    "polished-chrome": { color: "#d6d9dc", metalness: 1, roughness: 0.13, surface: { kind: "metal", a: 0.12 } },
+    "brushed-metal": { color: "#bfc2c5", metalness: 1, roughness: 0.36, surface: { kind: "metal", a: 1.5 } },
+    "black-oxide": { color: "#454649", metalness: 0.78, roughness: 0.42, surface: { kind: "metal", a: 0.7 } },
+    "textured-rubber": { color: "#252628", metalness: 0, roughness: 0.83, surface: { kind: "rubber" } },
+};
+export function visualFinish(value) {
+    if (typeof value !== "string") return undefined;
+    const key = value.trim().toLowerCase().replace(/[ _]+/g, "-");
+    return Object.hasOwn(FINISHES, key) ? key : undefined;
+}
+export function matchFinish(id, rules) {
+    if (!rules) return undefined;
+    if (Object.hasOwn(rules, id)) return visualFinish(rules[id]);
+    let best = "";
+    for (const key of Object.keys(rules)) {
+        if (key.endsWith("*") && key.length > best.length && id.startsWith(key.slice(0, -1))) best = key;
+    }
+    return visualFinish(rules[best]);
+}
 const MATERIAL_RULES = [
     // Carbon fiber & fiber-reinforced composites
     {
@@ -126,7 +151,7 @@ const MATERIAL_RULES = [
         },
     },
     {
-        tokens: ["steel", "4140", "52100", "s235", "class-8-8"],
+        tokens: ["steel", "astm-a36", "astm-a500", "4140", "52100", "s235", "class-8-8"],
         preset: {
             color: "#8c9199",
             metalness: 0.88,
@@ -320,10 +345,18 @@ export function resolveEngineeringMaterial(materialName) {
     }
     return null;
 }
+function hasAuthoredSurface(mat) {
+    return mat.transparent || mat.opacity < 1 || mat.vertexColors || mat.isMeshPhysicalMaterial ||
+        mat.emissive?.getHex() > 0 || Object.values(mat).some(value => value?.isTexture);
+}
 /** Check whether a Three.js material is eng_core's generic untextured fallback. */
 export function isGenericDefaultMaterial(mat) {
     const first = Array.isArray(mat) ? mat[0] : mat;
     if (!first)
+        return true;
+    // SolidCraft names its default grey after each component, not the finish.
+    if (first instanceof THREE.MeshStandardMaterial && !hasAuthoredSurface(first) &&
+        first.color.getHex() === 0xb0bac6 && first.metalness === 0 && first.roughness === 0.5)
         return true;
     if (first.name === "EngineeringDefault")
         return true;
@@ -364,19 +397,22 @@ export function createEngineeringMaterial(materialName, colorOverride, overrides
  * Upgrade a loaded glTF mesh material using its declared engineering material
  * while preserving explicit authored textures or custom non-default colors.
  */
-export function upgradeMeshMaterial(original, materialName, colorOverride, surfaceContext) {
-    const preset = resolveEngineeringMaterial(materialName);
+export function upgradeMeshMaterial(original, materialName, colorOverride, surfaceContext, finish) {
+    const coating = FINISHES[visualFinish(finish)];
+    const preset = coating ?? resolveEngineeringMaterial(materialName);
+    colorOverride ??= coating?.color;
     if (!preset && !colorOverride && !isGenericDefaultMaterial(original)) {
         return original;
     }
     if (Array.isArray(original)) {
-        return original.map((m) => upgradeSingleMaterial(m, materialName, preset, colorOverride, surfaceContext));
+        const next = original.map((m) => upgradeSingleMaterial(m, materialName, preset, colorOverride, surfaceContext));
+        return next.every((m, i) => m === original[i]) ? original : next;
     }
     return upgradeSingleMaterial(original, materialName, preset, colorOverride, surfaceContext);
 }
 function upgradeSingleMaterial(mat, materialName, preset, colorOverride, surfaceContext) {
     // Never clobber textured materials.
-    if (mat instanceof THREE.MeshStandardMaterial && mat.map) {
+    if (hasAuthoredSurface(mat) && !mat.userData.engSurfaceKind) {
         return mat;
     }
     const generic = isGenericDefaultMaterial(mat);

@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "run_id": "20261231T171339736562Z-6a9bca83",
+  "run_type": "solver",
+  "adapter": "mdo",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2026-12-31T17:13:39.737877Z",
+  "started_at": "2026-12-31T17:13:39.736864Z",
+  "finished_at": "2026-12-31T17:13:39.953761Z",
+  "project": "power_rack",
+  "spine_sha256": "83040c60ea472d2fd1b0cfa29ec779006765a36cdc677b377bc83e08350377b7",
+  "source_hashes": {
+    "scripts/power_rack.py": "550c5401bddf7478305051e86c4418f57814397f82b7589dd57a8cd5eafa908f"
+  },
+  "command": [
+    "python",
+    "-m",
+    "eng_core.adapters.mdo_adapter",
+    "sobol"
+  ],
+  "inputs": [
+    {
+      "path": "runs/20261231T171339736562Z-6a9bca83/stage/mdo-config.json",
+      "sha256": "6233af93a7ea1e7bedede96fe8cf3d149e07540cdaae0b00352ac64bc73b57f0",
+      "media_type": "application/json",
+      "role": "mdo-config"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20261231T171339736562Z-6a9bca83/mdo-report.json",
+      "sha256": "16d9d8d5ebb2ad3b61ad0319d7b9ae48bd7f1c4d4114ad5a9bba29d476ea00f6",
+      "media_type": "application/json",
+      "role": "solver-report"
+    },
+    {
+      "path": "runs/20261231T171339736562Z-6a9bca83/pareto-front.json",
+      "sha256": "eaa6bed9315432af8e36a78511aee791296b07e21e8c01a06d7d5fe430057bd5",
+      "media_type": "application/json",
+      "role": "mdo-pareto-front"
+    },
+    {
+      "path": "runs/20261231T171339736562Z-6a9bca83/doe-samples.json",
+      "sha256": "bae6e0ae0804fbf32d926ca2dcc041817c79040e1091f6f66040b43a607185ce",
+      "media_type": "application/json",
+      "role": "mdo-doe-samples"
+    }
+  ],
+  "metrics": {
+    "sample_count": {
+      "value": 64.0,
+      "unit": "count"
+    },
+    "feasible_count": {
+      "value": 64.0,
+      "unit": "count"
+    },
+    "pareto_front_size": {
+      "value": 6.0,
+      "unit": "count"
+    },
+    "best_rack_mass_kg": {
+      "value": 63.922111,
+      "unit": "kg"
+    },
+    "best_spotter_stress_200kg_mpa": {
+      "value": 7.063588,
+      "unit": "MPa"
+    },
+    "sobol_s1_tube_width": {
+      "value": 0.356978,
+      "unit": "dimensionless"
+    },
+    "sobol_st_tube_width": {
+      "value": 0.352574,
+      "unit": "dimensionless"
+    },
+    "sobol_s1_wall_thickness": {
+      "value": 0.568665,
+      "unit": "dimensionless"
+    },
+    "sobol_st_wall_thickness": {
+      "value": 0.540062,
+      "unit": "dimensionless"
+    },
+    "sobol_s1_spotter_height": {
+      "value": 0.011987,
+      "unit": "dimensionless"
+    },
+    "sobol_st_spotter_height": {
+      "value": 0.001953,
+      "unit": "dimensionless"
+    },
+    "sobol_s1_spotter_wall": {
+      "value": 0.0,
+      "unit": "dimensionless"
+    },
+    "sobol_st_spotter_wall": {
+      "value": 0.004338,
+      "unit": "dimensionless"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "433e4abf8e0f2c6335c2fd42133ddb4a7ff671671a4115cf0f2a0cf44e20e38b",
+    "source_parameters": {
+      "backend": "auto",
+      "constraints": [
+        {
+          "metric": "safety_factor_200kg",
+          "operator": ">=",
+          "target": 3.2
+        },
+        {
+          "metric": "buckling_factor",
+          "operator": ">=",
+          "target": 5.0
+        },
+        {
+          "metric": "spotter_deflection_mm",
+          "operator": "<=",
+          "target": 4.0
+        }
+      ],
+      "evaluator": "parametric",
+      "expressions": {
+        "A_spot": "0.5*tube_width*spotter_height - (0.5*tube_width - 2.0*spotter_wall)*(spotter_height - 2.0*spotter_wall)",
+        "A_tube": "tube_width**2 - (tube_width - 2.0*wall_thickness)**2",
+        "I_spot": "(0.5*tube_width*(spotter_height**3) - (0.5*tube_width - 2.0*spotter_wall)*((spotter_height - 2.0*spotter_wall)**3)) / 12.0",
+        "I_up": "(tube_width**4 - (tube_width - 2.0*wall_thickness)**4) / 12.0",
+        "L_span": "900.0 - tube_width",
+        "S_spot": "I_spot / (spotter_height / 2.0)",
+        "buckling_factor": "((3.14159265**2 * 200000.0 * I_up) / (2150.0**2)) / 490.3325",
+        "rack_mass_kg": "((4.0*2150.0 + 2.0*1000.0 + 2.0*900.0 + 2.0*1150.0)*A_tube + 2.0*L_span*A_spot) * 7.85e-6 + 9.5",
+        "safety_factor_200kg": "250.0 / spotter_stress_200kg_mpa",
+        "spotter_deflection_mm": "1.8235 * (980.665 * (L_span**3)) / (192.0 * 200000.0 * I_spot)",
+        "spotter_stress_200kg_mpa": "1.24735 * (980.665 * L_span / 8.0) / S_spot"
+      },
+      "method": "sobol",
+      "objectives": [
+        {
+          "direction": "minimize",
+          "metric": "rack_mass_kg",
+          "name": "rack_mass_kg",
+          "unit": "kg"
+        },
+        {
+          "direction": "minimize",
+          "metric": "spotter_stress_200kg_mpa",
+          "name": "spotter_stress_200kg_mpa",
+          "unit": "MPa"
+        }
+      ],
+      "samples": 64,
+      "seed": 42,
+      "variables": [
+        {
+          "lower": 50.0,
+          "name": "tube_width",
+          "unit": "mm",
+          "upper": 80.0
+        },
+        {
+          "lower": 2.0,
+          "name": "wall_thickness",
+          "unit": "mm",
+          "upper": 5.0
+        },
+        {
+          "lower": 40.0,
+          "name": "spotter_height",
+          "unit": "mm",
+          "upper": 80.0
+        },
+        {
+          "lower": 2.0,
+          "name": "spotter_wall",
+          "unit": "mm",
+          "upper": 5.0
+        }
+      ]
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "1.18.1",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "16a9319f1f5d66bbfa42d4531a36756809c099e209cc4e46f71783734fa24efc",
+    "duration_seconds": 0.0,
+    "method": "sobol",
+    "engine": "scipy",
+    "nested_results": []
+  }
+}

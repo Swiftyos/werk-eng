@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "run_id": "20270101T103354801581Z-7edc360d",
+  "run_type": "solver",
+  "adapter": "circuit_sim",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2027-01-01T10:33:54.802663Z",
+  "started_at": "2027-01-01T10:33:54.801818Z",
+  "finished_at": "2027-01-01T10:33:54.837007Z",
+  "project": "sat_rx_usbc",
+  "spine_sha256": "1dfbfea9e1a46b78e4bb937b67b3defd4e685e5ace5778c90ea4fc81297e081d",
+  "source_hashes": {},
+  "command": [
+    "/opt/homebrew/bin/ngspice",
+    "-b",
+    "circuit.cir"
+  ],
+  "inputs": [
+    {
+      "path": "electronics/sat_rx_usbc.cir",
+      "sha256": "1706d76f935f5e647f9d554218c3fa785ac09c5effa9846993038b82708a8962",
+      "media_type": "text/plain",
+      "role": "spice-source"
+    },
+    {
+      "path": "runs/20270101T103354801581Z-7edc360d/stage/circuit.cir",
+      "sha256": "1706d76f935f5e647f9d554218c3fa785ac09c5effa9846993038b82708a8962",
+      "media_type": "text/plain",
+      "role": "spice-netlist"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20270101T103354801581Z-7edc360d/spice-report.json",
+      "sha256": "95d23088e26acea8e838222b01d2eb39586a74ce2fc0cc18b67960781c825330",
+      "media_type": "application/json",
+      "role": "solver-report"
+    }
+  ],
+  "metrics": {
+    "vout_1694m": {
+      "value": 7.71353,
+      "unit": "V"
+    },
+    "vout_peak": {
+      "value": 7.72129,
+      "unit": "V"
+    },
+    "f_peak_hz": {
+      "value": 1694220000.0,
+      "unit": "dimensionless"
+    },
+    "vout_900m": {
+      "value": -0.0286809,
+      "unit": "V"
+    },
+    "vout_2400m": {
+      "value": -0.10247,
+      "unit": "V"
+    },
+    "vlna_1694m": {
+      "value": 9.49447,
+      "unit": "dimensionless"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "e81a369cb9fb14be1c9095b2278c01a3aea4b66619437c6dac6a570f462892ae",
+    "source_parameters": {
+      "analysis": "ac",
+      "backend": "auto",
+      "netlist": "electronics/sat_rx_usbc.cir"
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "** ngspice-47 : Circuit level simulation program",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "df871c0394979034f666c6186e211cfeb24559446e3299e55f1fc2be16e8aba5",
+    "duration_seconds": 0.0153,
+    "engine": "ngspice",
+    "analysis": "ac",
+    "operating_point": {}
+  }
+}

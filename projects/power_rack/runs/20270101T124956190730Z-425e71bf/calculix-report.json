@@ -1,0 +1,282 @@
+{
+  "adapter": "structural_analysis",
+  "analysis_type": "static",
+  "material_name": "Structural Steel Tubing (ASTM A500 Grade B)",
+  "required_safety_factor": 3.0,
+  "featured": true,
+  "case_key": "spotter-bar-200kg",
+  "case_label": "Spotter Bar 200 kg",
+  "source_runs": [
+    {
+      "run_id": "20270101T124953521864Z-06576a79",
+      "adapter": "meshing",
+      "artifact": {
+        "path": "runs/20270101T124953521864Z-06576a79/stage/mesh.msh",
+        "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+        "role": "mesh-msh",
+        "media_type": "text/plain",
+        "run_id": "20270101T124953521864Z-06576a79",
+        "run_adapter": "meshing"
+      }
+    }
+  ],
+  "static_case": {
+    "node_sets": {
+      "FLOOR_ANCHOR": {
+        "node_count": 168
+      },
+      "SPOTTER_PAD": {
+        "node_count": 26
+      },
+      "SQUAT_HOOK_CRADLE": {
+        "node_count": 20
+      }
+    },
+    "constraints": [
+      {
+        "node_set": "FLOOR_ANCHOR",
+        "dofs": [
+          1,
+          2,
+          3
+        ],
+        "value": 0.0,
+        "label": "Floor anchor"
+      }
+    ],
+    "loads": [
+      {
+        "node_set": "SPOTTER_PAD",
+        "dof": 3,
+        "selected_node_count": 26,
+        "total_force_n": -980.665,
+        "per_node_force_n": -37.71788461538461,
+        "applied_force_total_n": -980.665,
+        "label": "Spotter bar 200 kg"
+      }
+    ],
+    "gravity_m_s2": [
+      0.0,
+      0.0,
+      -9.80665
+    ]
+  },
+  "preflight": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "node_count": 6798,
+    "solid_element_count": 20827,
+    "connected_components": 1,
+    "mesh_bbox_mm": {
+      "x": [
+        -611.0,
+        -539.0
+      ],
+      "y": [
+        -55.0,
+        1000.0
+      ],
+      "z": [
+        0.0,
+        2150.0
+      ]
+    },
+    "node_sets": {
+      "FLOOR_ANCHOR": {
+        "node_count": 168,
+        "centroid_mm": [
+          -575.0,
+          500.0,
+          0.0
+        ],
+        "bbox_mm": {
+          "x": [
+            -605.0,
+            -545.0
+          ],
+          "y": [
+            0.0,
+            1000.0
+          ],
+          "z": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "SPOTTER_PAD": {
+        "node_count": 26,
+        "centroid_mm": [
+          -575.0,
+          500.0,
+          847.75
+        ],
+        "bbox_mm": {
+          "x": [
+            -590.0,
+            -560.0
+          ],
+          "y": [
+            449.0909,
+            550.9091
+          ],
+          "z": [
+            845.5,
+            850.0
+          ]
+        }
+      },
+      "SQUAT_HOOK_CRADLE": {
+        "node_count": 20,
+        "centroid_mm": [
+          -575.0,
+          -14.0,
+          1360.0
+        ],
+        "bbox_mm": {
+          "x": [
+            -605.0,
+            -545.0
+          ],
+          "y": [
+            -40.0,
+            12.0
+          ],
+          "z": [
+            1360.0,
+            1360.0
+          ]
+        }
+      }
+    }
+  },
+  "spatial_summary": {
+    "case_label": "Spotter Bar 200 kg",
+    "case_key": "spotter-bar-200kg",
+    "featured": true,
+    "analysis_type": "static",
+    "material_name": "Structural Steel Tubing (ASTM A500 Grade B)",
+    "yield_strength_mpa": 317.0,
+    "peak_stress_mpa": 6.8595,
+    "p99_stress_mpa": 5.4078,
+    "singularity_ratio": 1.2684,
+    "safety_factor": 46.2132,
+    "safety_factor_p99": 58.6188,
+    "required_safety_factor": 3.0,
+    "passed_margin": true,
+    "max_displacement_mm": 0.058555,
+    "peak_stress_node_id": 2801,
+    "peak_stress_location_mm": [
+      -575.0,
+      500.0,
+      850.0
+    ],
+    "max_displacement_node_id": 6615,
+    "max_displacement_location_mm": [
+      -585.5,
+      500.0,
+      823.587
+    ],
+    "applied_force_n": [
+      0.0,
+      0.0,
+      -980.665
+    ],
+    "reaction_force_n": null,
+    "equilibrium_error_pct": null,
+    "top_hotspots": [
+      {
+        "node_id": 2801,
+        "location_mm": [
+          -575.0,
+          500.0,
+          850.0
+        ],
+        "von_mises_mpa": 6.8595,
+        "safety_factor": 46.2132
+      },
+      {
+        "node_id": 3211,
+        "location_mm": [
+          -579.202,
+          920.0,
+          748.553
+        ],
+        "von_mises_mpa": 4.6711,
+        "safety_factor": 67.8634
+      },
+      {
+        "node_id": 4584,
+        "location_mm": [
+          -567.608,
+          80.0,
+          743.404
+        ],
+        "von_mises_mpa": 4.1673,
+        "safety_factor": 76.0693
+      },
+      {
+        "node_id": 2923,
+        "location_mm": [
+          -575.0,
+          678.182,
+          775.0
+        ],
+        "von_mises_mpa": 2.9807,
+        "safety_factor": 106.3525
+      },
+      {
+        "node_id": 2943,
+        "location_mm": [
+          -575.0,
+          321.818,
+          775.0
+        ],
+        "von_mises_mpa": 2.8677,
+        "safety_factor": 110.5418
+      }
+    ],
+    "node_count": 6798,
+    "solid_element_count": 20827,
+    "mesh_bbox_mm": {
+      "x": [
+        -611.0,
+        -539.0
+      ],
+      "y": [
+        -55.0,
+        1000.0
+      ],
+      "z": [
+        0.0,
+        2150.0
+      ]
+    },
+    "strength_used_pct": 2.16
+  },
+  "parsed": {
+    "max_displacement_mm": 0.05855484013323513,
+    "max_von_mises_mpa": 8.165163746629666
+  },
+  "inputs": [
+    {
+      "path": "runs/20270101T124953521864Z-06576a79/stage/mesh.msh",
+      "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+      "media_type": "text/plain",
+      "role": "mesh-msh"
+    },
+    {
+      "path": "runs/20270101T124956190730Z-425e71bf/stage/mesh.inc",
+      "sha256": "2c62921e599de1822b9aca1f498b953919ba412548cdac51e94184a8ef20a6a3",
+      "media_type": "text/plain",
+      "role": "calculix-mesh-include"
+    },
+    {
+      "path": "runs/20270101T124956190730Z-425e71bf/stage/case.inp",
+      "sha256": "f7cc55215e23a4c3d39947b92f7a4bc84142ba4b14fa1993b0b7f37ed92cf42b",
+      "media_type": "text/plain",
+      "role": "calculix-inp"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+Metadata-Version: 2.4
+Name: eng-core
+Version: 0.1.0
+Summary: Headless product-independent engineering spine, exporters, and solver adapters
+License: MIT License with an Anthropic exclusion
+Requires-Python: >=3.11
+Requires-Dist: pydantic<3,>=2.10
+Requires-Dist: PyYAML<7,>=6
+Requires-Dist: pint<1,>=0.24
+Requires-Dist: typing-extensions>=4.12
+Requires-Dist: cadquery<3,>=2.5
+Requires-Dist: solidcraft<0.76,>=0.75
+Requires-Dist: mcp<2,>=1.30
+Requires-Dist: mujoco<4,>=3.2
+Provides-Extra: meshing
+Requires-Dist: gmsh<5,>=4.12; extra == "meshing"
+Requires-Dist: meshio<6,>=5.3; extra == "meshing"
+Provides-Extra: rf
+Requires-Dist: scikit-rf<2,>=1.0; extra == "rf"
+Requires-Dist: scipy<2,>=1.13; extra == "rf"
+Provides-Extra: mdo
+Requires-Dist: openmdao<4,>=3.34; extra == "mdo"
+Requires-Dist: pymoo<1,>=0.6; extra == "mdo"
+Requires-Dist: SALib<2,>=1.5; extra == "mdo"
+Requires-Dist: scipy<2,>=1.13; extra == "mdo"
+Provides-Extra: all-python
+Requires-Dist: gmsh<5,>=4.12; extra == "all-python"
+Requires-Dist: meshio<6,>=5.3; extra == "all-python"
+Requires-Dist: scikit-rf<2,>=1.0; extra == "all-python"
+Requires-Dist: openmdao<4,>=3.34; extra == "all-python"
+Requires-Dist: pymoo<1,>=0.6; extra == "all-python"
+Requires-Dist: SALib<2,>=1.5; extra == "all-python"
+Requires-Dist: scipy<2,>=1.13; extra == "all-python"

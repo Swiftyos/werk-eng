@@ -1,0 +1,37 @@
+{
+  "adapter": "mdo",
+  "method": "pareto",
+  "sample_count": 128,
+  "feasible_count": 128,
+  "pareto_front_size": 6,
+  "sensitivity": {},
+  "best_design": {
+    "sample_id": 20,
+    "variables": {
+      "tube_width": 50.240237,
+      "wall_thickness": 2.145727,
+      "spotter_height": 55.483166,
+      "spotter_wall": 2.081509
+    },
+    "objectives": {
+      "rack_mass_kg": 61.379472,
+      "spotter_deflection_mm": 0.235214
+    },
+    "metrics": {
+      "A_tube": 412.790821,
+      "A_spot": 318.222247,
+      "L_span": 849.759763,
+      "rack_mass_kg": 61.379472,
+      "I_spot": 121484.366959,
+      "S_spot": 4379.143259,
+      "spotter_stress_200kg_mpa": 29.67058,
+      "safety_factor_200kg": 8.425855,
+      "spotter_deflection_mm": 0.235214,
+      "I_up": 159453.25056,
+      "buckling_factor": 138.865869
+    },
+    "feasible": true,
+    "pareto_rank": 1,
+    "crowding_distance": 1000000.0
+  }
+}

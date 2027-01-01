@@ -1,0 +1,337 @@
+
+************************************************************
+
+CalculiX Version 2.24, Copyright(C) 1998-2026 Guido Dhondt
+CalculiX comes with ABSOLUTELY NO WARRANTY. This is free
+software, and you are welcome to redistribute it under
+certain conditions, see gpl.htm
+
+************************************************************
+
+You are using an executable made on Sun Nov 22 23:55:18 2026
+
+  The numbers below are estimated upper bounds
+
+  number of:
+
+   nodes:         4084
+   elements:        22694
+   one-dimensional elements:            0
+   two-dimensional elements:            0
+   integration points per element:            1
+   degrees of freedom per node:            3
+   layers per element:            1
+
+   distributed facial loads:            0
+   distributed volumetric loads:            1
+   concentrated loads:            8
+   single point constraints:          612
+   multiple point constraints:            1
+   terms in all multiple point constraints:            1
+   tie constraints:            0
+   dependent nodes tied by cyclic constraints:            0
+   dependent nodes in pre-tension constraints:            0
+
+   sets:            4
+   terms in all sets:        29012
+
+   materials:            1
+   constants per material and temperature:            2
+   temperature points per material:            1
+   plastic data points per material:            0
+
+   orientations:            0
+   amplitudes:            3
+   data points in all amplitudes:            3
+   print requests:            3
+   transformations:            0
+   property cards:            0
+
+ *ERROR reading *NODE. Card image:
+        472,-550,-1.477928890381008E-12,810
+
+ *ERROR reading *ELEMENT: node         1967
+        does not exist
+ *ERROR reading *ELEMENT. Card image:
+        10337,1967,3043,1968,872
+
+ *WARNING reading *NSET/ELSET: value          556
+          in set BARBELL_LOAD > nk
+ *WARNING reading *NSET/ELSET: value          946
+          in set BARBELL_LOAD > nk
+ *WARNING reading *NSET/ELSET: value         1927
+          in set BARBELL_LOAD > nk
+ *WARNING reading *NSET/ELSET: value         2020
+          in set BARBELL_LOAD > nk
+ *WARNING reading *NSET/ELSET: value         2892
+          in set BARBELL_LOAD > nk
+ *WARNING reading *NSET/ELSET: value         2919
+          in set BARBELL_LOAD > nk
+ *WARNING reading *NSET/ELSET: value         4035
+          in set BARBELL_LOAD > nk
+ *WARNING reading *NSET/ELSET: value         4045
+          in set BARBELL_LOAD > nk
+ *WARNING reading *NSET/ELSET: value         1695
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1696
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1697
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1698
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1699
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1700
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1701
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1702
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1703
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1704
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1705
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1706
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1707
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1708
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1709
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1710
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1711
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1712
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1713
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1714
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1715
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1716
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1717
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1718
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1719
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1720
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1721
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1722
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1723
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1725
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1726
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1727
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1728
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1729
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1730
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1731
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1732
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1733
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1734
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1735
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1736
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1737
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1738
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1739
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1740
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1741
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1742
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1743
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1744
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1745
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1746
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1747
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1748
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1749
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1750
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1751
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1752
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1753
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1754
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         1755
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2045
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2046
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2047
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2048
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2049
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2050
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2051
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2052
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2053
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2054
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2055
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2056
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2057
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2058
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2059
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2060
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2061
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2062
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2063
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2064
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2065
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2066
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2067
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2068
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2069
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2070
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2071
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2072
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2073
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2074
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2075
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2076
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2077
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2078
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2079
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         2080
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3729
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3730
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3731
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3732
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3733
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3734
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3735
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3736
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3737
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3738
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3739
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3740
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3741
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3742
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3743
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3744
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3745
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3746
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3747
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3748
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3749
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3750
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3751
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3752
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3753
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3754
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3755
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3756
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3757
+          in set FIXED_BASE > nk
+ *WARNING reading *NSET/ELSET: value         3758
+          in set FIXED_BASE > nk
+
+ STEP            1
+
+ *ERROR reading *CLOAD: node          556
+        does not exist
+ *ERROR reading *CLOAD. Card image:
+        556,3,-61.291562499999998
+
+ *ERROR in calinput: at least one fatal
+        error message while reading the
+        input deck: CalculiX stops.
+

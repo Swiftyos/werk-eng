@@ -1,0 +1,441 @@
+{
+  "schema_version": 1,
+  "run_id": "20270101T102046205996Z-6cacd10b",
+  "run_type": "solver",
+  "adapter": "structural_analysis",
+  "adapter_version": "0.2.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2027-01-01T10:20:46.206967Z",
+  "started_at": "2027-01-01T10:20:46.206105Z",
+  "finished_at": "2027-01-01T10:20:47.050301Z",
+  "project": "power_rack",
+  "spine_sha256": "be19bbb9e4058b632cb6b6dc6cf1e2150d455d071faab742ba6129d0e7e25468",
+  "source_hashes": {
+    "scripts/power_rack.py": "b86057efa5d1df0d02d1275a9abf5430a45e39c7bbdd23223504b4b09caf4d68"
+  },
+  "command": [
+    "/Users/swifty/.local/bin/ccx",
+    "-i",
+    "case"
+  ],
+  "inputs": [
+    {
+      "path": "runs/20270101T102044040587Z-be4fac6e/stage/mesh.msh",
+      "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+      "media_type": "text/plain",
+      "role": "mesh-msh"
+    },
+    {
+      "path": "runs/20270101T102046205996Z-6cacd10b/stage/mesh.inc",
+      "sha256": "2c62921e599de1822b9aca1f498b953919ba412548cdac51e94184a8ef20a6a3",
+      "media_type": "text/plain",
+      "role": "calculix-mesh-include"
+    },
+    {
+      "path": "runs/20270101T102046205996Z-6cacd10b/stage/case.inp",
+      "sha256": "b91dd2cb48f038b7c0b33dc3ccd1fed8500d2261d8f593a7b0d954126c39735b",
+      "media_type": "text/plain",
+      "role": "calculix-inp"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20270101T102046205996Z-6cacd10b/calculix-report.json",
+      "sha256": "dfcf1d588856a64be13feda6a9ccf49ede3f61440f19d1ee0eff31f07b048847",
+      "media_type": "application/json",
+      "role": "solver-report"
+    },
+    {
+      "path": "runs/20270101T102046205996Z-6cacd10b/fea-field.json",
+      "sha256": "15454abd85db5dfc6c7662d5197cd06d14ed9b3bbfebd9afbb1e790f936f96d2",
+      "media_type": "application/json",
+      "role": "fea-field"
+    },
+    {
+      "path": "runs/20270101T102046205996Z-6cacd10b/stage/case.dat",
+      "sha256": "f2b86bef942301680925ce7099582729f138ab5dabbc05c50dc3f045937b2593",
+      "media_type": "text/plain",
+      "role": "calculix-dat"
+    },
+    {
+      "path": "runs/20270101T102046205996Z-6cacd10b/stage/case.frd",
+      "sha256": "888a433e2da100f293cf283363f5f5baef7d6d51998e75f8acab15158796521c",
+      "media_type": "text/plain",
+      "role": "calculix-frd"
+    }
+  ],
+  "metrics": {
+    "max_von_mises_stress": {
+      "value": 8.412393,
+      "unit": "MPa"
+    },
+    "safety_factor": {
+      "value": 29.718059,
+      "unit": "dimensionless"
+    },
+    "p99_von_mises_stress": {
+      "value": 5.4284,
+      "unit": "MPa"
+    },
+    "safety_factor_p99": {
+      "value": 46.054086,
+      "unit": "dimensionless"
+    },
+    "max_displacement": {
+      "value": 0.05871,
+      "unit": "mm"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "5c1dc8181eeb185d8b14ccc27123226f9925f485ab7eebaa12afc32c6fc9ef01",
+    "source_parameters": {
+      "analysis_type": "static",
+      "backend": "auto",
+      "case_label": "Spotter Bar 200 kg",
+      "density": {
+        "unit": "kg/m**3",
+        "value": 7850.0
+      },
+      "material_name": "ASTM A36 Structural Carbon Steel",
+      "mesh_artifact": {
+        "run_id": "20270101T102044040587Z-be4fac6e",
+        "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93"
+      },
+      "poissons_ratio": 0.26,
+      "preflight_strict": true,
+      "required_safety_factor": 3.0,
+      "static_case": {
+        "constraints": [
+          {
+            "dofs": [
+              1,
+              2,
+              3
+            ],
+            "label": "Floor anchor",
+            "node_set": "FLOOR_ANCHOR"
+          }
+        ],
+        "gravity": true,
+        "loads": [
+          {
+            "label": "Spotter bar 200 kg",
+            "mass_kg": 100.0,
+            "node_set": "SPOTTER_PAD"
+          }
+        ],
+        "node_sets": {
+          "FLOOR_ANCHOR": {
+            "at": 0.0,
+            "axis": "z",
+            "tolerance": 2.0,
+            "type": "plane"
+          },
+          "SPOTTER_PAD": {
+            "type": "box",
+            "x": [
+              -610.0,
+              -540.0
+            ],
+            "y": [
+              440.0,
+              560.0
+            ],
+            "z": [
+              845.0,
+              855.0
+            ]
+          },
+          "SQUAT_HOOK_CRADLE": {
+            "type": "box",
+            "x": [
+              -610.0,
+              -540.0
+            ],
+            "y": [
+              -45.0,
+              18.0
+            ],
+            "z": [
+              1355.0,
+              1365.0
+            ]
+          }
+        }
+      },
+      "thermal_conductivity": {
+        "unit": "W/(m*K)",
+        "value": 51.9
+      },
+      "yield_strength": {
+        "unit": "MPa",
+        "value": 250.0
+      },
+      "youngs_modulus": {
+        "unit": "MPa",
+        "value": 200000.0
+      }
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "This is Version 2.24",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "9e63571f7f4caf87aacd36a7618339c3b9c4d296416889edda8226589802e9ec",
+    "duration_seconds": 0.4161,
+    "analysis_type": "static",
+    "material_name": "ASTM A36 Structural Carbon Steel",
+    "required_safety_factor": 3.0,
+    "case_label": "Spotter Bar 200 kg",
+    "source_runs": [
+      {
+        "run_id": "20270101T102044040587Z-be4fac6e",
+        "adapter": "meshing",
+        "artifact": {
+          "path": "runs/20270101T102044040587Z-be4fac6e/stage/mesh.msh",
+          "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+          "role": "mesh-msh",
+          "media_type": "text/plain",
+          "run_id": "20270101T102044040587Z-be4fac6e",
+          "run_adapter": "meshing"
+        }
+      }
+    ],
+    "static_case": {
+      "node_sets": {
+        "FLOOR_ANCHOR": {
+          "node_count": 168
+        },
+        "SPOTTER_PAD": {
+          "node_count": 26
+        },
+        "SQUAT_HOOK_CRADLE": {
+          "node_count": 20
+        }
+      },
+      "constraints": [
+        {
+          "node_set": "FLOOR_ANCHOR",
+          "dofs": [
+            1,
+            2,
+            3
+          ],
+          "value": 0.0,
+          "label": "Floor anchor"
+        }
+      ],
+      "loads": [
+        {
+          "node_set": "SPOTTER_PAD",
+          "dof": 3,
+          "selected_node_count": 26,
+          "total_force_n": -980.665,
+          "per_node_force_n": -37.71788461538461,
+          "applied_force_total_n": -980.665,
+          "label": "Spotter bar 200 kg"
+        }
+      ],
+      "gravity_m_s2": [
+        0.0,
+        0.0,
+        -9.80665
+      ]
+    },
+    "preflight": {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "node_count": 6798,
+      "solid_element_count": 20827,
+      "connected_components": 1,
+      "mesh_bbox_mm": {
+        "x": [
+          -611.0,
+          -539.0
+        ],
+        "y": [
+          -55.0,
+          1000.0
+        ],
+        "z": [
+          0.0,
+          2150.0
+        ]
+      },
+      "node_sets": {
+        "FLOOR_ANCHOR": {
+          "node_count": 168,
+          "centroid_mm": [
+            -575.0,
+            500.0,
+            0.0
+          ],
+          "bbox_mm": {
+            "x": [
+              -605.0,
+              -545.0
+            ],
+            "y": [
+              0.0,
+              1000.0
+            ],
+            "z": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "SPOTTER_PAD": {
+          "node_count": 26,
+          "centroid_mm": [
+            -575.0,
+            500.0,
+            847.75
+          ],
+          "bbox_mm": {
+            "x": [
+              -590.0,
+              -560.0
+            ],
+            "y": [
+              449.0909,
+              550.9091
+            ],
+            "z": [
+              845.5,
+              850.0
+            ]
+          }
+        },
+        "SQUAT_HOOK_CRADLE": {
+          "node_count": 20,
+          "centroid_mm": [
+            -575.0,
+            -14.0,
+            1360.0
+          ],
+          "bbox_mm": {
+            "x": [
+              -605.0,
+              -545.0
+            ],
+            "y": [
+              -40.0,
+              12.0
+            ],
+            "z": [
+              1360.0,
+              1360.0
+            ]
+          }
+        }
+      }
+    },
+    "spatial_summary": {
+      "case_label": "Spotter Bar 200 kg",
+      "analysis_type": "static",
+      "material_name": "ASTM A36 Structural Carbon Steel",
+      "yield_strength_mpa": 250.0,
+      "peak_stress_mpa": 6.8981,
+      "p99_stress_mpa": 5.4284,
+      "singularity_ratio": 1.2708,
+      "safety_factor": 36.2416,
+      "safety_factor_p99": 46.0541,
+      "required_safety_factor": 3.0,
+      "passed_margin": true,
+      "max_displacement_mm": 0.05871,
+      "peak_stress_node_id": 2801,
+      "peak_stress_location_mm": [
+        -575.0,
+        500.0,
+        850.0
+      ],
+      "max_displacement_node_id": 6615,
+      "max_displacement_location_mm": [
+        -585.5,
+        500.0,
+        823.587
+      ],
+      "applied_force_n": [
+        0.0,
+        0.0,
+        -980.665
+      ],
+      "reaction_force_n": null,
+      "equilibrium_error_pct": null,
+      "top_hotspots": [
+        {
+          "node_id": 2801,
+          "location_mm": [
+            -575.0,
+            500.0,
+            850.0
+          ],
+          "von_mises_mpa": 6.8981,
+          "safety_factor": 36.2416
+        },
+        {
+          "node_id": 3211,
+          "location_mm": [
+            -579.202,
+            920.0,
+            748.553
+          ],
+          "von_mises_mpa": 4.7235,
+          "safety_factor": 52.927
+        },
+        {
+          "node_id": 4584,
+          "location_mm": [
+            -567.608,
+            80.0,
+            743.404
+          ],
+          "von_mises_mpa": 4.209,
+          "safety_factor": 59.3965
+        },
+        {
+          "node_id": 2923,
+          "location_mm": [
+            -575.0,
+            678.182,
+            775.0
+          ],
+          "von_mises_mpa": 2.9957,
+          "safety_factor": 83.4516
+        },
+        {
+          "node_id": 2943,
+          "location_mm": [
+            -575.0,
+            321.818,
+            775.0
+          ],
+          "von_mises_mpa": 2.8851,
+          "safety_factor": 86.6531
+        }
+      ],
+      "node_count": 6798,
+      "solid_element_count": 20827,
+      "mesh_bbox_mm": {
+        "x": [
+          -611.0,
+          -539.0
+        ],
+        "y": [
+          -55.0,
+          1000.0
+        ],
+        "z": [
+          0.0,
+          2150.0
+        ]
+      },
+      "strength_used_pct": 2.76
+    }
+  }
+}

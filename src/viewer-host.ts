@@ -44,6 +44,7 @@ interface SpinePartMeta {
   description?: string;
   partNumber?: string;
   material?: string;
+  finish?: string;
   color?: string;
   parameters?: SpineParam[];
   ports?: SpinePort[];
@@ -75,6 +76,7 @@ interface ParsedSpine {
   defaultLengthUnit?: string;
   defaultMaterial?: ResolvedMaterial;
   materialCatalog?: Record<string, ResolvedMaterial>;
+  finishes?: Record<string, string>;
   parts: Record<string, SpinePartMeta>;
   joints?: SpineJointMeta[];
 }
@@ -377,6 +379,7 @@ function parseSpineSqlite(dbPath: string): ParsedSpine {
         if (typeof payload.description === 'string' && payload.description.trim()) entry.description = payload.description.trim();
         const mat = meta.material ?? params.material;
         if (typeof mat === 'string' && mat.trim()) entry.material = mat.trim();
+        if (typeof meta.finish === 'string' && meta.finish.trim()) entry.finish = meta.finish.trim();
         const col = meta.color ?? params.color;
         if (typeof col === 'string' && col.trim()) entry.color = col.trim();
         const pn = meta.part_number ?? meta.partNumber ?? params.part_number;
@@ -588,6 +591,8 @@ function parseSpineYaml(spinePath: string): ParsedSpine {
     if (section === 'meta' && indent > sectionIndent) {
       const matMatch = line.match(/^\s+material:\s*(.+)$/);
       if (matMatch) current.material = stripYamlQuotes(matMatch[1]);
+      const finishMatch = line.match(/^\s+finish:\s*(.+)$/);
+      if (finishMatch) current.finish = stripYamlQuotes(finishMatch[1]);
       const colorMatch = line.match(/^\s+color:\s*(.+)$/);
       if (colorMatch) current.color = stripYamlQuotes(colorMatch[1]);
       const pnMatch = line.match(/^\s+part_number:\s*(.+)$/);
@@ -1266,6 +1271,23 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     const simProjectRoot = spinePath
       ? (spinePath.endsWith('.db') ? path.dirname(path.dirname(spinePath)) : path.dirname(spinePath))
       : path.dirname(gltfPath);
+    // Viewer-only data, kept out of the engineering revision and FEA inputs.
+    const finishFile = path.parse(gltfPath).name + '.finishes.json';
+    for (const dir of new Set([path.dirname(gltfPath), simProjectRoot])) {
+      const file = path.join(dir, finishFile);
+      if (!fs.existsSync(file)) continue;
+      try {
+        const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (!rules || typeof rules !== 'object' || Array.isArray(rules) ||
+            !Object.values(rules).every(value => typeof value === 'string')) {
+          throw new Error('Expected a map from part IDs or prefixes to finish names');
+        }
+        spine.finishes = rules;
+        break;
+      } catch (error) {
+        ctx.log.warn('Invalid visual finishes', {file, error: String(error)});
+      }
+    }
     let firstPartMat = Object.values(spine.parts).find(p => p.material)?.material;
     if (!firstPartMat && spinePath?.endsWith('.db')) {
       const yamlFallback = path.join(simProjectRoot, 'spine.yaml');

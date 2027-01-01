@@ -1,0 +1,442 @@
+{
+  "schema_version": 1,
+  "run_id": "20270101T102041741876Z-76fb64bc",
+  "run_type": "solver",
+  "adapter": "structural_analysis",
+  "adapter_version": "0.2.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2027-01-01T10:20:41.742756Z",
+  "started_at": "2027-01-01T10:20:41.741963Z",
+  "finished_at": "2027-01-01T10:20:42.594224Z",
+  "project": "power_rack",
+  "spine_sha256": "be19bbb9e4058b632cb6b6dc6cf1e2150d455d071faab742ba6129d0e7e25468",
+  "source_hashes": {
+    "scripts/power_rack.py": "b86057efa5d1df0d02d1275a9abf5430a45e39c7bbdd23223504b4b09caf4d68"
+  },
+  "command": [
+    "/Users/swifty/.local/bin/ccx",
+    "-i",
+    "case"
+  ],
+  "inputs": [
+    {
+      "path": "runs/20270101T102040435551Z-de2fb47a/stage/mesh.msh",
+      "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+      "media_type": "text/plain",
+      "role": "mesh-msh"
+    },
+    {
+      "path": "runs/20270101T102041741876Z-76fb64bc/stage/mesh.inc",
+      "sha256": "2c62921e599de1822b9aca1f498b953919ba412548cdac51e94184a8ef20a6a3",
+      "media_type": "text/plain",
+      "role": "calculix-mesh-include"
+    },
+    {
+      "path": "runs/20270101T102041741876Z-76fb64bc/stage/case.inp",
+      "sha256": "3af218abf1b39b34047b5bd5076529826c317f143f914ee1969b09b57b4bb651",
+      "media_type": "text/plain",
+      "role": "calculix-inp"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20270101T102041741876Z-76fb64bc/calculix-report.json",
+      "sha256": "f738d026175d4736a60b77e28b3f5eaa846303ac683566973f658de37d128fc0",
+      "media_type": "application/json",
+      "role": "solver-report"
+    },
+    {
+      "path": "runs/20270101T102041741876Z-76fb64bc/fea-field.json",
+      "sha256": "e9d6214ac244430b1becc44c6a674c7f634d31a0897b81e3af7a3d7e13227488",
+      "media_type": "application/json",
+      "role": "fea-field"
+    },
+    {
+      "path": "runs/20270101T102041741876Z-76fb64bc/stage/case.dat",
+      "sha256": "cab528f20656905122ee102712138b7e64671305162153d7f888c5064dd3c109",
+      "media_type": "text/plain",
+      "role": "calculix-dat"
+    },
+    {
+      "path": "runs/20270101T102041741876Z-76fb64bc/stage/case.frd",
+      "sha256": "6b37ee0c7e2a71a596bed1e7101affcd13d761c345d71915a8d26ceeb989a054",
+      "media_type": "text/plain",
+      "role": "calculix-frd"
+    }
+  ],
+  "metrics": {
+    "max_von_mises_stress": {
+      "value": 136.821339,
+      "unit": "MPa"
+    },
+    "safety_factor": {
+      "value": 1.8272,
+      "unit": "dimensionless"
+    },
+    "p99_von_mises_stress": {
+      "value": 90.6663,
+      "unit": "MPa"
+    },
+    "safety_factor_p99": {
+      "value": 2.757364,
+      "unit": "dimensionless"
+    },
+    "max_displacement": {
+      "value": 0.963946,
+      "unit": "mm"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "5c1dc8181eeb185d8b14ccc27123226f9925f485ab7eebaa12afc32c6fc9ef01",
+    "source_parameters": {
+      "analysis_type": "static",
+      "backend": "auto",
+      "case_label": "Barbell Drop 200 kg (160 cm)",
+      "density": {
+        "unit": "kg/m**3",
+        "value": 7850.0
+      },
+      "material_name": "ASTM A36 Structural Carbon Steel",
+      "mesh_artifact": {
+        "run_id": "20270101T102040435551Z-de2fb47a",
+        "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93"
+      },
+      "num_modes": 5,
+      "poissons_ratio": 0.26,
+      "preflight_strict": true,
+      "required_safety_factor": 2.0,
+      "static_case": {
+        "constraints": [
+          {
+            "dofs": [
+              1,
+              2,
+              3
+            ],
+            "label": "Floor anchor",
+            "node_set": "FLOOR_ANCHOR"
+          }
+        ],
+        "gravity": true,
+        "loads": [
+          {
+            "label": "200 kg drop from 160 cm (17.1x impact)",
+            "mass_kg": 1713.9,
+            "node_set": "SPOTTER_PAD"
+          }
+        ],
+        "node_sets": {
+          "FLOOR_ANCHOR": {
+            "at": 0.0,
+            "axis": "z",
+            "tolerance": 2.0,
+            "type": "plane"
+          },
+          "SPOTTER_PAD": {
+            "type": "box",
+            "x": [
+              -610.0,
+              -540.0
+            ],
+            "y": [
+              440.0,
+              560.0
+            ],
+            "z": [
+              845.0,
+              855.0
+            ]
+          },
+          "SQUAT_HOOK_CRADLE": {
+            "type": "box",
+            "x": [
+              -610.0,
+              -540.0
+            ],
+            "y": [
+              -45.0,
+              18.0
+            ],
+            "z": [
+              1355.0,
+              1365.0
+            ]
+          }
+        }
+      },
+      "thermal_conductivity": {
+        "unit": "W/(m*K)",
+        "value": 51.9
+      },
+      "yield_strength": {
+        "unit": "MPa",
+        "value": 250.0
+      },
+      "youngs_modulus": {
+        "unit": "MPa",
+        "value": 200000.0
+      }
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "This is Version 2.24",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "a45429eb5ac82688f878f0a91f0b851961ef5cf5b0e5f96d0b501761b57fc9fa",
+    "duration_seconds": 0.4211,
+    "analysis_type": "static",
+    "material_name": "ASTM A36 Structural Carbon Steel",
+    "required_safety_factor": 2.0,
+    "case_label": "Barbell Drop 200 kg (160 cm)",
+    "source_runs": [
+      {
+        "run_id": "20270101T102040435551Z-de2fb47a",
+        "adapter": "meshing",
+        "artifact": {
+          "path": "runs/20270101T102040435551Z-de2fb47a/stage/mesh.msh",
+          "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+          "role": "mesh-msh",
+          "media_type": "text/plain",
+          "run_id": "20270101T102040435551Z-de2fb47a",
+          "run_adapter": "meshing"
+        }
+      }
+    ],
+    "static_case": {
+      "node_sets": {
+        "FLOOR_ANCHOR": {
+          "node_count": 168
+        },
+        "SPOTTER_PAD": {
+          "node_count": 26
+        },
+        "SQUAT_HOOK_CRADLE": {
+          "node_count": 20
+        }
+      },
+      "constraints": [
+        {
+          "node_set": "FLOOR_ANCHOR",
+          "dofs": [
+            1,
+            2,
+            3
+          ],
+          "value": 0.0,
+          "label": "Floor anchor"
+        }
+      ],
+      "loads": [
+        {
+          "node_set": "SPOTTER_PAD",
+          "dof": 3,
+          "selected_node_count": 26,
+          "total_force_n": -16807.617435,
+          "per_node_force_n": -646.4468244230769,
+          "applied_force_total_n": -16807.617435,
+          "label": "200 kg drop from 160 cm (17.1x impact)"
+        }
+      ],
+      "gravity_m_s2": [
+        0.0,
+        0.0,
+        -9.80665
+      ]
+    },
+    "preflight": {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "node_count": 6798,
+      "solid_element_count": 20827,
+      "connected_components": 1,
+      "mesh_bbox_mm": {
+        "x": [
+          -611.0,
+          -539.0
+        ],
+        "y": [
+          -55.0,
+          1000.0
+        ],
+        "z": [
+          0.0,
+          2150.0
+        ]
+      },
+      "node_sets": {
+        "FLOOR_ANCHOR": {
+          "node_count": 168,
+          "centroid_mm": [
+            -575.0,
+            500.0,
+            0.0
+          ],
+          "bbox_mm": {
+            "x": [
+              -605.0,
+              -545.0
+            ],
+            "y": [
+              0.0,
+              1000.0
+            ],
+            "z": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "SPOTTER_PAD": {
+          "node_count": 26,
+          "centroid_mm": [
+            -575.0,
+            500.0,
+            847.75
+          ],
+          "bbox_mm": {
+            "x": [
+              -590.0,
+              -560.0
+            ],
+            "y": [
+              449.0909,
+              550.9091
+            ],
+            "z": [
+              845.5,
+              850.0
+            ]
+          }
+        },
+        "SQUAT_HOOK_CRADLE": {
+          "node_count": 20,
+          "centroid_mm": [
+            -575.0,
+            -14.0,
+            1360.0
+          ],
+          "bbox_mm": {
+            "x": [
+              -605.0,
+              -545.0
+            ],
+            "y": [
+              -40.0,
+              12.0
+            ],
+            "z": [
+              1360.0,
+              1360.0
+            ]
+          }
+        }
+      }
+    },
+    "spatial_summary": {
+      "case_label": "Barbell Drop 200 kg (160 cm)",
+      "analysis_type": "static",
+      "material_name": "ASTM A36 Structural Carbon Steel",
+      "yield_strength_mpa": 250.0,
+      "peak_stress_mpa": 115.4572,
+      "p99_stress_mpa": 90.6663,
+      "singularity_ratio": 1.2734,
+      "safety_factor": 2.1653,
+      "safety_factor_p99": 2.7574,
+      "required_safety_factor": 2.0,
+      "passed_margin": true,
+      "max_displacement_mm": 0.963947,
+      "peak_stress_node_id": 2801,
+      "peak_stress_location_mm": [
+        -575.0,
+        500.0,
+        850.0
+      ],
+      "max_displacement_node_id": 6615,
+      "max_displacement_location_mm": [
+        -585.5,
+        500.0,
+        823.587
+      ],
+      "applied_force_n": [
+        0.0,
+        0.0,
+        -16807.617
+      ],
+      "reaction_force_n": null,
+      "equilibrium_error_pct": null,
+      "top_hotspots": [
+        {
+          "node_id": 2801,
+          "location_mm": [
+            -575.0,
+            500.0,
+            850.0
+          ],
+          "von_mises_mpa": 115.4572,
+          "safety_factor": 2.1653
+        },
+        {
+          "node_id": 3211,
+          "location_mm": [
+            -579.202,
+            920.0,
+            748.553
+          ],
+          "von_mises_mpa": 75.4362,
+          "safety_factor": 3.3141
+        },
+        {
+          "node_id": 4584,
+          "location_mm": [
+            -567.608,
+            80.0,
+            743.404
+          ],
+          "von_mises_mpa": 66.2829,
+          "safety_factor": 3.7717
+        },
+        {
+          "node_id": 2923,
+          "location_mm": [
+            -575.0,
+            678.182,
+            775.0
+          ],
+          "von_mises_mpa": 49.4059,
+          "safety_factor": 5.0601
+        },
+        {
+          "node_id": 2943,
+          "location_mm": [
+            -575.0,
+            321.818,
+            775.0
+          ],
+          "von_mises_mpa": 47.6574,
+          "safety_factor": 5.2458
+        }
+      ],
+      "node_count": 6798,
+      "solid_element_count": 20827,
+      "mesh_bbox_mm": {
+        "x": [
+          -611.0,
+          -539.0
+        ],
+        "y": [
+          -55.0,
+          1000.0
+        ],
+        "z": [
+          0.0,
+          2150.0
+        ]
+      },
+      "strength_used_pct": 46.18
+    }
+  }
+}

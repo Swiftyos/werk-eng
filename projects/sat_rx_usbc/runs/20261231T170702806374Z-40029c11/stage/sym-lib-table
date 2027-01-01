@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "sat_rx_usbc_sym")(type "KiCad")(uri "${KIPRJMOD}/sat_rx_usbc_sym.kicad_sym")(options "")(descr ""))
+)

@@ -4,7 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { buildExplodePlan, evaluateExplode } from "./explode.js";
 import { fieldColorHex, marginStepFor, NEUTRAL_PART_COLOR, normalizeFieldValue, sampleRampRgb, } from "./field.js";
-import { isGenericDefaultMaterial, upgradeMeshMaterial } from "./materials.js";
+import { isGenericDefaultMaterial, matchFinish, resolveEngineeringMaterial, upgradeMeshMaterial, visualFinish } from "./materials.js";
 import { ensureCleanCadNormals } from "./normals.js";
 import { hashPartSeed, updateSurfaceContext, } from "./surface-shader.js";
 import { nearestPartHit } from "./picking.js";
@@ -223,11 +223,11 @@ export class CadViewport {
         return this.setSceneObject(group, meta);
     }
     /** Load a compiled glTF 2.0 / GLB artifact URL into the viewport. */
-    async loadGltf(url, explicitParts) {
+    async loadGltf(url, explicitParts, catalog, finishes) {
         const loader = new GLTFLoader();
         const gltf = await loader.loadAsync(url);
         restoreZUpFromGltf(gltf.scene, gltf.asset.extras);
-        return this.setSceneObject(gltf.scene, explicitParts);
+        return this.setSceneObject(gltf.scene, explicitParts, catalog, finishes);
     }
     /** Update material appearances for already-mounted parts (e.g. from spine.yaml metadata). */
     applyPartMaterials(overrides) {
@@ -241,7 +241,7 @@ export class CadViewport {
             const nextMaterialName = override.material ?? part.meta.material;
             const surfaceCtx = this.buildSurfaceContext(override.id, part.meta.bounds);
             for (const [mesh, currentOrig] of [...part.originalMaterials.entries()]) {
-                const upgraded = upgradeMeshMaterial(currentOrig, nextMaterialName, override.color, surfaceCtx);
+                const upgraded = upgradeMeshMaterial(currentOrig, nextMaterialName, override.color, surfaceCtx, part.meta.finish);
                 if (upgraded !== currentOrig) {
                     const prevList = Array.isArray(currentOrig)
                         ? currentOrig
@@ -271,12 +271,17 @@ export class CadViewport {
         return this.getParts();
     }
     /** Mount an existing Three.js Object3D tree as the active assembly. */
-    setSceneObject(root, explicitParts) {
+    setSceneObject(root, explicitParts, catalog, finishes) {
         this.clearModel();
         const metaById = new Map();
         for (const m of explicitParts ?? [])
             metaById.set(m.id, m);
         const discovered = discoverSceneParts(root);
+        // One CAD source can export many named components. Never use the first
+        // material of a mixed assembly (or a simulation default) as a blanket finish.
+        const sources = (explicitParts ?? []).filter(p => p.kind !== "assembly");
+        const inherited = sources.length === 1 && (sources[0].material || sources[0].finish) &&
+            !discovered.some(p => p.id === sources[0].id) ? sources[0] : undefined;
         const rootBox = new THREE.Box3().setFromObject(root);
         if (!rootBox.isEmpty()) {
             const sz = rootBox.getSize(new THREE.Vector3());
@@ -306,7 +311,10 @@ export class CadViewport {
                 ? discoveredObj.userData.material
                 : undefined;
             let resolvedMaterialName = override?.material ?? nodeUserMaterial;
-            let derivedColor = override?.color;
+            const partFinish = matchFinish(id, finishes) ?? visualFinish(override?.finish) ??
+                visualFinish(discoveredObj.userData?.finish);
+            let appliedFinish;
+            let derivedColor;
             const originalMaterials = new Map();
             const edgeLines = [];
             wrapper.traverse((node) => {
@@ -323,12 +331,21 @@ export class CadViewport {
                 const gltfMatName = firstMat?.name && firstMat.name !== "EngineeringDefault"
                     ? firstMat.name
                     : undefined;
-                const meshMatName = resolvedMaterialName ?? gltfMatName;
-                if (!resolvedMaterialName && gltfMatName) {
-                    resolvedMaterialName = gltfMatName;
-                }
+                const componentLabel = gltfMatName === node.name || gltfMatName === id;
+                const generic = !Array.isArray(node.material) && isGenericDefaultMaterial(firstMat);
+                const fallback = !override && !nodeUserMaterial && generic &&
+                    (!gltfMatName || componentLabel || gltfMatName === "default") ? inherited : undefined;
+                // Component names such as "plate" are not material names (PLA).
+                const declared = override?.material ?? nodeUserMaterial ?? fallback?.material;
+                const meshMatName = declared ?? (componentLabel ? undefined : gltfMatName);
+                resolvedMaterialName ??= meshMatName;
+                const label = catalog?.[meshMatName?.toLowerCase()]?.label;
+                const engineeringName = label && !resolveEngineeringMaterial(meshMatName) ? label : meshMatName;
                 const surfaceCtx = this.buildSurfaceContext(id, partBounds);
-                const upgraded = upgradeMeshMaterial(node.material, meshMatName, override?.color, surfaceCtx);
+                const finish = partFinish ?? visualFinish(node.userData?.finish) ??
+                    visualFinish(firstMat?.userData?.finish) ?? visualFinish(fallback?.finish);
+                const upgraded = upgradeMeshMaterial(node.material, engineeringName, override?.color ?? fallback?.color, surfaceCtx, finish);
+                if (upgraded !== node.material && finish) appliedFinish ??= finish;
                 updateSurfaceContext(upgraded, surfaceCtx);
                 if (upgraded !== node.material) {
                     const prevList = Array.isArray(node.material)
@@ -367,6 +384,7 @@ export class CadViewport {
                 id,
                 name: override?.name ?? id,
                 material: resolvedMaterialName,
+                finish: appliedFinish,
                 color: derivedColor || tintColor,
                 parentId: override?.parentId ?? null,
                 bounds: partBounds,

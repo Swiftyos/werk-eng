@@ -62,12 +62,7 @@ def _dispatch(req: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError("Missing required 'pcb_path'")
             return svc.eda_route(
                 pcb_path,
-                nets=req.get("nets"),
-                grid_mm=float(req.get("grid_mm", 0.5)),
-                trace_width_mm=float(req.get("trace_width_mm", 0.25)),
-                clearance_mm=float(req.get("clearance_mm", 0.2)),
-                via_drill_mm=float(req.get("via_drill_mm", 0.3)),
-                via_size_mm=float(req.get("via_size_mm", 0.6)),
+                add_pours=bool(req.get("add_pours", True)),
                 verify=bool(req.get("verify", True)),
                 max_diagnostics=int(req.get("max_diagnostics") or 25),
             )

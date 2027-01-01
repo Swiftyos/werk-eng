@@ -1,0 +1,54 @@
+{
+  "adapter": "mdo",
+  "method": "sobol",
+  "sample_count": 64,
+  "feasible_count": 64,
+  "pareto_front_size": 6,
+  "sensitivity": {
+    "tube_width": {
+      "S1": 0.356978,
+      "ST": 0.352574
+    },
+    "wall_thickness": {
+      "S1": 0.568665,
+      "ST": 0.540062
+    },
+    "spotter_height": {
+      "S1": 0.011987,
+      "ST": 0.001953
+    },
+    "spotter_wall": {
+      "S1": 0.0,
+      "ST": 0.004338
+    }
+  },
+  "best_design": {
+    "sample_id": 28,
+    "variables": {
+      "tube_width": 50.480474,
+      "wall_thickness": 2.106096,
+      "spotter_height": 47.475487,
+      "spotter_wall": 4.328136
+    },
+    "objectives": {
+      "rack_mass_kg": 63.922111,
+      "spotter_stress_200kg_mpa": 21.378813
+    },
+    "metrics": {
+      "A_tube": 407.524401,
+      "A_spot": 554.515994,
+      "L_span": 849.519526,
+      "rack_mass_kg": 63.922111,
+      "I_spot": 144227.54803,
+      "S_spot": 6075.874423,
+      "spotter_stress_200kg_mpa": 21.378813,
+      "safety_factor_200kg": 11.69382,
+      "spotter_deflection_mm": 0.197955,
+      "I_up": 159241.248794,
+      "buckling_factor": 138.68124
+    },
+    "feasible": true,
+    "pareto_rank": 1,
+    "crowding_distance": 1000000.0
+  }
+}

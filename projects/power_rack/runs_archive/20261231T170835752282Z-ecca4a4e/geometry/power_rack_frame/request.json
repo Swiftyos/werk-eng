@@ -1,0 +1,49 @@
+{
+  "request_path": "/Users/swifty/dev/werk-eng/projects/power_rack/runs/20261231T170835752282Z-ecca4a4e/geometry/power_rack_frame/request.json",
+  "operation": "build",
+  "script": "/Users/swifty/dev/werk-eng/projects/power_rack/scripts/power_rack.py",
+  "entrypoint": "build",
+  "parameters": {
+    "tube_width": {
+      "value": 50.0,
+      "unit": "mm"
+    },
+    "wall_thickness": {
+      "value": 2.0,
+      "unit": "mm"
+    },
+    "spotter_height": {
+      "value": 40.0,
+      "unit": "mm"
+    },
+    "spotter_wall": {
+      "value": 2.0,
+      "unit": "mm"
+    },
+    "rack_height": {
+      "value": 2150.0,
+      "unit": "mm"
+    },
+    "rack_depth": {
+      "value": 900.0,
+      "unit": "mm"
+    },
+    "frame_half_x": {
+      "value": 575.0,
+      "unit": "mm"
+    },
+    "spotter_z": {
+      "value": 850.0,
+      "unit": "mm"
+    }
+  },
+  "args": {},
+  "length_unit": "mm",
+  "mesh_relative_tolerance": 0.0001,
+  "mesh_angular_tolerance": 0.05,
+  "mesh_quality": "finest",
+  "step_path": "/Users/swifty/dev/werk-eng/projects/power_rack/runs/20261231T170835752282Z-ecca4a4e/geometry/power_rack_frame/power_rack_frame.step",
+  "mesh_path": "/Users/swifty/dev/werk-eng/projects/power_rack/runs/20261231T170835752282Z-ecca4a4e/geometry/power_rack_frame/power_rack_frame.mesh.json",
+  "node_id": "power_rack_frame",
+  "timeout_seconds": 120
+}

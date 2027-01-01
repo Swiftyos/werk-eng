@@ -7,6 +7,12 @@ description: Run CalculiX 2.24 structural, buckling, and impact-drop FEA simulat
 
 Run verified 3D finite-element simulations with **CalculiX 2.24** (`engbench_fea_preflight`, `engbench_fea_run`, `engbench_fea_sweep`, or `EngineeringService.fea_run` / `fea_sweep`) and publish clean, curated simulation tabs to the **3D Build** viewer.
 
+## Fit and load-case gate
+
+- For connectors and other moving interfaces, check unloaded insertion, seated clearance and removal in the assembled CAD first (see the PCB skill). Preserve these interfaces in the analysis model. Never fuse a detachable plug to a wall to make a single solid. If the workflow cannot model contact, use an explicitly justified component load case and state its limitations.
+- For mating loads, use documented force, torque and cable lever arm, real supports and load paths. Check units, surface selections, reactions and local mesh convergence at cutouts. Compare **relative** displacement along the clearance direction with the worst-case available gap. A stress pass alone does not establish mateability.
+- Tie each result to the source geometry revision, mesh, materials, constraints, loads and run ID. After a geometry or support change, reselect faces, remesh and rerun affected cases before reporting current margins. Otherwise label prior runs historical, even if still featured in the viewer.
+
 ## Step 1: Prepare a Single-Solid Watertight FEA Geometry
 
 CalculiX structural solves require a connected, watertight solid for the load path being analyzed:

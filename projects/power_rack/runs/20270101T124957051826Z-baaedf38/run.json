@@ -1,0 +1,447 @@
+{
+  "schema_version": 1,
+  "run_id": "20270101T124957051826Z-baaedf38",
+  "run_type": "solver",
+  "adapter": "structural_analysis",
+  "adapter_version": "0.2.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2027-01-01T12:49:57.052802Z",
+  "started_at": "2027-01-01T12:49:57.051934Z",
+  "finished_at": "2027-01-01T12:49:57.923499Z",
+  "project": "power_rack",
+  "spine_sha256": "20f79162c07fa0e8f89c9647fb79d3b6823419674a30e0df6da8d430a5851577",
+  "source_hashes": {
+    "scripts/power_rack.py": "50390bd0913df885aaee20122c2a8719c86f5748573b36335926aa32b1b4e624"
+  },
+  "command": [
+    "/Users/swifty/.local/bin/ccx",
+    "-i",
+    "case"
+  ],
+  "inputs": [
+    {
+      "path": "runs/20270101T124953521864Z-06576a79/stage/mesh.msh",
+      "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+      "media_type": "text/plain",
+      "role": "mesh-msh"
+    },
+    {
+      "path": "runs/20270101T124957051826Z-baaedf38/stage/mesh.inc",
+      "sha256": "2c62921e599de1822b9aca1f498b953919ba412548cdac51e94184a8ef20a6a3",
+      "media_type": "text/plain",
+      "role": "calculix-mesh-include"
+    },
+    {
+      "path": "runs/20270101T124957051826Z-baaedf38/stage/case.inp",
+      "sha256": "84e556fb7b4bf91ea88ffc13d32f326b762e7bfed1bfe0391c39f38a259e5a97",
+      "media_type": "text/plain",
+      "role": "calculix-inp"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20270101T124957051826Z-baaedf38/calculix-report.json",
+      "sha256": "9d5e9a4df2eac1b4b5a3fe20eaf4d824d311ef191a5fec0df8a7bdbb26cc9101",
+      "media_type": "application/json",
+      "role": "solver-report"
+    },
+    {
+      "path": "runs/20270101T124957051826Z-baaedf38/fea-field.json",
+      "sha256": "804c0c8c3e91115d075679809d935f3b8fd29d2dffbc71fa383c755d34bae178",
+      "media_type": "application/json",
+      "role": "fea-field"
+    },
+    {
+      "path": "runs/20270101T124957051826Z-baaedf38/stage/case.dat",
+      "sha256": "7bf1006638ac34c4d850daa2bfabc11e5625829fc21ad865603f222904e9b3e2",
+      "media_type": "text/plain",
+      "role": "calculix-dat"
+    },
+    {
+      "path": "runs/20270101T124957051826Z-baaedf38/stage/case.frd",
+      "sha256": "bce12497fd0cdb20d0a68c79038dc508390c8c5bca3cc735c1fa1df17d543343",
+      "media_type": "text/plain",
+      "role": "calculix-frd"
+    }
+  ],
+  "metrics": {
+    "max_von_mises_stress": {
+      "value": 7.356268,
+      "unit": "MPa"
+    },
+    "safety_factor": {
+      "value": 43.092505,
+      "unit": "dimensionless"
+    },
+    "p99_von_mises_stress": {
+      "value": 3.0562,
+      "unit": "MPa"
+    },
+    "safety_factor_p99": {
+      "value": 103.723578,
+      "unit": "dimensionless"
+    },
+    "max_displacement": {
+      "value": 0.106993,
+      "unit": "mm"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "6d9c80607efed01f6942e6440eb87485a0890dcd54d6361df47ce7ab9bfcc8f0",
+    "source_parameters": {
+      "analysis_type": "static",
+      "backend": "auto",
+      "case_key": "squat-hook-200kg",
+      "case_label": "Squat Hook 200 kg",
+      "density": {
+        "unit": "kg/m**3",
+        "value": 7850.0
+      },
+      "featured": true,
+      "material_name": "Structural Steel Tubing (ASTM A500 Grade B)",
+      "mesh_artifact": {
+        "run_id": "20270101T124953521864Z-06576a79",
+        "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93"
+      },
+      "poissons_ratio": 0.3,
+      "preflight_strict": true,
+      "required_safety_factor": 3.0,
+      "static_case": {
+        "constraints": [
+          {
+            "dofs": [
+              1,
+              2,
+              3
+            ],
+            "label": "Floor anchor",
+            "node_set": "FLOOR_ANCHOR"
+          }
+        ],
+        "gravity": true,
+        "loads": [
+          {
+            "label": "Squat hook 200 kg",
+            "mass_kg": 100.0,
+            "node_set": "SQUAT_HOOK_CRADLE"
+          }
+        ],
+        "node_sets": {
+          "FLOOR_ANCHOR": {
+            "at": 0.0,
+            "axis": "z",
+            "tolerance": 2.0,
+            "type": "plane"
+          },
+          "SPOTTER_PAD": {
+            "type": "box",
+            "x": [
+              -610.0,
+              -540.0
+            ],
+            "y": [
+              440.0,
+              560.0
+            ],
+            "z": [
+              845.0,
+              855.0
+            ]
+          },
+          "SQUAT_HOOK_CRADLE": {
+            "type": "box",
+            "x": [
+              -610.0,
+              -540.0
+            ],
+            "y": [
+              -45.0,
+              18.0
+            ],
+            "z": [
+              1355.0,
+              1365.0
+            ]
+          }
+        }
+      },
+      "thermal_conductivity": {
+        "unit": "W/(m*K)",
+        "value": 50.0
+      },
+      "yield_strength": {
+        "unit": "MPa",
+        "value": 317.0
+      },
+      "youngs_modulus": {
+        "unit": "MPa",
+        "value": 200000.0
+      }
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "This is Version 2.24",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "7def9aca471661d04b64aded58ee1e9b0f41646679eae0cdbcfcd75de144a39e",
+    "duration_seconds": 0.4418,
+    "analysis_type": "static",
+    "material_name": "Structural Steel Tubing (ASTM A500 Grade B)",
+    "required_safety_factor": 3.0,
+    "featured": true,
+    "case_key": "squat-hook-200kg",
+    "case_label": "Squat Hook 200 kg",
+    "source_runs": [
+      {
+        "run_id": "20270101T124953521864Z-06576a79",
+        "adapter": "meshing",
+        "artifact": {
+          "path": "runs/20270101T124953521864Z-06576a79/stage/mesh.msh",
+          "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+          "role": "mesh-msh",
+          "media_type": "text/plain",
+          "run_id": "20270101T124953521864Z-06576a79",
+          "run_adapter": "meshing"
+        }
+      }
+    ],
+    "static_case": {
+      "node_sets": {
+        "FLOOR_ANCHOR": {
+          "node_count": 168
+        },
+        "SPOTTER_PAD": {
+          "node_count": 26
+        },
+        "SQUAT_HOOK_CRADLE": {
+          "node_count": 20
+        }
+      },
+      "constraints": [
+        {
+          "node_set": "FLOOR_ANCHOR",
+          "dofs": [
+            1,
+            2,
+            3
+          ],
+          "value": 0.0,
+          "label": "Floor anchor"
+        }
+      ],
+      "loads": [
+        {
+          "node_set": "SQUAT_HOOK_CRADLE",
+          "dof": 3,
+          "selected_node_count": 20,
+          "total_force_n": -980.665,
+          "per_node_force_n": -49.033249999999995,
+          "applied_force_total_n": -980.665,
+          "label": "Squat hook 200 kg"
+        }
+      ],
+      "gravity_m_s2": [
+        0.0,
+        0.0,
+        -9.80665
+      ]
+    },
+    "preflight": {
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "node_count": 6798,
+      "solid_element_count": 20827,
+      "connected_components": 1,
+      "mesh_bbox_mm": {
+        "x": [
+          -611.0,
+          -539.0
+        ],
+        "y": [
+          -55.0,
+          1000.0
+        ],
+        "z": [
+          0.0,
+          2150.0
+        ]
+      },
+      "node_sets": {
+        "FLOOR_ANCHOR": {
+          "node_count": 168,
+          "centroid_mm": [
+            -575.0,
+            500.0,
+            0.0
+          ],
+          "bbox_mm": {
+            "x": [
+              -605.0,
+              -545.0
+            ],
+            "y": [
+              0.0,
+              1000.0
+            ],
+            "z": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "SPOTTER_PAD": {
+          "node_count": 26,
+          "centroid_mm": [
+            -575.0,
+            500.0,
+            847.75
+          ],
+          "bbox_mm": {
+            "x": [
+              -590.0,
+              -560.0
+            ],
+            "y": [
+              449.0909,
+              550.9091
+            ],
+            "z": [
+              845.5,
+              850.0
+            ]
+          }
+        },
+        "SQUAT_HOOK_CRADLE": {
+          "node_count": 20,
+          "centroid_mm": [
+            -575.0,
+            -14.0,
+            1360.0
+          ],
+          "bbox_mm": {
+            "x": [
+              -605.0,
+              -545.0
+            ],
+            "y": [
+              -40.0,
+              12.0
+            ],
+            "z": [
+              1360.0,
+              1360.0
+            ]
+          }
+        }
+      }
+    },
+    "spatial_summary": {
+      "case_label": "Squat Hook 200 kg",
+      "case_key": "squat-hook-200kg",
+      "featured": true,
+      "analysis_type": "static",
+      "material_name": "Structural Steel Tubing (ASTM A500 Grade B)",
+      "yield_strength_mpa": 317.0,
+      "peak_stress_mpa": 3.7459,
+      "p99_stress_mpa": 3.0562,
+      "singularity_ratio": 1.2257,
+      "safety_factor": 84.6252,
+      "safety_factor_p99": 103.7233,
+      "required_safety_factor": 3.0,
+      "passed_margin": true,
+      "max_displacement_mm": 0.106994,
+      "peak_stress_node_id": 3408,
+      "peak_stress_location_mm": [
+        -574.424,
+        20.0,
+        1327.957
+      ],
+      "max_displacement_node_id": 21,
+      "max_displacement_location_mm": [
+        -545.0,
+        980.0,
+        2150.0
+      ],
+      "applied_force_n": [
+        0.0,
+        0.0,
+        -980.665
+      ],
+      "reaction_force_n": null,
+      "equilibrium_error_pct": null,
+      "top_hotspots": [
+        {
+          "node_id": 3408,
+          "location_mm": [
+            -574.424,
+            20.0,
+            1327.957
+          ],
+          "von_mises_mpa": 3.7459,
+          "safety_factor": 84.6252
+        },
+        {
+          "node_id": 3461,
+          "location_mm": [
+            -588.411,
+            20.0,
+            1051.382
+          ],
+          "von_mises_mpa": 3.3285,
+          "safety_factor": 95.2383
+        },
+        {
+          "node_id": 3362,
+          "location_mm": [
+            -585.498,
+            20.0,
+            850.177
+          ],
+          "von_mises_mpa": 2.995,
+          "safety_factor": 105.8447
+        },
+        {
+          "node_id": 5023,
+          "location_mm": [
+            -582.91,
+            22.5,
+            99.277
+          ],
+          "von_mises_mpa": 2.4124,
+          "safety_factor": 131.4048
+        },
+        {
+          "node_id": 3446,
+          "location_mm": [
+            -589.0,
+            20.0,
+            298.523
+          ],
+          "von_mises_mpa": 2.3208,
+          "safety_factor": 136.5926
+        }
+      ],
+      "node_count": 6798,
+      "solid_element_count": 20827,
+      "mesh_bbox_mm": {
+        "x": [
+          -611.0,
+          -539.0
+        ],
+        "y": [
+          -55.0,
+          1000.0
+        ],
+        "z": [
+          0.0,
+          2150.0
+        ]
+      },
+      "strength_used_pct": 1.18
+    }
+  }
+}

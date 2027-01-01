@@ -1,0 +1,278 @@
+{
+  "adapter": "structural_analysis",
+  "analysis_type": "static",
+  "material_name": "ASTM A36 Structural Carbon Steel",
+  "required_safety_factor": 3.0,
+  "case_label": "Squat Hook 200 kg",
+  "source_runs": [
+    {
+      "run_id": "20270101T102044040587Z-be4fac6e",
+      "adapter": "meshing",
+      "artifact": {
+        "path": "runs/20270101T102044040587Z-be4fac6e/stage/mesh.msh",
+        "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+        "role": "mesh-msh",
+        "media_type": "text/plain",
+        "run_id": "20270101T102044040587Z-be4fac6e",
+        "run_adapter": "meshing"
+      }
+    }
+  ],
+  "static_case": {
+    "node_sets": {
+      "FLOOR_ANCHOR": {
+        "node_count": 168
+      },
+      "SPOTTER_PAD": {
+        "node_count": 26
+      },
+      "SQUAT_HOOK_CRADLE": {
+        "node_count": 20
+      }
+    },
+    "constraints": [
+      {
+        "node_set": "FLOOR_ANCHOR",
+        "dofs": [
+          1,
+          2,
+          3
+        ],
+        "value": 0.0,
+        "label": "Floor anchor"
+      }
+    ],
+    "loads": [
+      {
+        "node_set": "SQUAT_HOOK_CRADLE",
+        "dof": 3,
+        "selected_node_count": 20,
+        "total_force_n": -980.665,
+        "per_node_force_n": -49.033249999999995,
+        "applied_force_total_n": -980.665,
+        "label": "Squat hook 200 kg"
+      }
+    ],
+    "gravity_m_s2": [
+      0.0,
+      0.0,
+      -9.80665
+    ]
+  },
+  "preflight": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "node_count": 6798,
+    "solid_element_count": 20827,
+    "connected_components": 1,
+    "mesh_bbox_mm": {
+      "x": [
+        -611.0,
+        -539.0
+      ],
+      "y": [
+        -55.0,
+        1000.0
+      ],
+      "z": [
+        0.0,
+        2150.0
+      ]
+    },
+    "node_sets": {
+      "FLOOR_ANCHOR": {
+        "node_count": 168,
+        "centroid_mm": [
+          -575.0,
+          500.0,
+          0.0
+        ],
+        "bbox_mm": {
+          "x": [
+            -605.0,
+            -545.0
+          ],
+          "y": [
+            0.0,
+            1000.0
+          ],
+          "z": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "SPOTTER_PAD": {
+        "node_count": 26,
+        "centroid_mm": [
+          -575.0,
+          500.0,
+          847.75
+        ],
+        "bbox_mm": {
+          "x": [
+            -590.0,
+            -560.0
+          ],
+          "y": [
+            449.0909,
+            550.9091
+          ],
+          "z": [
+            845.5,
+            850.0
+          ]
+        }
+      },
+      "SQUAT_HOOK_CRADLE": {
+        "node_count": 20,
+        "centroid_mm": [
+          -575.0,
+          -14.0,
+          1360.0
+        ],
+        "bbox_mm": {
+          "x": [
+            -605.0,
+            -545.0
+          ],
+          "y": [
+            -40.0,
+            12.0
+          ],
+          "z": [
+            1360.0,
+            1360.0
+          ]
+        }
+      }
+    }
+  },
+  "spatial_summary": {
+    "case_label": "Squat Hook 200 kg",
+    "analysis_type": "static",
+    "material_name": "ASTM A36 Structural Carbon Steel",
+    "yield_strength_mpa": 250.0,
+    "peak_stress_mpa": 3.8116,
+    "p99_stress_mpa": 3.0733,
+    "singularity_ratio": 1.2402,
+    "safety_factor": 65.5896,
+    "safety_factor_p99": 81.3452,
+    "required_safety_factor": 3.0,
+    "passed_margin": true,
+    "max_displacement_mm": 0.107942,
+    "peak_stress_node_id": 3408,
+    "peak_stress_location_mm": [
+      -574.424,
+      20.0,
+      1327.957
+    ],
+    "max_displacement_node_id": 21,
+    "max_displacement_location_mm": [
+      -545.0,
+      980.0,
+      2150.0
+    ],
+    "applied_force_n": [
+      0.0,
+      0.0,
+      -980.665
+    ],
+    "reaction_force_n": null,
+    "equilibrium_error_pct": null,
+    "top_hotspots": [
+      {
+        "node_id": 3408,
+        "location_mm": [
+          -574.424,
+          20.0,
+          1327.957
+        ],
+        "von_mises_mpa": 3.8116,
+        "safety_factor": 65.5896
+      },
+      {
+        "node_id": 3461,
+        "location_mm": [
+          -588.411,
+          20.0,
+          1051.382
+        ],
+        "von_mises_mpa": 3.3488,
+        "safety_factor": 74.6535
+      },
+      {
+        "node_id": 3362,
+        "location_mm": [
+          -585.498,
+          20.0,
+          850.177
+        ],
+        "von_mises_mpa": 3.0048,
+        "safety_factor": 83.1994
+      },
+      {
+        "node_id": 5023,
+        "location_mm": [
+          -582.91,
+          22.5,
+          99.277
+        ],
+        "von_mises_mpa": 2.4142,
+        "safety_factor": 103.5561
+      },
+      {
+        "node_id": 3446,
+        "location_mm": [
+          -589.0,
+          20.0,
+          298.523
+        ],
+        "von_mises_mpa": 2.3219,
+        "safety_factor": 107.6725
+      }
+    ],
+    "node_count": 6798,
+    "solid_element_count": 20827,
+    "mesh_bbox_mm": {
+      "x": [
+        -611.0,
+        -539.0
+      ],
+      "y": [
+        -55.0,
+        1000.0
+      ],
+      "z": [
+        0.0,
+        2150.0
+      ]
+    },
+    "strength_used_pct": 1.52
+  },
+  "parsed": {
+    "max_displacement_mm": 0.10794135863608421,
+    "max_von_mises_mpa": 7.666716317972057
+  },
+  "inputs": [
+    {
+      "path": "runs/20270101T102044040587Z-be4fac6e/stage/mesh.msh",
+      "sha256": "a124731ff726257030a8afa2f9d6e003ef84dd4a996dc6c48ba86ec125ebde93",
+      "media_type": "text/plain",
+      "role": "mesh-msh"
+    },
+    {
+      "path": "runs/20270101T102047068761Z-6d00e954/stage/mesh.inc",
+      "sha256": "2c62921e599de1822b9aca1f498b953919ba412548cdac51e94184a8ef20a6a3",
+      "media_type": "text/plain",
+      "role": "calculix-mesh-include"
+    },
+    {
+      "path": "runs/20270101T102047068761Z-6d00e954/stage/case.inp",
+      "sha256": "a100c7e18f0f8a9b28a9e71d7c94eebcc83bdc1672daf4b8dc7fecc927a034bb",
+      "media_type": "text/plain",
+      "role": "calculix-inp"
+    }
+  ]
+}

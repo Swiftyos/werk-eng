@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "run_id": "20261231T171421189126Z-0a8522ef",
+  "run_type": "solver",
+  "adapter": "rf_network",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2026-12-31T17:14:21.190048Z",
+  "started_at": "2026-12-31T17:14:21.189352Z",
+  "finished_at": "2026-12-31T17:14:21.335393Z",
+  "project": "sat_rx_usbc",
+  "spine_sha256": "2bba764d290f27e73f4e6a4de0b5cb89c182d54bfb17c6bc2c3061d5a78a1f6c",
+  "source_hashes": {},
+  "command": [
+    "python",
+    "-m",
+    "eng_core.adapters.rf_network_adapter"
+  ],
+  "inputs": [
+    {
+      "path": "runs/20261231T171421189126Z-0a8522ef/stage/rf-config.json",
+      "sha256": "39aaeb33a0d73d07f898a27f0a7a394699f945d1e357a8ce5538b91776dddb97",
+      "media_type": "application/json",
+      "role": "rf-config"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20261231T171421189126Z-0a8522ef/rf-network-report.json",
+      "sha256": "624a17de2037fec293d44ceb53751937df428109e5492c538d8d8b2133f24e91",
+      "media_type": "application/json",
+      "role": "solver-report"
+    }
+  ],
+  "metrics": {
+    "free_space_path_loss": {
+      "value": 155.6144,
+      "unit": "dB"
+    },
+    "eirp": {
+      "value": 43.0,
+      "unit": "dBm"
+    },
+    "received_power": {
+      "value": -108.6144,
+      "unit": "dBm"
+    },
+    "link_margin": {
+      "value": 11.3856,
+      "unit": "dB"
+    },
+    "cascade_gain": {
+      "value": 29.2,
+      "unit": "dB"
+    },
+    "cascade_noise_figure": {
+      "value": 0.8011,
+      "unit": "dB"
+    },
+    "noise_floor": {
+      "value": -111.4132,
+      "unit": "dBm"
+    },
+    "mds": {
+      "value": -103.4132,
+      "unit": "dBm"
+    },
+    "cascade_iip3": {
+      "value": -7.2118,
+      "unit": "dBm"
+    },
+    "sfdr": {
+      "value": 69.4676,
+      "unit": "dB"
+    },
+    "output_snr": {
+      "value": 2.7988,
+      "unit": "dB"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "63108634a0ac69417b24720aae8f6903d70316007ec92ff6ac46ae694de0b314",
+    "source_parameters": {
+      "backend": "auto",
+      "cascade": {
+        "bandwidth": {
+          "unit": "MHz",
+          "value": 1.5
+        },
+        "required_snr": {
+          "unit": "dB",
+          "value": 8.0
+        },
+        "stages": [
+          {
+            "gain_db": 19.0,
+            "iip3_dbm": 22.0,
+            "name": "SPF5189Z_LNA",
+            "nf_db": 0.65
+          },
+          {
+            "gain_db": -1.8,
+            "iip3_dbm": 40.0,
+            "name": "SAW_1694MHz",
+            "nf_db": 1.8
+          },
+          {
+            "gain_db": 12.0,
+            "iip3_dbm": 10.0,
+            "name": "RTL2832U_SDR",
+            "nf_db": 4.5
+          }
+        ],
+        "temperature": {
+          "unit": "K",
+          "value": 290.0
+        }
+      },
+      "link_budget": {
+        "distance": {
+          "unit": "km",
+          "value": 850
+        },
+        "frequency": {
+          "unit": "GHz",
+          "value": 1.694
+        },
+        "misc_loss": {
+          "unit": "dB",
+          "value": 1.2
+        },
+        "rx_gain": {
+          "unit": "dBi",
+          "value": 5.8
+        },
+        "rx_loss": {
+          "unit": "dB",
+          "value": 0.6
+        },
+        "rx_sensitivity": {
+          "unit": "dBm",
+          "value": -120.0
+        },
+        "tx_gain": {
+          "unit": "dBi",
+          "value": 6.0
+        },
+        "tx_power": {
+          "unit": "dBm",
+          "value": 37.0
+        }
+      }
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "1.18.1",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "649be0e292cb0a8d837e03a49ee7f44d25ada7f8f63860d77f47b7ca49f67893",
+    "duration_seconds": 0.0,
+    "engine": "scipy"
+  }
+}

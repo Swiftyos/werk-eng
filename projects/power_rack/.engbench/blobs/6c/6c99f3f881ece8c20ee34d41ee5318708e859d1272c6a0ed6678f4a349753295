@@ -1,0 +1,253 @@
+{
+  "adapter": "structural_analysis",
+  "analysis_type": "static",
+  "material_name": "ASTM A36 Structural Carbon Steel",
+  "required_safety_factor": 3.0,
+  "case_label": "Baseline 200 kg Rated (100 kg/side)",
+  "source_runs": [
+    {
+      "run_id": "20261231T171130953438Z-3eb67b24",
+      "adapter": "meshing",
+      "artifact": {
+        "path": "runs/20261231T171130953438Z-3eb67b24/stage/mesh.msh",
+        "sha256": "06e4e8944a5649379de822c27e0d5806979e321b0798192db991573156643581",
+        "role": "mesh-msh",
+        "media_type": "text/plain",
+        "run_id": "20261231T171130953438Z-3eb67b24",
+        "run_adapter": "meshing"
+      }
+    }
+  ],
+  "static_case": {
+    "node_sets": {
+      "BARBELL_LOAD": {
+        "node_count": 8
+      },
+      "FIXED_BASE": {
+        "node_count": 204
+      }
+    },
+    "constraints": [
+      {
+        "node_set": "FIXED_BASE",
+        "dofs": [
+          1,
+          2,
+          3
+        ],
+        "value": 0.0,
+        "label": "Floor anchor"
+      }
+    ],
+    "loads": [
+      {
+        "node_set": "BARBELL_LOAD",
+        "dof": 3,
+        "selected_node_count": 8,
+        "total_force_n": -980.665,
+        "per_node_force_n": -122.583125,
+        "applied_force_total_n": -980.665,
+        "label": "200 kg total (100 kg/side)"
+      }
+    ],
+    "gravity_m_s2": [
+      0.0,
+      0.0,
+      -9.80665
+    ]
+  },
+  "preflight": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "node_count": 4080,
+    "solid_element_count": 12352,
+    "connected_components": 1,
+    "mesh_bbox_mm": {
+      "x": [
+        -600.0,
+        -550.0
+      ],
+      "y": [
+        0.0,
+        1000.0
+      ],
+      "z": [
+        0.0,
+        2150.0
+      ]
+    },
+    "node_sets": {
+      "BARBELL_LOAD": {
+        "node_count": 8,
+        "centroid_mm": [
+          -575.0074,
+          500.0001,
+          849.0
+        ],
+        "bbox_mm": {
+          "x": [
+            -600.0,
+            -550.0
+          ],
+          "y": [
+            485.834,
+            514.1667
+          ],
+          "z": [
+            848.0,
+            850.0
+          ]
+        }
+      },
+      "FIXED_BASE": {
+        "node_count": 204,
+        "centroid_mm": [
+          -575.0096,
+          502.3849,
+          0.9216
+        ],
+        "bbox_mm": {
+          "x": [
+            -600.0,
+            -550.0
+          ],
+          "y": [
+            0.0,
+            1000.0
+          ],
+          "z": [
+            0.0,
+            2.0
+          ]
+        }
+      }
+    }
+  },
+  "spatial_summary": {
+    "case_label": "Baseline 200 kg Rated (100 kg/side)",
+    "analysis_type": "static",
+    "material_name": "ASTM A36 Structural Carbon Steel",
+    "yield_strength_mpa": 250.0,
+    "peak_stress_mpa": 16.9112,
+    "p99_stress_mpa": 11.8371,
+    "singularity_ratio": 1.4287,
+    "safety_factor": 14.7831,
+    "safety_factor_p99": 21.12,
+    "required_safety_factor": 3.0,
+    "passed_margin": true,
+    "max_displacement_mm": 0.163271,
+    "peak_stress_node_id": 3028,
+    "peak_stress_location_mm": [
+      -574.527,
+      876.515,
+      810.0
+    ],
+    "max_displacement_node_id": 2020,
+    "max_displacement_location_mm": [
+      -552.0,
+      500.0,
+      848.0
+    ],
+    "applied_force_n": [
+      0.0,
+      0.0,
+      -980.665
+    ],
+    "reaction_force_n": null,
+    "equilibrium_error_pct": null,
+    "top_hotspots": [
+      {
+        "node_id": 3028,
+        "location_mm": [
+          -574.527,
+          876.515,
+          810.0
+        ],
+        "von_mises_mpa": 16.9112,
+        "safety_factor": 14.7831
+      },
+      {
+        "node_id": 3031,
+        "location_mm": [
+          -575.473,
+          123.485,
+          810.0
+        ],
+        "von_mises_mpa": 16.8415,
+        "safety_factor": 14.8443
+      },
+      {
+        "node_id": 2917,
+        "location_mm": [
+          -574.908,
+          514.167,
+          850.0
+        ],
+        "von_mises_mpa": 15.6933,
+        "safety_factor": 15.9303
+      },
+      {
+        "node_id": 2957,
+        "location_mm": [
+          -574.798,
+          75.0,
+          598.889
+        ],
+        "von_mises_mpa": 4.1752,
+        "safety_factor": 59.8771
+      },
+      {
+        "node_id": 3091,
+        "location_mm": [
+          -574.9,
+          925.0,
+          598.887
+        ],
+        "von_mises_mpa": 4.1714,
+        "safety_factor": 59.932
+      }
+    ],
+    "node_count": 4080,
+    "solid_element_count": 12352,
+    "mesh_bbox_mm": {
+      "x": [
+        -600.0,
+        -550.0
+      ],
+      "y": [
+        0.0,
+        1000.0
+      ],
+      "z": [
+        0.0,
+        2150.0
+      ]
+    },
+    "strength_used_pct": 6.76
+  },
+  "parsed": {
+    "max_displacement_mm": 0.1632708145317844,
+    "max_von_mises_mpa": 25.265579789603798
+  },
+  "inputs": [
+    {
+      "path": "runs/20261231T171130953438Z-3eb67b24/stage/mesh.msh",
+      "sha256": "06e4e8944a5649379de822c27e0d5806979e321b0798192db991573156643581",
+      "media_type": "text/plain",
+      "role": "mesh-msh"
+    },
+    {
+      "path": "runs/20261231T171132538178Z-932f6f46/stage/mesh.inc",
+      "sha256": "c0b8e668d3462313655bd7e6a09cef8245244bc72ca65b5c7b2687c7f98c1e78",
+      "media_type": "text/plain",
+      "role": "calculix-mesh-include"
+    },
+    {
+      "path": "runs/20261231T171132538178Z-932f6f46/stage/case.inp",
+      "sha256": "4246fd629df20f41a8362a66b90aeba183db36b9a36275bc7ef539298d5c11bb",
+      "media_type": "text/plain",
+      "role": "calculix-inp"
+    }
+  ]
+}

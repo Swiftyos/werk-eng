@@ -31,6 +31,8 @@ interface SpinePartMeta {
 interface SpineData {
   projectName?: string;
   parts: Record<string, SpinePartMeta>;
+  materialCatalog?: Record<string, {label: string}>;
+  finishes?: Record<string, string>;
 }
 
 interface ViewerPart extends ViewportPart {
@@ -528,7 +530,8 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
         }
       : null;
 
-    await viewport.loadGltf(activeBlobUrl);
+    const declarations = Object.entries(state.spine.parts ?? {}).map(([id, meta]) => ({...meta, id}));
+    await viewport.loadGltf(activeBlobUrl, declarations, state.spine.materialCatalog, state.spine.finishes);
     if (seq !== state.loadSeq) return;
 
     if (savedCam) {
@@ -539,26 +542,11 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
       vp.dirty = true;
     }
 
-    if (state.spine?.parts) {
-      const overrides = [];
-      for (const [partId, meta] of Object.entries(state.spine.parts)) {
-        if (meta && (meta.material || meta.color)) {
-          overrides.push({
-            id: partId,
-            material: meta.material,
-            color: meta.color,
-          });
-        }
-      }
-      if (overrides.length > 0) {
-        viewport.applyPartMaterials(overrides);
-      }
-    }
-
     state.parts = viewport.getParts();
     updateHudDims();
     viewbar?.onModelLoaded();
     activeElectronics = prep.electronics || null;
+    activeCircuitSubView = 'pcb';
     renderModeBar();
     renderModeView();
     if (activeMode === 'simulation') {
@@ -820,8 +808,8 @@ function renderModeView() {
         <span class="sc-mv-badge">${state.parts.length} parts</span>
       </div>
       <div class="sc-mv-section">
-        <div class="sc-mv-section-title">3D-Printable Parts (${printable.length})</div>
-        ${printable.map(p => `<div class="sc-mv-row"><span class="sc-mv-label">${p.id.replace(/1$/, '').replace(/_/g, ' ')}</span><span class="sc-mv-val">PETG</span></div>`).join('')}
+        <div class="sc-mv-section-title">Manufactured / Structural Parts (${printable.length})</div>
+        ${printable.map(p => `<div class="sc-mv-row"><span class="sc-mv-label">${p.id.replace(/1$/, '').replace(/_/g, ' ')}</span><span class="sc-mv-val">CAD</span></div>`).join('')}
       </div>
       <div class="sc-mv-section">
         <div class="sc-mv-section-title">Off-the-Shelf Hardware & Fasteners (${hardware.length})</div>
@@ -1234,21 +1222,21 @@ interface StudyTabEntry extends StudyMeta {
   badgeLabel?: string;
 }
 
-let activeCircuitSubView: 'pcb' | 'schematic' = 'pcb';
+let activeCircuitSubView: 'pcb' | 'schematic' | 'spice' = 'pcb';
 
 function getVisibleStudyTabs(): StudyTabEntry[] {
   const tabs: StudyTabEntry[] = [];
   const seenAdapters = new Set<string>();
   const data = activeElectronics;
 
-  if (data?.circuit && (data.circuit.pcbSvg || data.circuit.schematicSvg)) {
+  if (data?.circuit?.pcbSvg || data?.circuit?.schematicSvg || data?.spice) {
     tabs.push({
       id: 'elec:circuit',
       adapter: 'circuit_view',
       label: 'Circuit',
       status: 'succeeded',
       verificationStatus: 'pass',
-      badgeLabel: data.pcb ? `${data.pcb.footprints?.length || 0} parts · ${data.pcb.nets?.length || 0} nets` : '2D',
+      badgeLabel: data.pcb ? `${data.pcb.footprints?.length || 0} parts · ${data.pcb.nets?.length || 0} nets` : data.spice ? 'SPICE' : '2D',
       createdAt: '',
       metrics: {},
     });
@@ -1256,6 +1244,7 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
 
   for (const st of projectStudies) {
     // KiCad ERC/DRC belongs to agent self-correction, not user-facing tabs
+    if (st.adapter === 'circuit_sim' && tabs.some(tab => tab.adapter === 'circuit_view')) continue;
     if (st.adapter === 'pcb_design' || st.adapter === 'pcb_dfm') continue;
     // Merge rf_network + electromagnetics into one unified RF / EM Field tab when both exist
     if (st.adapter === 'rf_network' && projectStudies.some(x => x.adapter === 'electromagnetics')) continue;
@@ -1278,7 +1267,7 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
     tabs.push({
       id: 'elec:wiring',
       adapter: 'wiring_harness',
-      label: 'Wiring diagram',
+      label: 'Wiring harness',
       status: 'succeeded',
       verificationStatus: data.wiring.errors > 0 ? 'fail' : 'pass',
       badgeLabel: data.wiring.errors > 0 ? `${data.wiring.errors} errors` : 'PASS',
@@ -1310,19 +1299,6 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
       metrics: data.antenna,
     });
   }
-  if (data?.spice && !seenAdapters.has('circuit_sim')) {
-    tabs.push({
-      id: 'elec:spice',
-      adapter: 'circuit_sim',
-      label: 'SPICE circuit sim',
-      status: 'succeeded',
-      verificationStatus: 'pass',
-      badgeLabel: 'PASS',
-      createdAt: '',
-      metrics: {},
-    });
-  }
-
   return tabs;
 }
 
@@ -1364,12 +1340,29 @@ function renderStudyBodyHtml(study: StudyTabEntry): string {
   const data = activeElectronics;
   const parts: string[] = [];
 
-  if (study.adapter === 'circuit_view' && data?.circuit) {
-    const c = data.circuit;
-    if (activeCircuitSubView === 'schematic' && !c.schematicSvg) activeCircuitSubView = 'pcb';
-    if (activeCircuitSubView === 'pcb' && !c.pcbSvg) activeCircuitSubView = 'schematic';
-    const showSch = activeCircuitSubView === 'schematic';
-    const svgHtml = showSch ? c.schematicSvg || '' : c.pcbSvg || '';
+  if (study.adapter === 'circuit_view' && data) {
+    const c = data.circuit || {};
+    const simulation = projectStudies.find(st => st.adapter === 'circuit_sim');
+    const views = [
+      {id: 'pcb', label: 'PCB layout', available: c.pcbSvg},
+      {id: 'schematic', label: 'Schematic', available: c.schematicSvg},
+      {id: 'spice', label: 'SPICE', available: data.spice || simulation},
+    ] as const;
+    const available = views.filter(view => view.available);
+    const current = available.find(view => view.id === activeCircuitSubView) || available[0];
+    if (!current) return '';
+    activeCircuitSubView = current.id;
+    const switcher = `<div class="sc-circuit-seg" role="group" aria-label="Circuit view">${available.map(view =>
+      `<button type="button" class="sc-circuit-seg-btn ${view === current ? 'is-active' : ''}" aria-pressed="${view === current}" data-circuit-view="${view.id}">${view.label}</button>`
+    ).join('')}</div>`;
+    if (current.id === 'spice') {
+      const result = simulation || {...study, adapter: 'circuit_sim'};
+      return `<div class="sc-circuit-toolbar">${switcher}
+        <span class="sc-study-note">ngspice · ${escHtml(simulation?.status || 'Saved results')}</span></div>
+        <div class="sc-spice-results">${renderStudyBodyHtml(result)}</div>`;
+    }
+    const showSch = current.id === 'schematic';
+    const svgHtml = current.available;
     const pcb = data.pcb;
     const pills: string[] = [];
     if (pcb) {
@@ -1379,10 +1372,7 @@ function renderStudyBodyHtml(study: StudyTabEntry): string {
     }
     return `
       <div class="sc-circuit-toolbar">
-        <div class="sc-circuit-seg">
-          ${c.pcbSvg ? `<button type="button" class="sc-circuit-seg-btn ${!showSch ? 'is-active' : ''}" data-circuit-view="pcb">2D PCB Layout</button>` : ''}
-          ${c.schematicSvg ? `<button type="button" class="sc-circuit-seg-btn ${showSch ? 'is-active' : ''}" data-circuit-view="schematic">Schematic</button>` : ''}
-        </div>
+        ${switcher}
         <div class="sc-elec-pills">${pills.join('')}</div>
         <div class="sc-circuit-zoom">
           <button type="button" class="sc-circuit-zoom-btn" data-cz="out">−</button>
@@ -1399,32 +1389,41 @@ function renderStudyBodyHtml(study: StudyTabEntry): string {
 
   if (study.adapter === 'wiring_harness' && data?.wiring) {
     const w = data.wiring;
-    const leftCol = `<div class="sc-fullstage-col">
-      <div class="sc-elec-pills">
-        <span class="sc-elec-pill ${w.errors ? 'is-err' : 'is-ok'}">${w.errors ? w.errors + ' Errors' : '0 Errors (PASS)'}</span>
-        <span class="sc-elec-pill">${w.wireCount} wires · ${w.connectorCount} connectors</span>
-        <span class="sc-elec-pill">Max V-drop: ${w.maxVoltageDropPct.toFixed(2)}%</span>
+    const fmt = (value: unknown, unit: string) => typeof value === 'number' ? value + unit : '—';
+    const rows = (w.wires || []).map((wire: any) => {
+      const color = String(wire.color || '').toLowerCase();
+      const stroke = /^[a-z]+$/.test(color) && CSS.supports('color', color) ? color : 'var(--sc-text-muted)';
+      const drop = typeof wire.voltage_drop_pct === 'number' ? wire.voltage_drop_pct.toFixed(3) + '%' : '—';
+      const specs = [
+        ['Color', color], ['Length', fmt(wire.length_m, ' m')], ['Voltage', fmt(wire.voltage_v, ' V')],
+        ['Current', fmt(wire.current_a, ' A')], ['Ampacity', fmt(wire.ampacity_a, ' A')],
+        ['Resistance', fmt(wire.resistance_ohm, ' Ω')], ['Drop', fmt(wire.voltage_drop_v, ' V')],
+      ];
+      return `<details class="sc-wire">
+        <summary>
+          <span class="sc-wire-id">${escHtml(wire.id)}</span>
+          <span class="sc-wire-route"><span>${escHtml(wire.from_pin)}</span>
+            <strong style="--wire:${stroke}">${escHtml(wire.label || color || 'Wire')}</strong>
+            <span>${escHtml(wire.to_pin)}</span></span>
+          <span>${escHtml(wire.awg ?? '—')} AWG</span><span>${drop}</span>
+          <span class="sc-mv-badge ${wire.status === 'pass' ? 'is-pass' : wire.status === 'fail' ? 'is-fail' : ''}">${escHtml(wire.status || 'Unknown')}</span>
+        </summary>
+        <dl>${specs.map(([name, value]) => `<div><dt>${name}</dt><dd>${escHtml(value || '—')}</dd></div>`).join('')}</dl>
+      </details>`;
+    }).join('');
+    const steps = data.traveler?.steps || [];
+    return `<div class="sc-harness">
+      <div class="sc-harness-summary">
+        <span><b>${w.wireCount}</b> wires</span><span><b>${w.connectorCount}</b> connectors</span>
+        <span><b>${w.maxVoltageDropPct.toFixed(3)}%</b> max voltage drop</span>
       </div>
-      ${w.svg ? `<div class="sc-fullstage-svg">${w.svg}</div>` : '<div class="sc-elec-empty">No SVG diagram generated.</div>'}
+      <div class="sc-wire-head"><span>ID</span><span>From · Signal · To</span><span>Gauge</span><span>V-drop</span><span>Status</span></div>
+      ${rows || '<div class="sc-elec-empty">No wires recorded.</div>'}
+      ${w.svg ? `<details class="sc-wire-extra"><summary>Source diagram</summary><div class="sc-fullstage-svg">${w.svg}</div></details>` : ''}
+      ${steps.length ? `<details class="sc-wire-extra"><summary>Bench checks (${steps.length})</summary>${steps.map((st: any) =>
+        `<div class="sc-elec-diag-item"><strong>${escHtml(st.step_id)} · ${escHtml(st.requirement_id)}</strong><div class="sc-elec-diag-meta">${escHtml(st.instrument_label)} · ${escHtml(st.description)}</div></div>`
+      ).join('')}</details>` : ''}
     </div>`;
-    const wireRows = (w.wires || []).map((wire: any) =>
-      `<tr><td><strong>${escHtml(wire.id)}</strong></td><td>${escHtml(wire.from_pin)} → ${escHtml(wire.to_pin)}</td><td>${wire.awg}</td><td>${Number(wire.voltage_drop_pct || 0).toFixed(2)}%</td></tr>`
-    ).join('');
-    const travelerHtml = data.traveler?.steps?.length
-      ? `<div class="sc-elec-section"><div class="sc-elec-section-title">Bench Traveler (${data.traveler.steps.length} checks)</div>${
-          data.traveler.steps.slice(0, 12).map((st: any) =>
-            `<div class="sc-elec-diag-item"><div><strong>${escHtml(st.step_id)} · ${escHtml(st.requirement_id)}</strong></div><div class="sc-elec-diag-meta">${escHtml(st.instrument_label)} — ${escHtml(st.description)}</div></div>`
-          ).join('')
-        }</div>`
-      : '';
-    const rightCol = `<div class="sc-fullstage-col">
-      <div class="sc-elec-section">
-        <div class="sc-elec-section-title">Wire Schedule</div>
-        <table class="sc-elec-table"><thead><tr><th>ID</th><th>From → To</th><th>AWG</th><th>V-Drop</th></tr></thead><tbody>${wireRows}</tbody></table>
-      </div>
-      ${travelerHtml}
-    </div>`;
-    return `<div class="sc-fullstage-grid">${leftCol}${rightCol}</div>`;
   }
 
   if (study.adapter === 'pcb_design') {
@@ -1490,48 +1489,26 @@ function renderStudyBodyHtml(study: StudyTabEntry): string {
       const netGainDb = toDb(meas.vout_1694m);
       const lnaGainDb = toDb(meas.vlna_1694m);
       const sawIlDb = lnaGainDb - netGainDb;
-      const fPeakGhz = typeof meas.f_peak_hz === 'number' ? meas.f_peak_hz / 1e9 : 1.694;
+      const fPeakGhz = typeof meas.f_peak_hz === 'number' ? meas.f_peak_hz / 1e9 : null;
       const rej900Db = typeof meas.vout_900m === 'number' ? netGainDb - toDb(meas.vout_900m) : null;
       const rej2400Db = typeof meas.vout_2400m === 'number' ? netGainDb - toDb(meas.vout_2400m) : null;
       const cards = [
-        {label: 'Passband Peak', val: `${fPeakGhz.toFixed(4)} GHz`},
-        {label: 'Net Frontend Gain', val: `+${netGainDb.toFixed(2)} dB`},
-        {label: 'LNA Stage Gain (U1)', val: `+${lnaGainDb.toFixed(2)} dB`},
+        {label: 'Passband Peak', val: fPeakGhz === null ? '—' : `${fPeakGhz.toFixed(4)} GHz`},
+        {label: 'Net Frontend Gain', val: `${netGainDb.toFixed(2)} dB`},
+        {label: 'LNA Stage Gain (U1)', val: `${lnaGainDb.toFixed(2)} dB`},
         {label: 'SAW Filter IL (FL1)', val: `${sawIlDb.toFixed(2)} dB`},
         ...(rej900Db !== null ? [{label: '900 MHz Rejection', val: `${rej900Db.toFixed(1)} dB`}] : []),
         ...(rej2400Db !== null ? [{label: '2.4 GHz Rejection', val: `${rej2400Db.toFixed(1)} dB`}] : []),
       ];
-      const v900Db = typeof meas.vout_900m === 'number' ? toDb(meas.vout_900m) : -30;
-      const v2400Db = typeof meas.vout_2400m === 'number' ? toDb(meas.vout_2400m) : -20;
-      const mapY = (db: number) => {
-        const clamped = Math.max(-45, Math.min(25, db));
-        return Math.round(135 - ((clamped + 45) / 70) * 115);
-      };
-      const y900 = mapY(v900Db);
-      const y1694 = mapY(netGainDb);
-      const y2400 = mapY(v2400Db);
-      const y0 = mapY(0);
+      const samples = [['900 MHz', meas.vout_900m], ['1.694 GHz', meas.vout_1694m], ['2.4 GHz', meas.vout_2400m]] as const;
+      const points = samples.filter(([, v]) => Number.isFinite(v)).map(([freq, v]) => ({freq, db: toDb(v)}));
+      const min = Math.min(0, ...points.map(p => p.db));
+      const range = Math.max(0, ...points.map(p => p.db)) - min || 1;
       sections.push(`<div class="sc-mv-section">
-        <div class="sc-mv-section-title">RF Frontend AC Response (ngspice-47 · 500 MHz – 3.5 GHz)</div>
+        <div class="sc-mv-section-title">RF front end · AC analysis</div>
         <div class="sc-mv-metrics">${cards.map(c => `<div class="sc-mv-metric"><div class="sc-mv-metric-label">${escHtml(c.label)}</div><div class="sc-mv-metric-val">${escHtml(c.val)}</div></div>`).join('')}</div>
-        <div style="margin-top:12px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 12px">
-          <svg viewBox="0 0 520 160" style="width:100%;height:auto;display:block">
-            <line x1="48" y1="${y0}" x2="495" y2="${y0}" stroke="rgba(148,163,184,0.28)" stroke-dasharray="4 4"/>
-            <text x="8" y="${y0 + 4}" fill="#94a3b8" font-size="10" font-family="ui-monospace,monospace">0 dB</text>
-            <text x="4" y="24" fill="#94a3b8" font-size="10" font-family="ui-monospace,monospace">+25 dB</text>
-            <text x="4" y="138" fill="#94a3b8" font-size="10" font-family="ui-monospace,monospace">-45 dB</text>
-            <path d="M 55 ${Math.min(135, y900 + 8)} L 135 ${y900} Q 210 ${y900 - 4} 248 ${y1694 + 34} Q 264 ${y1694} 276 ${y1694} Q 288 ${y1694} 304 ${y1694 + 34} Q 345 ${y2400 - 4} 400 ${y2400} L 485 ${Math.min(135, y2400 + 10)}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
-            <circle cx="135" cy="${y900}" r="4.5" fill="#f97316"/>
-            <text x="135" y="${y900 - 9}" text-anchor="middle" fill="#fdba74" font-size="10" font-family="ui-monospace,monospace">900 MHz (${v900Db.toFixed(1)} dB)</text>
-            <circle cx="270" cy="${y1694}" r="5.5" fill="#4ade80"/>
-            <text x="270" y="${y1694 - 10}" text-anchor="middle" fill="#86efac" font-size="11" font-weight="600" font-family="ui-monospace,monospace">1.694 GHz (+${netGainDb.toFixed(1)} dB)</text>
-            <circle cx="400" cy="${y2400}" r="4.5" fill="#f97316"/>
-            <text x="400" y="${y2400 - 9}" text-anchor="middle" fill="#fdba74" font-size="10" font-family="ui-monospace,monospace">2.4 GHz (${v2400Db.toFixed(1)} dB)</text>
-            <text x="55" y="154" fill="#64748b" font-size="10" font-family="ui-monospace,monospace">500 MHz</text>
-            <text x="270" y="154" text-anchor="middle" fill="#64748b" font-size="10" font-family="ui-monospace,monospace">1.694 GHz (GOES HRIT)</text>
-            <text x="485" y="154" text-anchor="end" fill="#64748b" font-size="10" font-family="ui-monospace,monospace">3.5 GHz</text>
-          </svg>
-        </div>
+        <div class="sc-mv-section-title">Output gain · simulated samples</div>
+        ${points.map(({freq, db}) => `<div class="sc-sample"><span>${freq}</span><div style="--zero:${-min / range * 100}%"><i style="margin-left:${(Math.min(0, db) - min) / range * 100}%;width:${Math.abs(db) / range * 100}%"></i></div><span>${db.toFixed(2)} dB</span></div>`).join('')}
       </div>`);
     } else if (Object.keys(meas).length) {
       sections.push(renderMetricsGridHtml('SPICE AC / Transient Measurements', meas));
@@ -1551,10 +1528,10 @@ function renderStudyBodyHtml(study: StudyTabEntry): string {
       }
       if (typeof op['e_ldo#branch'] === 'number' && typeof op['vbus_5v'] === 'number') {
         const pW = Math.abs(op['e_ldo#branch']) * op['vbus_5v'];
-        dcCards.push({label: 'USB-C Input Power', val: `${pW.toFixed(2)} W`});
+        dcCards.push({label: 'Estimated LDO input power', val: `${pW.toFixed(2)} W`});
       }
       sections.push(`<div class="sc-mv-section">
-        <div class="sc-mv-section-title">DC Operating Point (TPS7A20 3.3 V LDO Rail)</div>
+        <div class="sc-mv-section-title">DC operating point</div>
         <div class="sc-mv-metrics">${dcCards.map(c => `<div class="sc-mv-metric"><div class="sc-mv-metric-label">${escHtml(c.label)}</div><div class="sc-mv-metric-val">${escHtml(c.val)}</div></div>`).join('')}</div>
       </div>`);
     }
@@ -1578,7 +1555,7 @@ function renderStudyBodyHtml(study: StudyTabEntry): string {
 function wireCircuitViewport(root: HTMLElement): void {
   root.querySelectorAll<HTMLButtonElement>('[data-circuit-view]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const next = btn.dataset.circuitView as 'pcb' | 'schematic' | undefined;
+      const next = btn.dataset.circuitView as 'pcb' | 'schematic' | 'spice' | undefined;
       if (next && next !== activeCircuitSubView) {
         activeCircuitSubView = next;
         renderModeView();
@@ -1650,7 +1627,11 @@ let rfShowLobe = true;
 let rfShowWaves = true;
 let rfAnimate = true;
 
+let restoreRfLayout: (() => void) | null = null;
+
 function exitRf3dMode(): void {
+  restoreRfLayout?.();
+  restoreRfLayout = null;
   if (rfAnimRaf !== null) {
     cancelAnimationFrame(rfAnimRaf);
     rfAnimRaf = null;
@@ -1707,6 +1688,8 @@ interface SimulatedFarField {
   gain_dbi: number[][];
 }
 
+const rfPlaneColors = [0xfef08a, 0x38bdf8];
+
 function buildRfLobeFromSimulation(ff: SimulatedFarField, radius: number): THREE.Group {
   const group = new THREE.Group();
   const nTheta = ff.theta_deg.length;
@@ -1722,6 +1705,7 @@ function buildRfLobeFromSimulation(ff: SimulatedFarField, radius: number): THREE
     }
   }
   if (!Number.isFinite(maxDb)) return group;
+  group.userData.peakDb = maxDb;
   const dynRangeDb = 24;
 
   const positions: number[] = [];
@@ -1810,8 +1794,8 @@ function buildRfLobeFromSimulation(ff: SimulatedFarField, radius: number): THREE
     const cMat = new THREE.LineBasicMaterial({color: hexColor, transparent: true, opacity: 0.92});
     group.add(new THREE.Line(cGeo, cMat));
   };
-  addSimulatedCut(0, 0xfef08a);   // E-plane cut (yellow)
-  addSimulatedCut(90, 0x38bdf8);  // H-plane cut (cyan)
+  addSimulatedCut(0, rfPlaneColors[0]);   // E-plane cut (yellow)
+  addSimulatedCut(90, rfPlaneColors[1]);  // H-plane cut (cyan)
 
   return group;
 }
@@ -1834,7 +1818,7 @@ function enterRf3dMode(study: StudyTabEntry): void {
 
   // Propagating concentric E-field wavefront rings rising along boresight (+Z skyward)
   rfWaveRings = [];
-  const waveCount = 5;
+  const waveCount = ff ? 5 : 0;
   for (let i = 0; i < waveCount; i++) {
     const ringGeo = new THREE.TorusGeometry(radius * 0.36, Math.max(radius * 0.009, 0.0006), 10, 48);
     const ringMat = new THREE.MeshBasicMaterial({
@@ -1852,7 +1836,7 @@ function enterRf3dMode(study: StudyTabEntry): void {
   vp.scene.add(rfGroup);
   vp.dirty = true;
 
-  // Render bottom-right floating RF strength HUD card
+  // RF inspector
   if (!rfHudEl) {
     rfHudEl = document.createElement('div');
     rfHudEl.className = 'sc-rf-hud';
@@ -1862,71 +1846,121 @@ function enterRf3dMode(study: StudyTabEntry): void {
   const metrics = activeElectronics?.rf || study.metrics || {};
   const fmt = (key: string, fallback: string) => {
     const entry = (metrics as Record<string, any>)[key];
-    if (!entry) return fallback;
+    if (entry == null) return fallback;
     const val = typeof entry === 'object' && 'value' in entry ? entry.value : entry;
     const unit = typeof entry === 'object' && entry.unit && entry.unit !== 'dimensionless' ? ' ' + entry.unit : '';
     return typeof val === 'number' ? `${val.toFixed(2)}${unit}` : String(val);
   };
-  const marginEntry = (metrics as Record<string, any>).link_margin;
-  const marginVal = typeof marginEntry?.value === 'number' ? marginEntry.value : null;
-  const badgeText = marginVal !== null ? `${marginVal >= 0 ? '+' : ''}${marginVal.toFixed(1)} dB Margin` : 'RF Field';
-  const badgeClass = marginVal !== null ? (marginVal >= 3 ? 'is-pass' : 'is-fail') : 'is-pass';
-
-  rfHudEl.hidden = false;
-  rfHudEl.innerHTML = `
+  const hud = rfHudEl;
+  const peak = lobe?.userData.peakDb;
+  const readings = [
+    ...(ff ? [['Directivity', ff.directivity_dbi.toFixed(2) + ' dBi'], ['S11 minimum', ff.s11_min_db.toFixed(1) + ' dB'], ['VSWR minimum', ff.vswr_min.toFixed(2)]] : []),
+    ['Received power', fmt('received_power', '—')], ['Cascade gain', fmt('cascade_gain', '—')],
+    ['Noise figure', fmt('cascade_noise_figure', '—')],
+  ];
+  const margin = metrics.link_margin?.value ?? metrics.link_margin;
+  const scale = STRESS_RAMP.map(([t, r, g, b]) =>
+    new THREE.Color(r, g, b).getStyle() + ' ' + t * 100 + '%').join(',');
+  hud.hidden = false;
+  hud.innerHTML = `
     <div class="sc-mv-head">
-      <span class="sc-mv-title">RF Field & Signal Strength</span>
-      <div style="display:flex;align-items:center;gap:6px">
-        <span class="sc-mv-badge ${badgeClass}">${escHtml(badgeText)}</span>
-        <button type="button" class="sc-mv-close" id="rf-hud-close" title="Close">×</button>
-      </div>
+      <strong>RF field</strong>
+      ${ff ? `<span>${ff.frequency_ghz.toFixed(3)} GHz</span>` : ''}
+      <button type="button" class="sc-mv-close" id="rf-hud-fold" aria-expanded="true" aria-controls="rf-body" aria-label="Collapse RF panel">−</button>
+      <button type="button" class="sc-mv-close" id="rf-hud-close" aria-label="Close RF field">×</button>
     </div>
-    ${ff ? `<div>
-      <div class="sc-rf-colorbar"></div>
-      <div class="sc-rf-cbar-ticks"><span>${(ff.directivity_dbi - 24).toFixed(1)} dBi</span><span>${(ff.directivity_dbi - 12).toFixed(1)} dBi</span><span>${(ff.directivity_dbi - 6).toFixed(1)} dBi</span><span>+${ff.directivity_dbi.toFixed(2)} dBi</span></div>
-      <div style="font-size:10.5px;color:#94a3b8;margin-top:3px">${escHtml(ff.solver)} · ${ff.frequency_ghz.toFixed(3)} GHz · E-plane (yellow) / H-plane (cyan)</div>
-    </div>` : '<div style="font-size:11.5px;color:#fbbf24">No 3D far-field EM data yet. Run openEMS (electromagnetics) to compute the 3D lobe.</div>'}
-    <div class="sc-rf-mini-grid">
-      ${ff ? `<div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Directivity (FDTD)</div><div class="sc-rf-mini-val">+${ff.directivity_dbi.toFixed(2)} dBi</div></div>` : ''}
-      ${ff ? `<div class="sc-rf-mini-card"><div class="sc-rf-mini-label">S11 / VSWR</div><div class="sc-rf-mini-val">${ff.s11_min_db.toFixed(1)} dB · ${ff.vswr_min.toFixed(2)}</div></div>` : ''}
-      <div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Received Power</div><div class="sc-rf-mini-val">${escHtml(fmt('received_power', '—'))}</div></div>
-      <div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Link Margin</div><div class="sc-rf-mini-val">${escHtml(fmt('link_margin', '—'))}</div></div>
-      <div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Cascade Gain</div><div class="sc-rf-mini-val">${escHtml(fmt('cascade_gain', '—'))}</div></div>
-      <div class="sc-rf-mini-card"><div class="sc-rf-mini-label">Noise Figure</div><div class="sc-rf-mini-val">${escHtml(fmt('cascade_noise_figure', '—'))}</div></div>
-    </div>
-    <div class="sc-rf-toggles">
-      <label><input type="checkbox" id="rf-tog-lobe" ${rfShowLobe ? 'checked' : ''} /> 3D Lobe</label>
-      <label><input type="checkbox" id="rf-tog-waves" ${rfShowWaves ? 'checked' : ''} /> Wavefronts</label>
-      <label><input type="checkbox" id="rf-tog-anim" ${rfAnimate ? 'checked' : ''} /> Pulse</label>
-    </div>
-  `;
+    <div id="rf-body">
+      ${ff && Number.isFinite(peak) ? `
+        <div class="sc-rf-caption">${escHtml(ff.solver)}</div>
+        <div class="sc-rf-key"><span>Gain (dBi)</span>${rfPlaneColors.map((color, i) => `<span style="--plane-color:${new THREE.Color(color).getStyle()}">${i ? 'H' : 'E'}-plane</span>`).join('')}</div>
+        <div class="sc-rf-colorbar" style="background:linear-gradient(90deg, ${scale})"></div>
+        <div class="sc-rf-cbar-ticks">${[24, 18, 12, 6, 0].map(drop => `<span>${(peak - drop).toFixed(1)}</span>`).join('')}</div>
+        <div class="sc-rf-toggles" role="group" aria-label="Field display">
+          <button type="button" id="rf-tog-lobe" aria-pressed="${rfShowLobe}">3D lobe</button>
+          <button type="button" id="rf-tog-waves" aria-pressed="${rfShowWaves}" title="Illustrative wavefronts">Waves</button>
+          <button type="button" id="rf-tog-anim"></button>
+        </div>` : '<p>Run openEMS to display the 3D far field.</p>'}
+      ${typeof margin === 'number' ? `<div class="sc-rf-margin">Link margin <strong class="sc-mv-badge ${margin >= 3 ? 'is-pass' : 'is-fail'}">${margin > 0 ? '+' : ''}${margin.toFixed(2)} dB</strong></div>` : ''}
+      <dl>${readings.map(([label, value]) => `<div><dt>${label}</dt><dd>${escHtml(value)}</dd></div>`).join('')}</dl>
+    </div>`;
 
+  // Reserve space without changing the editor's orbit target or camera distance.
+  const originalZoom = vp.camera.zoom;
+  const originalInset = vp.inset;
+  const body = hud.querySelector<HTMLElement>('#rf-body')!;
+  const fold = hud.querySelector<HTMLButtonElement>('#rf-hud-fold')!;
+  const stage = hud.parentElement!;
+  const layout = () => {
+    const wide = stage.clientWidth >= 850;
+    const expanded = !body.hidden;
+    const right = wide && expanded ? hud.offsetWidth + 20 : 0;
+    const bottom = !wide && expanded ? hud.offsetHeight : 0;
+    vp.camera.zoom = originalZoom * Math.min(0.72, 1 - right / Math.max(1, stage.clientWidth),
+      Math.max(0.3, 0.72 - bottom / Math.max(1, stage.clientHeight)));
+    vp.setInset({right, top: stage.clientHeight * 0.21, bottom});
+    vp.camera.updateProjectionMatrix();
+  };
+  const observer = new ResizeObserver(layout);
+  observer.observe(stage);
+  observer.observe(hud);
+  layout();
+  restoreRfLayout = () => {
+    observer.disconnect();
+    vp.camera.zoom = originalZoom;
+    vp.setInset(originalInset);
+    vp.camera.updateProjectionMatrix();
+  };
+  fold.onclick = () => {
+    body.hidden = !body.hidden;
+    fold.textContent = body.hidden ? '+' : '−';
+    fold.setAttribute('aria-expanded', String(!body.hidden));
+    fold.setAttribute('aria-label', body.hidden ? 'Expand RF panel' : 'Collapse RF panel');
+    layout();
+  };
   rfHudEl.querySelector('#rf-hud-close')?.addEventListener('click', () => {
     activeMode = 'editor';
     renderModeBar();
     renderModeView();
   });
-  rfHudEl.querySelector<HTMLInputElement>('#rf-tog-lobe')?.addEventListener('change', ev => {
-    rfShowLobe = (ev.target as HTMLInputElement).checked;
-    if (lobe) lobe.visible = rfShowLobe;
-    vp.dirty = true;
-  });
-  rfHudEl.querySelector<HTMLInputElement>('#rf-tog-waves')?.addEventListener('change', ev => {
-    rfShowWaves = (ev.target as HTMLInputElement).checked;
-    for (const r of rfWaveRings) r.mesh.visible = rfShowWaves;
-    vp.dirty = true;
-  });
-  rfHudEl.querySelector<HTMLInputElement>('#rf-tog-anim')?.addEventListener('change', ev => {
-    rfAnimate = (ev.target as HTMLInputElement).checked;
-  });
+  const lobeButton = hud.querySelector<HTMLButtonElement>('#rf-tog-lobe');
+  const wavesButton = hud.querySelector<HTMLButtonElement>('#rf-tog-waves');
+  const playback = hud.querySelector<HTMLButtonElement>('#rf-tog-anim');
+  if (lobeButton && wavesButton && playback) {
+    const updatePlayback = () => {
+      playback.disabled = !rfShowWaves;
+      playback.textContent = rfAnimate && rfShowWaves ? 'Pause' : 'Play';
+      playback.title = rfShowWaves ? playback.textContent + ' wave animation' : 'Enable Waves to animate';
+    };
+    updatePlayback();
+    lobeButton.onclick = () => {
+      rfShowLobe = !rfShowLobe;
+      lobeButton.setAttribute('aria-pressed', String(rfShowLobe));
+      if (lobe) lobe.visible = rfShowLobe;
+      vp.dirty = true;
+    };
+    wavesButton.onclick = () => {
+      rfShowWaves = !rfShowWaves;
+      wavesButton.setAttribute('aria-pressed', String(rfShowWaves));
+      for (const r of rfWaveRings) r.mesh.visible = rfShowWaves;
+      updatePlayback();
+      vp.dirty = true;
+    };
+    playback.onclick = () => {
+      rfAnimate = !rfAnimate;
+      updatePlayback();
+    };
+  }
 
+  if (!rfWaveRings.length) return;
+  let firstFrame = true;
   // Animate propagating wavefronts smoothly
   let lastTs = performance.now();
   const tick = (now: number) => {
     if (!rfGroup) return;
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
-    if (rfAnimate && rfShowWaves) {
+    if (rfAnimate && rfShowWaves || firstFrame) {
+      firstFrame = false;
       for (const w of rfWaveRings) {
         w.phase = (w.phase + dt * 0.42) % 1;
         const p = w.phase;
@@ -2052,6 +2086,8 @@ interface FeaFieldData {
 }
 
 interface InternalViewport {
+  inset: {top?: number; bottom?: number; left?: number; right?: number};
+  setInset(inset: InternalViewport['inset']): void;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   controls: {

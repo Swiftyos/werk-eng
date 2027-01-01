@@ -55,6 +55,10 @@ backend/.venv/bin/python -m eng_core.fea_cli cad-build --project projects/<proje
 
 This reads `spine.yaml`, runs `scripts/<project_name>.py` under `solidcraft.headless()`, exports `artifacts/latest/<project_name>.glb` and `artifacts/<project_name>.step`, and optionally writes winning parameter overrides back to `spine.yaml`.
 
+## PCB enclosure interfaces
+
+For a populated assembly, follow the coordinate and cable-mating gates in the **pcb-electronics-design** skill before declaring fit. Derive the cutouts from transformed mating faces, not footprint origins or proxy solids. Rebuild both enclosure halves and the populated assembly, then measure the exported geometry. Flag affected RF or structural results for revalidation; a CAD rebuild does not rerun solvers.
+
 ## Verification Checklist
 
 - Confirm the exported `.glb` exists under `artifacts/latest/` and `.step` has the expected body count, clean welded sub-assemblies (test Explode View mentally: no split brackets/flanges, clearance holes drilled for all bolts/pins), and expected bounding box (`X/Y/Z` in mm).

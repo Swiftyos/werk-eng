@@ -1,0 +1,14 @@
+{
+  "adapter": "circuit_sim",
+  "engine": "ngspice",
+  "analysis": "ac",
+  "measurements": {
+    "vout_1694m": 7.71353,
+    "vout_peak": 7.72129,
+    "f_peak_hz": 1694220000.0,
+    "vout_900m": -0.0286809,
+    "vout_2400m": -0.10247,
+    "vlna_1694m": 9.49447
+  },
+  "operating_point": {}
+}

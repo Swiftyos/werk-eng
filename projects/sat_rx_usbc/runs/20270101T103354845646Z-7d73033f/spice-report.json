@@ -1,0 +1,7 @@
+{
+  "adapter": "circuit_sim",
+  "engine": "ngspice",
+  "analysis": "dc",
+  "measurements": {},
+  "operating_point": {}
+}

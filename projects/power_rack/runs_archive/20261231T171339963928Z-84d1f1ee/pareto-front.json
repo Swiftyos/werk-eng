@@ -1,0 +1,192 @@
+{
+  "objectives": [
+    {
+      "name": "rack_mass_kg",
+      "metric": "rack_mass_kg",
+      "direction": "minimize",
+      "unit": "kg"
+    },
+    {
+      "name": "spotter_deflection_mm",
+      "metric": "spotter_deflection_mm",
+      "direction": "minimize",
+      "unit": "mm"
+    }
+  ],
+  "pareto_front": [
+    {
+      "sample_id": 20,
+      "variables": {
+        "tube_width": 50.240237,
+        "wall_thickness": 2.145727,
+        "spotter_height": 55.483166,
+        "spotter_wall": 2.081509
+      },
+      "objectives": {
+        "rack_mass_kg": 61.379472,
+        "spotter_deflection_mm": 0.235214
+      },
+      "metrics": {
+        "A_tube": 412.790821,
+        "A_spot": 318.222247,
+        "L_span": 849.759763,
+        "rack_mass_kg": 61.379472,
+        "I_spot": 121484.366959,
+        "S_spot": 4379.143259,
+        "spotter_stress_200kg_mpa": 29.67058,
+        "safety_factor_200kg": 8.425855,
+        "spotter_deflection_mm": 0.235214,
+        "I_up": 159453.25056,
+        "buckling_factor": 138.865869
+      },
+      "feasible": true,
+      "pareto_rank": 1,
+      "crowding_distance": 1000000.0
+    },
+    {
+      "sample_id": 24,
+      "variables": {
+        "tube_width": 69.045955,
+        "wall_thickness": 2.799942,
+        "spotter_height": 78.240803,
+        "spotter_wall": 4.28633
+      },
+      "objectives": {
+        "rack_mass_kg": 106.768782,
+        "spotter_deflection_mm": 0.041318
+      },
+      "metrics": {
+        "A_tube": 741.940094,
+        "A_spot": 893.195129,
+        "L_span": 830.954045,
+        "rack_mass_kg": 106.768782,
+        "I_spot": 646682.171776,
+        "S_spot": 16530.56062,
+        "spotter_stress_200kg_mpa": 7.686143,
+        "safety_factor_200kg": 32.526068,
+        "spotter_deflection_mm": 0.041318,
+        "I_up": 543641.006238,
+        "buckling_factor": 473.450248
+      },
+      "feasible": true,
+      "pareto_rank": 2,
+      "crowding_distance": 1000000.0
+    },
+    {
+      "sample_id": 85,
+      "variables": {
+        "tube_width": 57.436656,
+        "wall_thickness": 2.016326,
+        "spotter_height": 48.509769,
+        "spotter_wall": 3.349278
+      },
+      "objectives": {
+        "rack_mass_kg": 67.329107,
+        "spotter_deflection_mm": 0.200301
+      },
+      "metrics": {
+        "A_tube": 446.981886,
+        "A_spot": 472.446118,
+        "L_span": 842.563344,
+        "rack_mass_kg": 67.329107,
+        "I_spot": 139065.424952,
+        "S_spot": 5733.501817,
+        "spotter_stress_200kg_mpa": 22.469925,
+        "safety_factor_200kg": 11.125983,
+        "spotter_deflection_mm": 0.200301,
+        "I_up": 229113.863096,
+        "buckling_factor": 199.532438
+      },
+      "feasible": true,
+      "pareto_rank": 3,
+      "crowding_distance": 1.116754
+    },
+    {
+      "sample_id": 126,
+      "variables": {
+        "tube_width": 57.220421,
+        "wall_thickness": 2.085825,
+        "spotter_height": 65.624971,
+        "spotter_wall": 4.841546
+      },
+      "objectives": {
+        "rack_mass_kg": 73.415302,
+        "spotter_deflection_mm": 0.070095
+      },
+      "metrics": {
+        "A_tube": 460.004495,
+        "A_spot": 818.725667,
+        "L_span": 842.779579,
+        "rack_mass_kg": 73.415302,
+        "I_spot": 397694.582231,
+        "S_spot": 12120.221159,
+        "spotter_stress_200kg_mpa": 10.632184,
+        "safety_factor_200kg": 23.513514,
+        "spotter_deflection_mm": 0.070095,
+        "I_up": 233388.976794,
+        "buckling_factor": 203.255581
+      },
+      "feasible": true,
+      "pareto_rank": 4,
+      "crowding_distance": 1.079381
+    },
+    {
+      "sample_id": 106,
+      "variables": {
+        "tube_width": 55.085501,
+        "wall_thickness": 2.779663,
+        "spotter_height": 77.182451,
+        "spotter_wall": 3.161201
+      },
+      "objectives": {
+        "rack_mass_kg": 84.863126,
+        "spotter_deflection_mm": 0.065916
+      },
+      "metrics": {
+        "A_tube": 581.570383,
+        "A_spot": 622.142001,
+        "L_span": 844.914499,
+        "rack_mass_kg": 84.863126,
+        "I_spot": 426133.100045,
+        "S_spot": 11042.227671,
+        "spotter_stress_200kg_mpa": 11.69971,
+        "safety_factor_200kg": 21.368052,
+        "spotter_deflection_mm": 0.065916,
+        "I_up": 265935.394337,
+        "buckling_factor": 231.599855
+      },
+      "feasible": true,
+      "pareto_rank": 5,
+      "crowding_distance": 0.63567
+    },
+    {
+      "sample_id": 32,
+      "variables": {
+        "tube_width": 74.7596,
+        "wall_thickness": 2.212366,
+        "spotter_height": 73.873955,
+        "spotter_wall": 4.595854
+      },
+      "objectives": {
+        "rack_mass_kg": 95.738673,
+        "spotter_deflection_mm": 0.042203
+      },
+      "metrics": {
+        "A_tube": 642.004194,
+        "A_spot": 938.124557,
+        "L_span": 825.2404,
+        "rack_mass_kg": 95.738673,
+        "I_spot": 620145.168569,
+        "S_spot": 16789.2777,
+        "spotter_stress_200kg_mpa": 7.515666,
+        "safety_factor_200kg": 33.263851,
+        "spotter_deflection_mm": 0.042203,
+        "I_up": 563679.228154,
+        "buckling_factor": 490.901288
+      },
+      "feasible": true,
+      "pareto_rank": 6,
+      "crowding_distance": 0.609479
+    }
+  ]
+}

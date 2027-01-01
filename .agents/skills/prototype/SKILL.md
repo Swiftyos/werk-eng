@@ -1,0 +1,5 @@
+---
+name: prototype
+description: Preview the 3D Build electronics studies with the compiled viewer and saved local results.
+---
+Run npm run build. In the thread pages folder copy dist/ui/viewer.css and mount the real .sc-modebar > .sc-modebar-studies#study-tabs and .sc-mode-view#mode-view from viewer.html. Extract renderModeView and renderModeBar, escHtml, and the block from let activeCircuitSubView to the RF overlay comment from dist/ui/viewer-app.js. Bind el.studyTabs and el.modeView, stub el.viewbar, exitRf3dMode and closeModePopover, set simRuns and projectStudies to arrays, and activeMode to elec:circuit. Supply activeElectronics from collectElectronicsSummary in dist/kicad-pcb-glb.js with absolute projects/sat_rx_usbc/electronics/sat_rx_usbc.kicad_pcb path, retaining only pcb, circuit, spice and wiring in a local fixture JS. Call renderModeBar() and renderModeView(). Check via show_page and verify the live artifact with werk_mods check in both themes, context.params.filePath set to the PCB, switching circuit subviews and expanding .sc-wire summary.

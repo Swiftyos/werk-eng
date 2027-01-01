@@ -5,7 +5,9 @@
  * and companion electronics artifact collector.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import {execFileSync} from 'node:child_process';
 
 type SExpr = string | SExpr[];
 
@@ -153,6 +155,24 @@ export interface ElectronicsSummary {
       instrument_label: string;
       instructions: string;
     }>;
+  };
+  circuit?: {
+    pcbSvg?: string;
+    schematicSvg?: string;
+    pcbFile?: string;
+    schematicFile?: string;
+  };
+  farfield?: {
+    solver: string;
+    frequency_ghz: number;
+    peak_gain_dbi: number;
+    directivity_dbi: number;
+    s11_min_db: number;
+    vswr_min: number;
+    radiation_efficiency: number;
+    theta_deg: number[];
+    phi_deg: number[];
+    gain_dbi: number[][];
   };
 }
 
@@ -1314,6 +1334,152 @@ function readJsonSafe(filePath: string): Record<string, any> | null {
   }
 }
 
+const schematicSvgCache = new Map<string, {mtimeMs: number; svg: string}>();
+
+function findProjectKicadFile(projectRoot: string, ext: '.kicad_pcb' | '.kicad_sch', preferredPath?: string): string | null {
+  if (preferredPath && preferredPath.toLowerCase().endsWith(ext) && fs.existsSync(preferredPath)) {
+    return preferredPath;
+  }
+  const searchDirs = [path.join(projectRoot, 'electronics'), projectRoot];
+  for (const dir of searchDirs) {
+    if (!fs.existsSync(dir)) continue;
+    try {
+      const entries = fs.readdirSync(dir, {withFileTypes: true});
+      const hit = entries.find(e => e.isFile() && e.name.toLowerCase().endsWith(ext));
+      if (hit) return path.join(dir, hit.name);
+    } catch {
+      // ignore
+    }
+  }
+  return null;
+}
+
+function escXml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderPcb2dSvg(parsed: ParsedKicadPcb): string {
+  const {originX: minX, originY: minY, width, height} = parsed.outline;
+  const pad = Math.max(4, Math.min(10, Math.max(width, height) * 0.06));
+  const vx = minX - pad;
+  const vy = minY - pad;
+  const vw = width + pad * 2;
+  const vh = height + pad * 2;
+  const out: string[] = [];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx.toFixed(2)} ${vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}" width="100%" height="100%" style="background:#0e1116">`);
+  out.push(`<defs><pattern id="pcbGrid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M 5 0 L 0 0 0 5" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="0.12"/></pattern></defs>`);
+  out.push(`<rect x="${vx.toFixed(2)}" y="${vy.toFixed(2)}" width="${vw.toFixed(2)}" height="${vh.toFixed(2)}" fill="url(#pcbGrid)"/>`);
+  out.push(`<rect x="${minX.toFixed(2)}" y="${minY.toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="1.2" fill="#0e3b24" stroke="#facc15" stroke-width="0.35"/>`);
+  for (const ko of parsed.keepouts) {
+    if (ko.points.length < 3) continue;
+    const pts = ko.points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+    out.push(`<polygon points="${pts}" fill="rgba(245,158,11,0.10)" stroke="#f59e0b" stroke-width="0.25" stroke-dasharray="1.2 0.8"/>`);
+  }
+  for (const tr of parsed.tracks) {
+    if (tr.layer === 'F.Cu') continue;
+    out.push(`<line x1="${tr.x1.toFixed(2)}" y1="${tr.y1.toFixed(2)}" x2="${tr.x2.toFixed(2)}" y2="${tr.y2.toFixed(2)}" stroke="#38bdf8" stroke-width="${Math.max(0.22, tr.width).toFixed(2)}" stroke-linecap="round" opacity="0.88"/>`);
+  }
+  for (const tr of parsed.tracks) {
+    if (tr.layer !== 'F.Cu') continue;
+    out.push(`<line x1="${tr.x1.toFixed(2)}" y1="${tr.y1.toFixed(2)}" x2="${tr.x2.toFixed(2)}" y2="${tr.y2.toFixed(2)}" stroke="#f87171" stroke-width="${Math.max(0.22, tr.width).toFixed(2)}" stroke-linecap="round" opacity="0.92"/>`);
+  }
+  for (const v of parsed.vias) {
+    out.push(`<circle cx="${v.x.toFixed(2)}" cy="${v.y.toFixed(2)}" r="${(v.size / 2).toFixed(2)}" fill="#eab308"/><circle cx="${v.x.toFixed(2)}" cy="${v.y.toFixed(2)}" r="${(v.drill / 2).toFixed(2)}" fill="#0e1116"/>`);
+  }
+  const footprints = [];
+  for (const fp of parsed.footprints) {
+    const rad = (-fp.rot * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const rotPt = (lx: number, ly: number): [number, number] => [
+      fp.x + lx * cos - ly * sin,
+      fp.y + lx * sin + ly * cos,
+    ];
+    out.push(`<g data-ref="${escXml(fp.ref)}" style="cursor:pointer">`);
+    out.push(`<title>${escXml([fp.ref, fp.value].filter(Boolean).join(' · '))}</title>`);
+    let bMinX = fp.x - 1.2;
+    let bMaxX = fp.x + 1.2;
+    let bMinY = fp.y - 1.0;
+    let bMaxY = fp.y + 1.0;
+    for (const p of fp.pads) {
+      const [px, py] = rotPt(p.x, p.y);
+      const isLargePatch = p.sx >= 10 || p.sy >= 10;
+      const w = Math.abs(p.sx * cos) + Math.abs(p.sy * sin);
+      const h = Math.abs(p.sx * sin) + Math.abs(p.sy * cos);
+      bMinX = Math.min(bMinX, px - w / 2);
+      bMaxX = Math.max(bMaxX, px + w / 2);
+      bMinY = Math.min(bMinY, py - h / 2);
+      bMaxY = Math.max(bMaxY, py + h / 2);
+      if (p.drill && p.drill > 0) {
+        out.push(`<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="${(Math.max(p.sx, p.sy) / 2).toFixed(2)}" fill="#eab308" stroke="#fef08a" stroke-width="0.08"/>`);
+        out.push(`<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="${(p.drill / 2).toFixed(2)}" fill="#0e1116"/>`);
+      } else {
+        const fill = isLargePatch ? 'rgba(234,179,8,0.85)' : '#f59e0b';
+        out.push(`<rect x="${(px - w / 2).toFixed(2)}" y="${(py - h / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="0.15" fill="${fill}" stroke="#fde68a" stroke-width="0.1"/>`);
+      }
+    }
+    out.push(`<rect x="${(bMinX - 0.35).toFixed(2)}" y="${(bMinY - 0.35).toFixed(2)}" width="${(bMaxX - bMinX + 0.7).toFixed(2)}" height="${(bMaxY - bMinY + 0.7).toFixed(2)}" rx="0.25" fill="none" stroke="rgba(241,245,249,0.55)" stroke-width="0.16"/>`);
+    footprints.push({fp, left: bMinX - 0.5, right: bMaxX + 0.5, top: bMinY - 0.5, bottom: bMaxY + 0.5});
+    out.push('</g>');
+  }
+  // Reserve all pad boxes first so later footprints can't cover earlier labels.
+  type Box = {left: number; right: number; top: number; bottom: number};
+  const occupied: Box[] = [...footprints];
+  const size = Math.max(1.3, Math.min(2.1, width * 0.016));
+  for (const {fp, left, right, top, bottom} of footprints) {
+    const w = size * (fp.ref.length * 0.66 + 0.5);
+    const h = size * 1.45;
+    const candidates = [
+      [fp.x, top - h / 2], [fp.x, bottom + h / 2],
+      [right + w / 2, fp.y], [left - w / 2, fp.y],
+      [left + w / 2, top - h / 2], [right - w / 2, top - h / 2],
+      [left + w / 2, bottom + h / 2], [right - w / 2, bottom + h / 2],
+    ];
+    for (const [x, y] of candidates) {
+      const box = {left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2};
+      if (box.left < minX || box.right > minX + width || box.top < minY || box.bottom > minY + height) continue;
+      if (occupied.some(b => box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top)) continue;
+      occupied.push(box);
+      out.push(`<text data-ref="${escXml(fp.ref)}" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" fill="#f8fafc" stroke="#0e1116" stroke-width="0.4" paint-order="stroke" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="${size}" font-weight="600" style="cursor:pointer"><title>${escXml(fp.value || fp.ref)}</title>${escXml(fp.ref)}</text>`);
+      break;
+    }
+  }
+  const ly = minY + height + pad * 0.6;
+  out.push(`<g font-family="ui-sans-serif,system-ui,sans-serif" font-size="2.0" fill="#cbd5e1">`);
+  out.push(`<rect x="${minX.toFixed(2)}" y="${(ly - 1.5).toFixed(2)}" width="2.4" height="1.2" fill="#f87171"/><text x="${(minX + 3.2).toFixed(2)}" y="${ly.toFixed(2)}">F.Cu</text>`);
+  out.push(`<rect x="${(minX + 12).toFixed(2)}" y="${(ly - 1.5).toFixed(2)}" width="2.4" height="1.2" fill="#38bdf8"/><text x="${(minX + 15.2).toFixed(2)}" y="${ly.toFixed(2)}">B.Cu</text>`);
+  out.push(`<rect x="${(minX + 24).toFixed(2)}" y="${(ly - 1.5).toFixed(2)}" width="2.4" height="1.2" fill="#eab308"/><text x="${(minX + 27.2).toFixed(2)}" y="${ly.toFixed(2)}">Pads / Patch / Vias</text>`);
+  out.push(`<rect x="${(minX + 54).toFixed(2)}" y="${(ly - 1.5).toFixed(2)}" width="2.4" height="1.2" fill="none" stroke="#facc15" stroke-width="0.3"/><text x="${(minX + 57.2).toFixed(2)}" y="${ly.toFixed(2)}">${width.toFixed(0)} × ${height.toFixed(0)} mm (${parsed.copperLayers.length}L)</text>`);
+  out.push('</g></svg>');
+  return out.join('');
+}
+
+function exportSchematicSvg(schPath: string): string | undefined {
+  try {
+    const st = fs.statSync(schPath);
+    const cached = schematicSvgCache.get(schPath);
+    if (cached && cached.mtimeMs === st.mtimeMs) return cached.svg;
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'werk-sch-svg-'));
+    try {
+      execFileSync('kicad-cli', ['sch', 'export', 'svg', '-o', tmpDir, schPath], {
+        timeout: 12000,
+        stdio: 'ignore',
+      });
+      const svgFiles = fs.readdirSync(tmpDir).filter(f => f.toLowerCase().endsWith('.svg'));
+      if (svgFiles.length > 0) {
+        const svg = fs.readFileSync(path.join(tmpDir, svgFiles[0]), 'utf8');
+        schematicSvgCache.set(schPath, {mtimeMs: st.mtimeMs, svg});
+        return svg;
+      }
+    } finally {
+      fs.rmSync(tmpDir, {recursive: true, force: true});
+    }
+  } catch {
+    // kicad-cli unavailable or export failed
+  }
+  return undefined;
+}
+
 export function collectElectronicsSummary(
   modelPath: string,
   parsedPcb?: ParsedKicadPcb,
@@ -1321,19 +1487,31 @@ export function collectElectronicsSummary(
   const projectRoot = findProjectRoot(modelPath);
   const summary: ElectronicsSummary = {projectRoot};
 
-  if (parsedPcb) {
-    const druPath = modelPath.replace(/\.kicad_pcb$/i, '.kicad_dru');
+  const pcbFilePath = findProjectKicadFile(projectRoot, '.kicad_pcb', modelPath);
+  const schFilePath = findProjectKicadFile(projectRoot, '.kicad_sch', modelPath.replace(/\.kicad_pcb$/i, '.kicad_sch'));
+
+  let effectivePcb = parsedPcb;
+  if (!effectivePcb && pcbFilePath) {
+    try {
+      effectivePcb = parseKicadPcb(fs.readFileSync(pcbFilePath, 'utf8'));
+    } catch {
+      // ignore parse errors
+    }
+  }
+
+  if (effectivePcb && pcbFilePath) {
+    const druPath = pcbFilePath.replace(/\.kicad_pcb$/i, '.kicad_dru');
     let druRules: string[] | undefined;
     if (fs.existsSync(druPath)) {
       const druText = fs.readFileSync(druPath, 'utf8');
       druRules = [...druText.matchAll(/\(rule\s+"([^"]+)"/g)].map(m => m[1]);
     }
     summary.pcb = {
-      fileName: path.basename(modelPath),
-      thicknessMm: parsedPcb.thicknessMm,
-      copperLayers: parsedPcb.copperLayers,
-      outlineMm: parsedPcb.outline,
-      footprints: parsedPcb.footprints.map(fp => ({
+      fileName: path.basename(pcbFilePath),
+      thicknessMm: effectivePcb.thicknessMm,
+      copperLayers: effectivePcb.copperLayers,
+      outlineMm: effectivePcb.outline,
+      footprints: effectivePcb.footprints.map(fp => ({
         ref: fp.ref,
         value: fp.value,
         footprint: fp.footprint,
@@ -1343,9 +1521,20 @@ export function collectElectronicsSummary(
         rot: fp.rot,
         padCount: fp.pads.length,
       })),
-      nets: parsedPcb.nets.map(n => n.name),
-      keepoutCount: parsedPcb.keepouts.length,
+      nets: effectivePcb.nets.map(n => n.name),
+      keepoutCount: effectivePcb.keepouts.length,
       ...(druRules && druRules.length ? {druRules} : {}),
+    };
+  }
+
+  const pcbSvg = effectivePcb ? renderPcb2dSvg(effectivePcb) : undefined;
+  const schematicSvg = schFilePath ? exportSchematicSvg(schFilePath) : undefined;
+  if (pcbSvg || schematicSvg) {
+    summary.circuit = {
+      ...(pcbSvg ? {pcbSvg} : {}),
+      ...(schematicSvg ? {schematicSvg} : {}),
+      ...(pcbFilePath ? {pcbFile: path.basename(pcbFilePath)} : {}),
+      ...(schFilePath ? {schematicFile: path.basename(schFilePath)} : {}),
     };
   }
 
@@ -1405,13 +1594,51 @@ export function collectElectronicsSummary(
         }
       }
 
-      if (!summary.spice) {
+      {
         const sRep = readJsonSafe(path.join(rdir, 'spice-report.json'));
         if (sRep) {
-          summary.spice = {
-            measurements: sRep.measurements || {},
-            operatingPoint: sRep.operating_point || {},
-          };
+          if (!summary.spice) {
+            summary.spice = {measurements: {}, operatingPoint: {}};
+          }
+          const meas = sRep.measurements || {};
+          if (Object.keys(summary.spice.measurements).length === 0 && Object.keys(meas).length > 0) {
+            summary.spice.measurements = meas;
+          }
+          let op: Record<string, number> = {...(sRep.operating_point || {})};
+          if (Object.keys(op).length === 0) {
+            const stdoutPath = path.join(rdir, 'spice.stdout.log');
+            if (fs.existsSync(stdoutPath)) {
+              try {
+                const txt = fs.readFileSync(stdoutPath, 'utf8');
+                let inTable = false;
+                for (const line of txt.split(/\r?\n/)) {
+                  if (/^\s*(Node\s+Voltage|Source\s+Current)\s*$/i.test(line)) {
+                    inTable = true;
+                    continue;
+                  }
+                  if (inTable && /^\s*Diode models|^\s*$/i.test(line) && Object.keys(op).length > 0) {
+                    if (/^\s*Diode models/i.test(line)) inTable = false;
+                    continue;
+                  }
+                  if (inTable) {
+                    const m = line.match(/^\s*([a-zA-Z0-9_#.:-]+)\s+([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*$/);
+                    if (m) {
+                      const k = m[1].toLowerCase();
+                      const v = Number(m[2]);
+                      if (Number.isFinite(v) && !k.startsWith('be_') && !k.endsWith('_int1') && k !== 'ldo_int') {
+                        op[k] = v;
+                      }
+                    }
+                  }
+                }
+              } catch {
+                // ignore parse errors
+              }
+            }
+          }
+          if (Object.keys(summary.spice.operatingPoint).length === 0 && Object.keys(op).length > 0) {
+            summary.spice.operatingPoint = op;
+          }
         }
       }
 
@@ -1425,6 +1652,12 @@ export function collectElectronicsSummary(
         }
       }
 
+      if (!summary.farfield) {
+        const oemSum = readJsonSafe(path.join(rdir, 'stage', 'openems-summary.json'));
+        if (oemSum?.farfield_3d && Array.isArray(oemSum.farfield_3d.gain_dbi) && Array.isArray(oemSum.farfield_3d.theta_deg)) {
+          summary.farfield = oemSum.farfield_3d;
+        }
+      }
       const runJson = readJsonSafe(path.join(rdir, 'run.json'));
       if (runJson?.adapter === 'rf_network' && !summary.rf && runJson.metrics) {
         summary.rf = runJson.metrics;
@@ -1437,9 +1670,11 @@ export function collectElectronicsSummary(
 
   const hasAny = Boolean(
     summary.pcb ||
+      summary.circuit ||
       summary.diagnostics ||
       summary.wiring ||
       summary.rf ||
+      summary.farfield ||
       summary.spice ||
       summary.antenna ||
       summary.traveler,

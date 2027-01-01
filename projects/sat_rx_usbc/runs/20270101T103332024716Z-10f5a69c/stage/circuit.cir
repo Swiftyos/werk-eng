@@ -1,0 +1,58 @@
+* sat_rx_usbc — L-Band Satellite Receiver RF Frontend + 3.3V LDO Power Rail (ngspice-47)
+* Matches projects/sat_rx_usbc/electronics/sat_rx_usbc.kicad_sch
+
+* ---- 1. USB-C 5V Input & TPS7A20 3.3V Ultra-Low-Noise LDO Power Supply ----
+V_USB vbus_5v 0 DC 5.0
+C_USB_IN vbus_5v 0 10u
+* Behavioral TPS7A20 3.3V LDO (dropout-aware, 25 mOhm output impedance, quiescent 25 uA)
+R_Q vbus_5v 0 200k
+E_LDO ldo_int 0 VALUE = { min(3.30, max(0, V(vbus_5v) - 0.15)) }
+R_LDO_OUT ldo_int vdd_3v3 0.025
+C_LDO_OUT vdd_3v3 0 10u
+C_BYP vdd_3v3 0 100n
+* Active loads: SPF5189Z LNA (75 mA -> 44 Ohm) + RTL2832U SDR (110 mA -> 30 Ohm) + Status LED (330 Ohm + 2.0V Vf)
+R_LNA_BIAS vdd_3v3 lna_vcc 0.5
+L_CHOKE lna_vcc lna_rf_bias 47n
+R_LNA_LOAD lna_rf_bias 0 43.5
+R_SDR_LOAD vdd_3v3 0 30.0
+R_LED vdd_3v3 led_a 330
+D_LED led_a 0 LED_GREEN
+.model LED_GREEN D(IS=1e-18 N=2.0 RS=5)
+
+* ---- 2. 50-Ohm L-Band RF Frontend (ANT1 -> C1 -> SPF5189Z LNA -> 1.694 GHz SAW -> U2 SDR) ----
+* 50-ohm patch antenna source at 1.694 GHz (AC 2V open-circuit -> 1V / 0 dBV into matched 50-ohm load)
+V_ANT ant_src 0 DC 0 AC 2.0
+R_ANT ant_src rf_ant 50
+* C1: 100 pF DC-blocking capacitor
+C1 rf_ant lna_in 100p
+* U1: SPF5189Z 50-ohm matched LNA (+18.7 dB voltage gain = 8.61x into matched load -> 17.22x open-circuit)
+R_LNA_IN lna_in 0 50
+E_LNA lna_drv 0 lna_in 0 17.22
+R_LNA_OUT lna_drv rf_lna_out 50
+* FL1: 1.694 GHz SAW Bandpass Filter (2-pole coupled RLC resonator, ~65 MHz BW, ~1.8 dB IL)
+* Series resonant tank at 1.694 GHz: L_s = 120 nH, C_s = 73.54 fF, R_s = 11.5 Ohm (insertion loss)
+L_SAW1 rf_lna_out saw_m1 120n
+C_SAW1 saw_m1 saw_mid 73.54f
+R_SAW1 saw_mid rf_filt_out 11.5
+* Shunt parallel resonator at 1.694 GHz for sharp skirt selectivity (Q ~ 28)
+L_SAW_SH saw_mid 0 0.45n
+C_SAW_SH saw_mid 0 19.61p
+* U2: RTL2832U SDR 50-ohm RF input termination
+R_SDR_IN rf_filt_out 0 50
+
+.op
+.ac dec 200 500Meg 3.5G
+
+.meas ac gain_1694m_db FIND vdb(rf_filt_out) AT=1.694e9
+.meas ac gain_peak_db MAX vdb(rf_filt_out) FROM=1.5e9 TO=1.9e9
+.meas ac f_peak_hz WHEN vdb(rf_filt_out)=gain_peak_db FROM=1.5e9 TO=1.9e9
+.meas ac rej_900m_db FIND vdb(rf_filt_out) AT=900e6
+.meas ac rej_2400m_db FIND vdb(rf_filt_out) AT=2.4e9
+.meas ac lna_gain_db FIND vdb(rf_lna_out) AT=1.694e9
+
+.control
+run
+print v(vbus_5v) v(vdd_3v3) v(led_a) i(v_usb)
+.endc
+
+.end

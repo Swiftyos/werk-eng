@@ -1,0 +1,50 @@
+{
+  "adapter": "meshing",
+  "length_unit": "mm",
+  "dimension": 3,
+  "element_order": 2,
+  "physical_groups": {},
+  "exported_formats": [
+    "msh"
+  ],
+  "metrics": {
+    "node_count": {
+      "value": 22481.0,
+      "unit": "count"
+    },
+    "element_count": {
+      "value": 20686.0,
+      "unit": "count"
+    },
+    "min_quality": {
+      "value": 1.0,
+      "unit": "dimensionless"
+    },
+    "mean_quality": {
+      "value": 1.0,
+      "unit": "dimensionless"
+    },
+    "max_aspect_ratio": {
+      "value": 1.0,
+      "unit": "dimensionless"
+    },
+    "target_mesh_size": {
+      "value": 20.0,
+      "unit": "mm"
+    }
+  },
+  "inputs": [
+    {
+      "path": "artifacts/side_frame_optimized.step",
+      "sha256": "d812e906a7738c7069f35b1454d28a870726b356e60685cdefd51cfb85df60dd",
+      "media_type": "application/step",
+      "role": "meshing-input"
+    },
+    {
+      "path": "runs/20261231T171432297996Z-a8aa23ed/stage/mesh.geo",
+      "sha256": "63af09c79715778385276ac697cd77eb053d93c85b2114dcb65b885eff8dc07a",
+      "media_type": "text/plain",
+      "role": "meshing-script"
+    }
+  ]
+}

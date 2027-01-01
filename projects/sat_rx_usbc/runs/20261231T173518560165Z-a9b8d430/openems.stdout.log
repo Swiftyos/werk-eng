@@ -1,0 +1,26 @@
+ ---------------------------------------------------------------------- 
+ | openEMS 64bit -- version v0.37.0-137-g82ca365
+ | (C) 2010-2026 Thorsten Liebig <thorsten.liebig@gmx.de>  GPL license
+ ---------------------------------------------------------------------- 
+	Used external libraries:
+		CSXCAD -- Version: v0.8.0-alpha1-28-gce729a6
+		hdf5   -- Version: 1.14.6
+		          compiled against: HDF5 library version: 1.14.6
+		tinyxml -- compiled against: 2.6.2
+		fparser
+		boost  -- compiled against: 1_90
+		zlib   -- Version: 1.2.12
+		          compiled against: 1.2.12
+
+Create FDTD operator (compressed SSE + multi-threading)
+FDTD simulation size: 24x21x21 --> 10584 FDTD cells 
+FDTD timestep is: 2.33272e-12 s; Nyquist rate: 91 timesteps @2.35541e+09 Hz
+Excitation signal length is: 1890 timesteps (4.40884e-09s)
+Max. number of timesteps: 25000 ( --> 13.2275 * Excitation signal length)
+Create FDTD engine (compressed SSE + multi-threading)
+Setup time: 0.005371 s
+Running FDTD engine... this may take a while... grab a cup of coffee?!?
+RunFDTD: end-criteria of -40dB reached after 5551 timesteps (-41.20dB)
+Time for 5551 iterations with 10584 cells : 0.374686 sec
+Speed: 156.803 MCells/s 
+{"solver": "openEMS 3D FDTD + NF2FF", "resonant_frequency_ghz": 1.46, "target_frequency_ghz": 1.694, "s11_min_db": -13.94, "vswr_min": 1.503, "bandwidth_10db_mhz": 25.0, "directivity_dbi": -90.0, "radiation_efficiency": 0.05, "peak_gain_dbi": -103.01}
