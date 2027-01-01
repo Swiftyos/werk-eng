@@ -1,0 +1,37 @@
+[
+  {
+    "snr_db": null,
+    "duty": 0,
+    "drift_db": 0.5,
+    "positives": 0,
+    "trials": 100000
+  },
+  {
+    "snr_db": 0,
+    "duty": 1,
+    "drift_db": -0.5,
+    "positives": 100000,
+    "trials": 100000
+  },
+  {
+    "snr_db": 4.7369063880323665,
+    "duty": 1,
+    "drift_db": -0.5,
+    "positives": 100000,
+    "trials": 100000
+  },
+  {
+    "snr_db": 4.7369063880323665,
+    "duty": 0.1,
+    "drift_db": -0.5,
+    "positives": 0,
+    "trials": 100000
+  },
+  {
+    "snr_db": 0,
+    "duty": 0.5,
+    "drift_db": -0.5,
+    "positives": 366,
+    "trials": 100000
+  }
+]

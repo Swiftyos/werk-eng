@@ -3,8 +3,7 @@
 Unified n8n Werk mod combining:
 
 - **3D Build viewer** (`src/ui/viewer.html`): Interactive 3D CAD artifact tab for SolidCraft (`.sc`), glTF, GLB, STEP (`.step`/`.stp` via OpenCASCADE WASM), and `spine.yaml` materials with studio lighting, X-Ray, exploded view, section cuts, and saved views.
-- **Engineering Toolkit workbench** (`src/ui/panel.html`): Full-page rail view, Project Pulse sidebar panel, read-only agent tools (`mod:3d-build`), and a bundled `eng-bench` backend (`backend/`).
-- **In-Werk Settings & Adapter Setup**: A dedicated **Settings** tab inside the workbench to install JS/Python backend dependencies (`pnpm install`, `uv sync --all-packages`), install pinned engineering adapters (`dfm`, `solvers`, or `all`), probe all 22 adapters, and configure project roots directly from n8n Werk.
+- **Backend setup** (`src/ui/panel.html`): Check the bundled eng-bench backend, probe adapters, compare tool versions and install dependencies. Engineering operations remain available through `mod:3d-build`.
 
 ## Try it
 
@@ -18,6 +17,10 @@ Agents can call the 3D Build mod RPC `open.viewer` with a payload like `{"filePa
 
 The outdoor renderer incorporates Aura-Lab code under `vendor/aura/LICENSE`. See `vendor/aura/rebuild.mjs` and `vendor/try-maps/CREDITS.md` for provenance.
 
+## Shared aerodynamic studies
+
+The [Metal wind tunnel](backend/aero/README.md) accepts GLB/STL assemblies on uniform or nested grids. It supports interpolated walls, [powered actuator disks](backend/aero/disks.md), six-component histories and grid screening. Use the [independent OpenFOAM workflow](backend/aero/foam.md) for unpowered comparisons. Use the [experimental comparison workflow](backend/aero/experiment.md) for measured aircraft and rotor loads. These are standalone backend commands, not viewer settings.
+
 ## Physical wiring
 
 Open [the bench demo](projects/wiring_demo/bench.gltf) in the built mod, then choose **Wiring harness**. The demo is an illustrative envelope study, not production hardware. With Node dependencies installed, run `npm run build` and `cd backend && uv sync --all-packages`. Install the updated mod to use it in Werk; an existing custom backend override must also point to updated code. No WireViz dependency is required for 3D routing.
@@ -30,7 +33,7 @@ The viewer discovers [electronics/harness.yaml](projects/wiring_demo/electronics
 
 ## Native SolidCraft workbench
 
-Open a ZIP-format .sc file with **3D Build**, or open a project and choose an SC entry from its model menu. The toolkit's Artifacts tab also opens recorded native files. A project-root native document ranks ahead of previews; archives rank behind current models. An explicit file always opens that file. Discovery skips managed runs; use the artifact link or file path for a run snapshot.
+Open a ZIP-format .sc file with **3D Build**, or open a project and choose an SC entry from its model menu. A project-root native document ranks ahead of previews; archives rank behind current models. An explicit file always opens that file. Discovery skips managed runs; use the artifact link or file path for a run snapshot.
 
 - **History** lists named parameters and native timeline features. Select a feature to highlight its first linked body, or use the body links. Pick the model to inspect a linked feature. **Parts** shows the engineering metadata. Displayed dimensions are measured from the metre-based GLB; native expressions retain the document's own units.
 - Change one supported scalar, named expression or suppression flag and choose **Save edited copy**. SolidCraft saves, reopens, checks the edit, and tessellates before publishing a unique sibling. The viewer switches to the copy with the previous camera. **Export STEP** writes a unique sibling from the saved source, not unsaved fields. No write-back to the original, generator, spine, database, or run records. Use a working copy outside managed runs.
@@ -38,7 +41,7 @@ Open a ZIP-format .sc file with **3D Build**, or open a project and choose an SC
 - Use exact body IDs, raw body names or `feature:2` for a single-body feature as part IDs in the nearest project.db (preferred) or spine.yaml. Conflicting matches remain unassigned. No inferred material, density-based weight, joint or solver overlay. Native files are not proof of a matching solver revision. Prior results stay unverified; rerun against verified inputs. Script-generated projects still use the explicit engineering build flow. Opening a native snapshot does not run the project build or change its sources.
 - Visual rules in `<stem>.finishes.json` use the same names or prefixes, separate from materials. Exact rules override prefixes and project/embedded finishes. Reopen after changing metadata. A saved copy has its own stem; copy the sidecar under that stem to reuse external styling.
 
-**Runtime:** tested on macOS with SolidCraft 0.76.0 at `/Applications/SolidCraft.app` and sandbox-exec. The isolated CLI uses fixed commands and a private temporary directory, not the backend Python SDK (which pins 0.78.x). No Python environment is required to open a design. Only regular native files up to 128 MiB are accepted. Save has a 25-second rebuild window and requires a writable directory with hard-link support. No external reference resolution. The three-entry, in-memory native cache shares in-flight builds and keys geometry and history by source bytes plus engine fingerprint. Project metadata is re-read on prepare. A sibling GLB is never used as the native source.
+**Runtime:** tested on macOS with SolidCraft 0.76.0 at `/Applications/SolidCraft.app` and sandbox-exec. The isolated CLI uses fixed commands and a private temporary directory, not the backend Python SDK (which pins 0.80.x). No Python environment is required to open a design. Only regular native files up to 128 MiB are accepted. Save has a 25-second rebuild window and requires a writable directory with hard-link support. No external reference resolution. The three-entry, in-memory native cache shares in-flight builds and keys geometry and history by source bytes plus engine fingerprint. Project metadata is re-read on prepare. A sibling GLB is never used as the native source.
 
 **Regression:** on Node 22.21+ run `npm ci`, `npm run build`, `npm run typecheck` and `node --test scripts/test-*.mjs`. The native test skips without the app. It works in temporary directories on a generated two-body model and a copy of the historical 91-feature rack, not the current assembly. None of these commands install or reload the mod.
 
@@ -87,6 +90,7 @@ This creates `dist/3d-build.werkmod`, which can be installed directly in n8n Wer
 ## First-time setup inside Werk
 
 1. Open **3D Build** in the left rail.
-2. Open the **Settings** tab in the workbench sidebar.
-3. Click **Run Full Setup** (or run **Install JS deps**, **Sync Python**, and **Install all adapters** individually).
-4. Once the loopback bridge shows **Bridge ready**, select a project or click **3D Build** to inspect assemblies in the 3D viewer.
+2. Check core readiness. Install missing prerequisites (pnpm, uv and Python 3) before running **Install all tools**. Review the commands before confirming. **Installation options** includes a dry run and individual groups.
+3. The **Tool inventory** probes the backend registry automatically. Expand a row for its adapter, pin and install or release options. **Check for updates** queries PyPI, Homebrew, GitHub and conda-forge without changing installed versions. 3D Build checks releases on backend startup and daily. Its badge counts installed tools with newer releases or installer pins. The Updates filter shows the same tools. An exclamation mark indicates a separate setup issue. Platform exclusions do not trigger warnings.
+4. **Update all** asks once before applying compatible updates. Gmsh and its Python bindings share one upgrade when both use the backend environment. Quit Blender first on Apple Silicon Macs. The standalone app updater verifies the download and signature, tests it headlessly, and keeps the old app in a backup folder under `/Applications`.
+5. Open the separate **3D Build** viewer from a thread to inspect a model.

@@ -1,0 +1,28 @@
+schema_version: 1
+project:
+  name: sat_rx_ku
+  description: Rev D passive Ku energy detector, simulation concept only. Separate from sat_rx_usbc Rev C.
+root:
+  id: passive_ku
+  kind: assembly
+  description: Tracked external aperture, linear low-band PLL LNB, protected IF chain and reused USB receiver outside Rev C housing.
+  requirements:
+    - id: detection
+      description: Provisional occupied 1 MHz input, at least 6 dB headroom over a -6 dB energy detection threshold. Not source identification.
+      category: performance
+      metric: output_snr
+      operator: ">="
+      target: { value: 0, unit: dB }
+  children:
+    - id: tracker
+      kind: assembly
+      description: External 1.2 m Ku offset dish and matching feed on independently powered tracking mount, total pointing error goal 0.4 degree.
+    - id: lnb
+      kind: part
+      description: Linear universal PLL LNB with integrated LNA, 9750 MHz LO, 13 V low band, no tone.
+    - id: if_chain
+      kind: assembly
+      description: 75 ohm RG6 to protected satellite power inserter, DC block, 75 to 50 ohm transformer, IF preselector and pad.
+    - id: usb_receiver
+      kind: assembly
+      description: Reuse NESDR SMArt v5 at 1600 MHz and USB data interface. Disconnect the old patch entirely.

@@ -56,16 +56,30 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                     "eng_eda_render_preview",
                     "eng_build_electronics",
                 }
+                expected.update(
+                    {
+                        "eng_fea_run",
+                        "eng_fea_sweep",
+                        "eng_fea_preflight",
+                        "eng_cad_build",
+                    }
+                )
                 assert expected <= names
                 assert len(tools.tools) == len(expected)
                 for tool in tools.tools:
                     assert tool.annotations is not None, tool.name
-                    assert isinstance(tool.annotations.readOnlyHint, bool), tool.name
-                    assert isinstance(tool.annotations.destructiveHint, bool), tool.name
+                    assert isinstance(
+                        tool.annotations.model_dump(by_alias=True)["readOnlyHint"], bool
+                    ), tool.name
+                    assert isinstance(
+                        tool.annotations.model_dump(by_alias=True)["destructiveHint"],
+                        bool,
+                    ), tool.name
                 read_only_tools = {
                     tool.name
                     for tool in tools.tools
-                    if tool.annotations and tool.annotations.readOnlyHint
+                    if tool.annotations
+                    and tool.annotations.model_dump(by_alias=True)["readOnlyHint"]
                 }
                 assert {
                     "eng_inspect",
@@ -84,22 +98,32 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                     "eng_eda_check_3d",
                 } == read_only_tools
                 run_tool = next(tool for tool in tools.tools if tool.name == "eng_run")
-                force_build = run_tool.inputSchema["properties"]["force_build"]
+                force_build = run_tool.model_dump(by_alias=True)["inputSchema"][
+                    "properties"
+                ]["force_build"]
                 assert force_build["type"] == "boolean"
                 assert force_build["default"] is False
                 cad_call = next(
                     tool for tool in tools.tools if tool.name == "eng_cad_mcp_call_tool"
                 )
-                cad_properties = cad_call.inputSchema["properties"]
+                cad_properties = cad_call.model_dump(by_alias=True)["inputSchema"][
+                    "properties"
+                ]
                 assert cad_call.annotations is not None
-                assert cad_call.annotations.readOnlyHint is False
+                assert (
+                    cad_call.annotations.model_dump(by_alias=True)["readOnlyHint"]
+                    is False
+                )
                 cad_list = next(
                     tool
                     for tool in tools.tools
                     if tool.name == "eng_cad_mcp_list_tools"
                 )
                 assert cad_list.annotations is not None
-                assert cad_list.annotations.readOnlyHint is True
+                assert (
+                    cad_list.annotations.model_dump(by_alias=True)["readOnlyHint"]
+                    is True
+                )
                 assert cad_properties["tool_name"]["type"] == "string"
                 assert cad_properties["arguments"]["type"] == "object"
 
@@ -112,12 +136,19 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                         "description": "Generic test project",
                     },
                 )
-                assert not created.isError
-                assert created.structuredContent is not None
-                assert created.structuredContent["validation"]["valid"] is True
-                assert created.structuredContent["project_path"] == str(
-                    project.resolve()
+                assert not created.model_dump(by_alias=True)["isError"]
+                assert (
+                    created.model_dump(by_alias=True)["structuredContent"] is not None
                 )
+                assert (
+                    created.model_dump(by_alias=True)["structuredContent"][
+                        "validation"
+                    ]["valid"]
+                    is True
+                )
+                assert created.model_dump(by_alias=True)["structuredContent"][
+                    "project_path"
+                ] == str(project.resolve())
 
                 written = await session.call_tool(
                     "eng_write_source",
@@ -127,10 +158,18 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                         "content": "VALUE = 42\n",
                     },
                 )
-                assert not written.isError
-                assert written.structuredContent is not None
-                assert written.structuredContent["path"] == "scripts/nested/example.py"
-                assert written.structuredContent["created"] is True
+                assert not written.model_dump(by_alias=True)["isError"]
+                assert (
+                    written.model_dump(by_alias=True)["structuredContent"] is not None
+                )
+                assert (
+                    written.model_dump(by_alias=True)["structuredContent"]["path"]
+                    == "scripts/nested/example.py"
+                )
+                assert (
+                    written.model_dump(by_alias=True)["structuredContent"]["created"]
+                    is True
+                )
                 assert (
                     project / "scripts" / "nested" / "example.py"
                 ).read_text() == "VALUE = 42\n"
@@ -140,10 +179,17 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                     "eng_history",
                     {"project_path": str(project)},
                 )
-                assert not hist.isError
-                assert hist.structuredContent is not None
-                assert len(hist.structuredContent["revisions"]) == 1
-                rev1_id = hist.structuredContent["revisions"][0]["revision_id"]
+                assert not hist.model_dump(by_alias=True)["isError"]
+                assert hist.model_dump(by_alias=True)["structuredContent"] is not None
+                assert (
+                    len(
+                        hist.model_dump(by_alias=True)["structuredContent"]["revisions"]
+                    )
+                    == 1
+                )
+                rev1_id = hist.model_dump(by_alias=True)["structuredContent"][
+                    "revisions"
+                ][0]["revision_id"]
 
                 upd = await session.call_tool(
                     "eng_update_node",
@@ -154,9 +200,12 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                         "expected_revision_id": rev1_id,
                     },
                 )
-                assert not upd.isError
-                assert upd.structuredContent is not None
-                assert upd.structuredContent["revision_id"] != rev1_id
+                assert not upd.model_dump(by_alias=True)["isError"]
+                assert upd.model_dump(by_alias=True)["structuredContent"] is not None
+                assert (
+                    upd.model_dump(by_alias=True)["structuredContent"]["revision_id"]
+                    != rev1_id
+                )
 
                 diff_res = await session.call_tool(
                     "eng_diff",
@@ -166,9 +215,16 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                         "to_ref": "HEAD",
                     },
                 )
-                assert not diff_res.isError
-                assert diff_res.structuredContent is not None
-                assert diff_res.structuredContent["changes"][0]["node_id"] == "root"
+                assert not diff_res.model_dump(by_alias=True)["isError"]
+                assert (
+                    diff_res.model_dump(by_alias=True)["structuredContent"] is not None
+                )
+                assert (
+                    diff_res.model_dump(by_alias=True)["structuredContent"]["changes"][
+                        0
+                    ]["node_id"]
+                    == "root"
+                )
 
                 br = await session.call_tool(
                     "eng_branch",
@@ -178,45 +234,54 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                         "from_ref": rev1_id,
                     },
                 )
-                assert not br.isError
-                assert br.structuredContent is not None
-                assert br.structuredContent["name"] == "refs/heads/trade-1"
+                assert not br.model_dump(by_alias=True)["isError"]
+                assert br.model_dump(by_alias=True)["structuredContent"] is not None
+                assert (
+                    br.model_dump(by_alias=True)["structuredContent"]["name"]
+                    == "refs/heads/trade-1"
+                )
 
                 co = await session.call_tool(
                     "eng_checkout",
                     {"project_path": str(project), "ref": "trade-1"},
                 )
-                assert not co.isError
-                assert co.structuredContent is not None
-                assert co.structuredContent["head_ref"] == "refs/heads/trade-1"
+                assert not co.model_dump(by_alias=True)["isError"]
+                assert co.model_dump(by_alias=True)["structuredContent"] is not None
+                assert (
+                    co.model_dump(by_alias=True)["structuredContent"]["head_ref"]
+                    == "refs/heads/trade-1"
+                )
 
                 rb = await session.call_tool(
                     "eng_rollback",
                     {"project_path": str(project), "to_ref": rev1_id},
                 )
-                assert not rb.isError
+                assert not rb.model_dump(by_alias=True)["isError"]
 
                 exp = await session.call_tool(
                     "eng_export_yaml",
                     {"project_path": str(project)},
                 )
-                assert not exp.isError
+                assert not exp.model_dump(by_alias=True)["isError"]
 
                 imp = await session.call_tool(
                     "eng_import_yaml",
                     {"project_path": str(project)},
                 )
-                assert not imp.isError
-                assert imp.structuredContent is not None
-                assert imp.structuredContent["imported"] is False
+                assert not imp.model_dump(by_alias=True)["isError"]
+                assert imp.model_dump(by_alias=True)["structuredContent"] is not None
+                assert (
+                    imp.model_dump(by_alias=True)["structuredContent"]["imported"]
+                    is False
+                )
 
                 result = await session.call_tool(
                     "eng_validate",
                     {"project_path": str(ROOT / "examples" / "bracket_assembly")},
                 )
-                assert not result.isError
-                assert result.structuredContent is not None
-                report = result.structuredContent
+                assert not result.model_dump(by_alias=True)["isError"]
+                assert result.model_dump(by_alias=True)["structuredContent"] is not None
+                report = result.model_dump(by_alias=True)["structuredContent"]
                 assert report["valid"] is True
                 assert report["node_count"] == 3
 
@@ -224,9 +289,13 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                     "eng_list_adapters",
                     {"project_path": str(ROOT / "examples" / "bracket_assembly")},
                 )
-                assert not adapters.isError
-                assert adapters.structuredContent is not None
-                assert set(adapters.structuredContent["adapters"]) == {
+                assert not adapters.model_dump(by_alias=True)["isError"]
+                assert (
+                    adapters.model_dump(by_alias=True)["structuredContent"] is not None
+                )
+                assert set(
+                    adapters.model_dump(by_alias=True)["structuredContent"]["adapters"]
+                ) == {
                     "geometry_check",
                     "robotics_sim",
                     "workshop_dfm",
@@ -254,9 +323,16 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                 probed = await session.call_tool(
                     "eng_probe_adapters", {"backend": "auto"}
                 )
-                assert not probed.isError
-                assert probed.structuredContent is not None
-                assert len(probed.structuredContent["adapters"]) == 22
+                assert not probed.model_dump(by_alias=True)["isError"]
+                assert probed.model_dump(by_alias=True)["structuredContent"] is not None
+                assert (
+                    len(
+                        probed.model_dump(by_alias=True)["structuredContent"][
+                            "adapters"
+                        ]
+                    )
+                    == 22
+                )
 
                 ws = await session.call_tool(
                     "eng_validate_workshop",
@@ -266,18 +342,30 @@ def test_stdio_mcp_exposes_typed_core_tools(tmp_path: Path) -> None:
                         )
                     },
                 )
-                assert not ws.isError
-                assert ws.structuredContent is not None
-                assert ws.structuredContent["valid"] is True
-                assert ws.structuredContent["workshop_id"] == "starter-lab"
+                assert not ws.model_dump(by_alias=True)["isError"]
+                assert ws.model_dump(by_alias=True)["structuredContent"] is not None
+                assert (
+                    ws.model_dump(by_alias=True)["structuredContent"]["valid"] is True
+                )
+                assert (
+                    ws.model_dump(by_alias=True)["structuredContent"]["workshop_id"]
+                    == "starter-lab"
+                )
 
                 drivers = await session.call_tool(
                     "eng_list_hardware_drivers",
                     {"project_path": str(ROOT / "examples" / "bracket_assembly")},
                 )
-                assert not drivers.isError
-                assert drivers.structuredContent is not None
-                driver_names = {d["name"] for d in drivers.structuredContent["drivers"]}
+                assert not drivers.model_dump(by_alias=True)["isError"]
+                assert (
+                    drivers.model_dump(by_alias=True)["structuredContent"] is not None
+                )
+                driver_names = {
+                    d["name"]
+                    for d in drivers.model_dump(by_alias=True)["structuredContent"][
+                        "drivers"
+                    ]
+                }
                 assert {
                     "scpi",
                     "serial_psu",
@@ -400,7 +488,12 @@ nets:
                     "J2": {"type": "JST-XH", "pincount": 2, "pinlabels": ["5V", "GND"]},
                 },
                 "cables": {
-                    "W1": {"gauge": "22 AWG", "length": "0.25 m", "current_a": 1.0, "voltage_v": 5.0}
+                    "W1": {
+                        "gauge": "22 AWG",
+                        "length": "0.25 m",
+                        "current_a": 1.0,
+                        "voltage_v": 5.0,
+                    }
                 },
                 "connections": [[{"J1": ["1-2"]}, {"W1": ["1-2"]}, {"J2": ["1-2"]}]],
             },
@@ -409,7 +502,9 @@ nets:
     assert harness_res["status"] == "succeeded"
     assert harness_res["metrics"]["harness_errors"]["value"] == 0
 
-    routed = eng_eda_route(str(project), "electronics/demo_board.kicad_pcb", verify=False)
+    routed = eng_eda_route(
+        str(project), "electronics/demo_board.kicad_pcb", verify=False
+    )
     assert routed["segment_count"] >= 2
     assert "In1.Cu" in routed["pour_layers"]
 

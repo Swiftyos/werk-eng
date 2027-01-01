@@ -52,13 +52,14 @@ PYTHON_FCL_SHA256 = "47238454103b8e5e66ca285aae84aa9c2386ae4fe3f2d392f1cbabe24bd
 # Formula pins are checked before and after installation. Homebrew verifies
 # formula bottle checksums; no unverified bottle hash is duplicated here.
 GMSH_VERSION = "5.0.0"  # Homebrew CLI; checked against the formula stable pin
-GMSH_PYTHON_VERSION = "4.15.2"  # Explicit Python binding pin, independent of the CLI
+GMSH_PYTHON_VERSION = "5.0.0"  # Explicit Python binding pin, independent of the CLI
 NGSPICE_VERSION = "47"
 MICROMAMBA_VERSION = "2.10.0"
 MESHIO_VERSION = "5.3.5"
-SCIKIT_RF_VERSION = "1.13.0"
-SOLIDCRAFT_VERSION = "0.78.0"
-MCP_VERSION = "1.30.0"
+SCIKIT_RF_VERSION = "2.3.0"
+SOLIDCRAFT_VERSION = "0.80.0"
+MCP_VERSION = "2.4.1"
+MUJOCO_VERSION = "4.2.0"  # Project dependency managed by Update all
 CALCULIX_VERSION = "2.24"
 
 OPENFOAM_DIGEST = (
@@ -1217,7 +1218,7 @@ class Installer:
             missing_detail="Native nec2c requires a source build; optional PyNEC is insufficient for current nec2 adapter execution",
         )
 
-    def run_group(self, group: str) -> list[ToolResult]:
+    def run_group(self, group: str, tool: str | None = None) -> list[ToolResult]:
         if group not in {"dfm", "solvers", "all"}:
             raise ValueError(f"unknown group {group!r}")
         dfm = [
@@ -1246,6 +1247,10 @@ class Installer:
         selected = (
             dfm if group == "dfm" else solvers if group == "solvers" else dfm + solvers
         )
+        if tool is not None:
+            selected = [entry for entry in selected if entry[0] == tool]
+            if not selected:
+                raise ValueError(f"unknown tool for {group}: {tool}")
         results: list[ToolResult] = []
         for name, operation in selected:
             try:
@@ -1292,6 +1297,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("dfm", "solvers", "all"),
         help="named alternative to the positional group",
     )
+    parser.add_argument("--tool", help="install only this tool from the selected group")
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -1330,7 +1336,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         bin_dir=args.bin_dir,
         dry_run=args.dry_run,
     )
-    results = installer.run_group(group)
+    try:
+        results = installer.run_group(group, args.tool)
+    except ValueError as exc:
+        parser.error(str(exc))
     incomplete = [result for result in results if result.incomplete]
     if args.dry_run:
         print(

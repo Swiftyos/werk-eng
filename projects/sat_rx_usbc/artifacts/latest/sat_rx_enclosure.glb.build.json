@@ -1,0 +1,583 @@
+{
+  "version": 1,
+  "parts": [
+    {"id":"compressed_perimeter_seal","label":"compressed perimeter seal","notes":"Material and sourcing to be confirmed."},
+    {"id":"NESDR_v5_envelope","label":"NESDR v5 envelope","category":"electronics"},
+    {"id":"USB_A_plug_exposed","label":"USB A plug exposed","category":"electronics","process":"Included with receiver","notes":"Part of NESDR v5, not a separate purchase."},
+    {"id":"SMA_ferrule","label":"SMA ferrule","category":"fabricated","process":"Coax assembly detail","notes":"Shown as part of one feed assembly, not a separate order."},
+    {"id":"SMA_hex_coupling","label":"SMA hex coupling","category":"fabricated","process":"Coax assembly detail","notes":"Shown as part of one feed assembly, not a separate order."},
+    {"id":"SMA_barrel","label":"SMA barrel","category":"fabricated","process":"Coax assembly detail","notes":"Shown as part of one feed assembly, not a separate order."},
+    {"id":"SMA_seat","label":"SMA seat","category":"fabricated","process":"Coax assembly detail","notes":"Shown as part of one feed assembly, not a separate order."},
+    {"id":"coax_jacket","label":"coax jacket","category":"fabricated","process":"Coax assembly detail","notes":"Shown as part of one feed assembly, not a separate order."},
+    {"id":"coax_braid","label":"coax braid","category":"fabricated","process":"Coax assembly detail","notes":"Shown as part of one feed assembly, not a separate order."},
+    {"id":"probe","label":"probe","category":"fabricated","process":"Coax assembly detail","notes":"Shown as part of one feed assembly, not a separate order."},
+    {"id":"pad_bottom_108","label":"pad bottom 108","notes":"Material and sourcing to be confirmed."},
+    {"id":"pad_top_108","label":"pad top 108","notes":"Material and sourcing to be confirmed."},
+    {"id":"pad_bottom_154","label":"pad bottom 154","notes":"Material and sourcing to be confirmed."},
+    {"id":"pad_top_154","label":"pad top 154","notes":"Material and sourcing to be confirmed."},
+    {"id":"coax_saddle_0","label":"coax saddle 0","notes":"Material and sourcing to be confirmed."},
+    {"id":"coax_saddle_1","label":"coax saddle 1","notes":"Material and sourcing to be confirmed."},
+    {"id":"M2_5_173235_21","label":"M2 5 173235 21","category":"hardware"},
+    {"id":"USB_insert_173235_21","label":"USB insert 173235 21","category":"hardware"},
+    {"id":"M2_5_173235_44","label":"M2 5 173235 44","category":"hardware"},
+    {"id":"USB_insert_173235_44","label":"USB insert 173235 44","category":"hardware"},
+    {"id":"M2_5_220235_21","label":"M2 5 220235 21","category":"hardware"},
+    {"id":"USB_insert_220235_21","label":"USB insert 220235 21","category":"hardware"},
+    {"id":"M2_5_220235_44","label":"M2 5 220235 44","category":"hardware"},
+    {"id":"USB_insert_220235_44","label":"USB insert 220235 44","category":"hardware"},
+    {"id":"insert_lid_-9_-9","label":"insert lid -9 -9","category":"hardware"},
+    {"id":"M3_lid_-9_-9","label":"M3 lid -9 -9","category":"hardware"},
+    {"id":"insert_lid_-9_74","label":"insert lid -9 74","category":"hardware"},
+    {"id":"M3_lid_-9_74","label":"M3 lid -9 74","category":"hardware"},
+    {"id":"insert_lid_70_-9","label":"insert lid 70 -9","category":"hardware"},
+    {"id":"M3_lid_70_-9","label":"M3 lid 70 -9","category":"hardware"},
+    {"id":"insert_lid_70_74","label":"insert lid 70 74","category":"hardware"},
+    {"id":"M3_lid_70_74","label":"M3 lid 70 74","category":"hardware"},
+    {"id":"insert_lid_150_-9","label":"insert lid 150 -9","category":"hardware"},
+    {"id":"M3_lid_150_-9","label":"M3 lid 150 -9","category":"hardware"},
+    {"id":"insert_lid_150_74","label":"insert lid 150 74","category":"hardware"},
+    {"id":"M3_lid_150_74","label":"M3 lid 150 74","category":"hardware"},
+    {"id":"insert_lid_219435_-9","label":"insert lid 219435 -9","category":"hardware"},
+    {"id":"M3_lid_219435_-9","label":"M3 lid 219435 -9","category":"hardware"},
+    {"id":"insert_lid_219435_74","label":"insert lid 219435 74","category":"hardware"},
+    {"id":"M3_lid_219435_74","label":"M3 lid 219435 74","category":"hardware"},
+    {"id":"insert_H1","label":"insert H1","category":"hardware"},
+    {"id":"M3_H1","label":"M3 H1","category":"hardware"},
+    {"id":"insert_H2","label":"insert H2","category":"hardware"},
+    {"id":"M3_H2","label":"M3 H2","category":"hardware"},
+    {"id":"insert_H3","label":"insert H3","category":"hardware"},
+    {"id":"M3_H3","label":"M3 H3","category":"hardware"},
+    {"id":"insert_H4","label":"insert H4","category":"hardware"},
+    {"id":"M3_H4","label":"M3 H4","category":"hardware"},
+    {"id":"bottom_shell","label":"Bottom shell","category":"printable","process":"Filament print preview","material":"UV stabilized PC","notes":"Illustration only. Earlier PETG shell superseded. Rev C material and print process not qualified."},
+    {"id":"radome_lid","label":"radome lid","category":"fabricated","material":"UV stabilized PC","notes":"Fabrication method pending review."},
+    {"id":"Antenna","label":"Antenna","category":"electronics"},
+    {"id":"USB","label":"USB","category":"electronics"}
+  ],
+  "steps": [
+    {
+      "section": "Make the bottom shell",
+      "title": "Print the enclosure base",
+      "duration": 18,
+      "instruction": "Watch the nozzle trace the shell, then build up the walls and mounting posts.\n\nThis is a visual demonstration of the CAD cross-sections, not a validated slicer profile.",
+      "actions": [
+        {
+          "type": "print",
+          "part": "bottom_shell"
+        }
+      ],
+      "warning": "Rev C specifies UV stabilized PC, not the earlier PETG. This preview does not qualify the material, printer or part for fabrication."
+    },
+    {
+      "section": "Open enclosure",
+      "title": "Position the shell",
+      "instruction": "Place the tray open side up. Check the recessed USB-C entry and mounting bosses.",
+      "actions": [
+        {
+          "type": "insert",
+          "part": "bottom_shell",
+          "from": [0, 0.04, 0]
+        }
+      ],
+      "warning": "Illustrative placement only. Confirm fit, joining methods and fastener specifications before physical assembly."
+    },
+    {
+      "section": "Prepare the shell",
+      "title": "Locate the antenna inserts",
+      "instruction": "Check the four H1 to H4 mounting positions at the antenna end.",
+      "mode": "sequence",
+      "duration": 8,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "insert_H1",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "insert_H2",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "insert_H3",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "insert_H4",
+          "from": [0, 0.035, 0]
+        }
+      ]
+    },
+    {
+      "section": "Prepare the shell",
+      "title": "Locate the USB board inserts",
+      "instruction": "Check the four smaller mounts beside the USB-C opening.",
+      "mode": "sequence",
+      "duration": 8,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "USB_insert_173235_21",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "USB_insert_173235_44",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "USB_insert_220235_21",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "USB_insert_220235_44",
+          "from": [0, 0.035, 0]
+        }
+      ]
+    },
+    {
+      "section": "Prepare the shell",
+      "title": "Locate the front lid inserts",
+      "instruction": "Check the four perimeter bosses along this edge. Keep the seal channel clear.",
+      "mode": "sequence",
+      "duration": 8,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "insert_lid_-9_-9",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "insert_lid_70_-9",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "insert_lid_150_-9",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "insert_lid_219435_-9",
+          "from": [0, 0.035, 0]
+        }
+      ]
+    },
+    {
+      "section": "Prepare the shell",
+      "title": "Locate the rear lid inserts",
+      "instruction": "Check the four perimeter bosses along this edge. Keep the seal channel clear.",
+      "mode": "sequence",
+      "duration": 8,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "insert_lid_-9_74",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "insert_lid_70_74",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "insert_lid_150_74",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "insert_lid_219435_74",
+          "from": [0, 0.035, 0]
+        }
+      ]
+    },
+    {
+      "section": "Prepare the shell",
+      "title": "Position the lower receiver pads",
+      "instruction": "Check both supports beneath the receiver body.",
+      "mode": "sequence",
+      "duration": 4,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "pad_bottom_108",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "pad_bottom_154",
+          "from": [0, 0.035, 0]
+        }
+      ]
+    },
+    {
+      "section": "Prepare the shell",
+      "title": "Locate the cable saddle base",
+      "instruction": "Identify the lower support under the coax run before placing the feed.",
+      "focus": [
+        "bottom_shell",
+        "coax_saddle_0"
+      ],
+      "mode": "sequence",
+      "duration": 3,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "coax_saddle_0",
+          "from": [0, 0.035, 0]
+        }
+      ]
+    },
+    {
+      "section": "Receiver and USB interface",
+      "title": "Check the receiver and USB board together",
+      "instruction": "The exposed USB-A plug belongs to the tuner. Review the mated pair with USB-C facing the shell opening.",
+      "warning": "The receiver is a provisional envelope. This view does not establish an insertion path or connector clearance.",
+      "mode": "parallel",
+      "duration": 4,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "NESDR_v5_envelope",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "USB_A_plug_exposed",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "USB",
+          "from": [0, 0.035, 0]
+        }
+      ]
+    },
+    {
+      "section": "Receiver and USB interface",
+      "title": "Locate the USB board screws",
+      "instruction": "Check the four M2.5 positions against the inserts. Driver motion is illustrative.",
+      "warning": "Use the specified socket bit. Driver appearance and turns do not specify bit size or torque.",
+      "mode": "sequence",
+      "duration": 8,
+      "actions": [
+        {
+          "type": "fasten",
+          "part": "M2_5_173235_21",
+          "from": [0, 0.024, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M2_5_173235_44",
+          "from": [0, 0.024, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M2_5_220235_21",
+          "from": [0, 0.024, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M2_5_220235_44",
+          "from": [0, 0.024, 0]
+        }
+      ]
+    },
+    {
+      "section": "Antenna and coax",
+      "title": "Position the patch board and feed",
+      "instruction": "Follow the probe and braid under the antenna board to the saddle. These meshes show one coax assembly, not separate purchases.",
+      "warning": "Final positions only. The feed termination and SMA mating path are not simulated.",
+      "mode": "parallel",
+      "duration": 4,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "Antenna",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "probe",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "coax_braid",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "coax_jacket",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "SMA_ferrule",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "SMA_hex_coupling",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "SMA_barrel",
+          "from": [0, 0.035, 0]
+        },
+        {
+          "type": "insert",
+          "part": "SMA_seat",
+          "from": [0, 0.035, 0]
+        }
+      ]
+    },
+    {
+      "section": "Antenna and coax",
+      "title": "Check the SMA interface",
+      "instruction": "Check the coupling at the receiver and the cable path back to the saddle.",
+      "focus": [
+        "SMA_seat",
+        "SMA_hex_coupling",
+        "coax_jacket"
+      ]
+    },
+    {
+      "section": "Antenna and coax",
+      "title": "Position the saddle cap",
+      "instruction": "Check that the cable sits between the two saddle halves.",
+      "focus": [
+        "coax_jacket",
+        "coax_saddle_0",
+        "coax_saddle_1"
+      ],
+      "mode": "sequence",
+      "duration": 3,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "coax_saddle_1",
+          "from": [0, 0.035, 0]
+        }
+      ]
+    },
+    {
+      "section": "Antenna and coax",
+      "title": "Locate the antenna board screws",
+      "instruction": "Check each of the four M3 positions around the patch board.",
+      "warning": "Illustrative turns only. No tightening specification is implied.",
+      "mode": "sequence",
+      "duration": 8,
+      "actions": [
+        {
+          "type": "fasten",
+          "part": "M3_H1",
+          "from": [0, 0.024, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_H2",
+          "from": [0, 0.024, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_H3",
+          "from": [0, 0.024, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_H4",
+          "from": [0, 0.024, 0]
+        }
+      ]
+    },
+    {
+      "section": "Internal checks",
+      "title": "Inspect the open enclosure",
+      "instruction": "Inspect the perimeter, USB-C opening and coax routing before the lid goes on.",
+      "warning": "Illustrative sequence only. Verify the actual sealing method and fastener specifications before assembly.",
+      "duration": 5,
+      "actions": [
+        {
+          "part": "bottom_shell",
+          "type": "inspect",
+          "highlight": false,
+          "toolPath": [
+            [
+              -0.113,
+              0.012,
+              0.038
+            ],
+            [
+              0.117,
+              0.012,
+              0.038
+            ],
+            [
+              0.117,
+              0.012,
+              -0.038
+            ],
+            [
+              -0.113,
+              0.012,
+              -0.038
+            ],
+            [
+              -0.113,
+              0.012,
+              0.038
+            ]
+          ]
+        }
+      ],
+      "show": [
+        "NESDR_v5_envelope",
+        "USB_A_plug_exposed",
+        "SMA_ferrule",
+        "SMA_hex_coupling",
+        "SMA_barrel",
+        "SMA_seat",
+        "coax_jacket",
+        "coax_braid",
+        "probe",
+        "pad_bottom_108",
+        "pad_bottom_154",
+        "coax_saddle_0",
+        "coax_saddle_1",
+        "M2_5_173235_21",
+        "USB_insert_173235_21",
+        "M2_5_173235_44",
+        "USB_insert_173235_44",
+        "M2_5_220235_21",
+        "USB_insert_220235_21",
+        "M2_5_220235_44",
+        "USB_insert_220235_44",
+        "insert_lid_-9_-9",
+        "insert_lid_-9_74",
+        "insert_lid_70_-9",
+        "insert_lid_70_74",
+        "insert_lid_150_-9",
+        "insert_lid_150_74",
+        "insert_lid_219435_-9",
+        "insert_lid_219435_74",
+        "insert_H1",
+        "M3_H1",
+        "insert_H2",
+        "M3_H2",
+        "insert_H3",
+        "M3_H3",
+        "insert_H4",
+        "M3_H4",
+        "Antenna",
+        "USB"
+      ]
+    },
+    {
+      "section": "Close the enclosure",
+      "title": "Align the perimeter seal",
+      "instruction": "Match the seal to the perimeter of the shell. Check the corners for twists or gaps.",
+      "actions": [
+        {
+          "part": "compressed_perimeter_seal",
+          "type": "insert",
+          "from": [0, 0.04, 0]
+        }
+      ]
+    },
+    {
+      "title": "Lower the lid",
+      "instruction": "Lower the lid and its two attached pads together. Check hole alignment and seal position.",
+      "actions": [
+        {
+          "part": "radome_lid",
+          "type": "insert",
+          "from": [0, 0.06, 0]
+        },
+        {
+          "type": "insert",
+          "part": "pad_top_108",
+          "from": [0, 0.06, 0]
+        },
+        {
+          "type": "insert",
+          "part": "pad_top_154",
+          "from": [0, 0.06, 0]
+        }
+      ],
+      "section": "Close the enclosure"
+    },
+    {
+      "title": "Locate the front lid screws",
+      "instruction": "Watch each screw meet its recess. The animated turns illustrate motion, not a tightening specification.",
+      "warning": "No torque or tightening order has been validated.",
+      "duration": 8,
+      "mode": "sequence",
+      "actions": [
+        {
+          "type": "fasten",
+          "part": "M3_lid_-9_-9",
+          "from": [0, 0.018, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_70_-9",
+          "from": [0, 0.018, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_150_-9",
+          "from": [0, 0.018, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_219435_-9",
+          "from": [0, 0.018, 0]
+        }
+      ],
+      "section": "Close the enclosure"
+    },
+    {
+      "title": "Locate the rear lid screws",
+      "instruction": "Watch each screw meet its recess. The animated turns illustrate motion, not a tightening specification.",
+      "warning": "No torque or tightening order has been validated.",
+      "duration": 8,
+      "mode": "sequence",
+      "actions": [
+        {
+          "type": "fasten",
+          "part": "M3_lid_-9_74",
+          "from": [0, 0.018, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_70_74",
+          "from": [0, 0.018, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_150_74",
+          "from": [0, 0.018, 0]
+        },
+        {
+          "type": "fasten",
+          "part": "M3_lid_219435_74",
+          "from": [0, 0.018, 0]
+        }
+      ],
+      "section": "Close the enclosure"
+    },
+    {
+      "section": "Final review",
+      "title": "Inspect the closed housing",
+      "instruction": "Orbit the assembly and check the lid seam and connector openings against the drawing."
+    }
+  ]
+}

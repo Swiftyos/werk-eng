@@ -1071,12 +1071,12 @@ rf = [
 [package.metadata]
 requires-dist = [
     { name = "cadquery", specifier = ">=2.5,<3" },
-    { name = "gmsh", marker = "extra == 'all-python'", specifier = ">=4.12,<5" },
-    { name = "gmsh", marker = "extra == 'meshing'", specifier = ">=4.12,<5" },
-    { name = "mcp", specifier = ">=1.30,<2" },
+    { name = "gmsh", marker = "extra == 'all-python'", specifier = ">=4.12,<6" },
+    { name = "gmsh", marker = "extra == 'meshing'", specifier = ">=4.12,<6" },
+    { name = "mcp", specifier = ">=1.30,<3" },
     { name = "meshio", marker = "extra == 'all-python'", specifier = ">=5.3,<6" },
     { name = "meshio", marker = "extra == 'meshing'", specifier = ">=5.3,<6" },
-    { name = "mujoco", specifier = ">=3.2,<4" },
+    { name = "mujoco", specifier = ">=3.2,<5" },
     { name = "openmdao", marker = "extra == 'all-python'", specifier = ">=3.34,<4" },
     { name = "openmdao", marker = "extra == 'mdo'", specifier = ">=3.34,<4" },
     { name = "pint", specifier = ">=0.24,<1" },
@@ -1086,12 +1086,12 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6,<7" },
     { name = "salib", marker = "extra == 'all-python'", specifier = ">=1.5,<2" },
     { name = "salib", marker = "extra == 'mdo'", specifier = ">=1.5,<2" },
-    { name = "scikit-rf", marker = "extra == 'all-python'", specifier = ">=1.0,<2" },
-    { name = "scikit-rf", marker = "extra == 'rf'", specifier = ">=1.0,<2" },
+    { name = "scikit-rf", marker = "extra == 'all-python'", specifier = ">=1.0,<3" },
+    { name = "scikit-rf", marker = "extra == 'rf'", specifier = ">=1.0,<3" },
     { name = "scipy", marker = "extra == 'all-python'", specifier = ">=1.13,<2" },
     { name = "scipy", marker = "extra == 'mdo'", specifier = ">=1.13,<2" },
     { name = "scipy", marker = "extra == 'rf'", specifier = ">=1.13,<2" },
-    { name = "solidcraft", specifier = ">=0.78,<0.79" },
+    { name = "solidcraft", specifier = ">=0.80,<0.81" },
     { name = "typing-extensions", specifier = ">=4.12" },
 ]
 provides-extras = ["meshing", "rf", "mdo", "all-python"]
@@ -1108,7 +1108,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "eng-core", editable = "python/eng_core" },
-    { name = "mcp", specifier = ">=1.2,<2" },
+    { name = "mcp", specifier = ">=1.2,<3" },
 ]
 
 [[package]]
@@ -3992,10 +3992,10 @@ wheels = [
 
 [[package]]
 name = "solidcraft"
-version = "0.78.0"
+version = "0.80.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/86/7c/f0b49bb4230cd74165897731848aabf25a7e88f31255a1dade66e1a6ea2f/solidcraft-0.78.0-py3-none-any.whl", hash = "sha256:8b584f60afe651959f8a547e0fef546b15b96c5ddfb552f6060957bb683d05a1", size = 878076, upload-time = "2026-12-30T15:32:56.373Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/ef/663e7e258df2b6de295b219ce57a8468ab6a759aaaef29c7680d09183dbd/solidcraft-0.80.0-py3-none-any.whl", hash = "sha256:69af90f0f31625c9e9c2a47d52de6d3434b09cbc3c2c49c6ff5afe384ca9e67f", size = 939304, upload-time = "2027-01-01T19:53:48.117Z" },
 ]
 
 [[package]]

@@ -1,0 +1,1 @@
+backend/.venv/bin/python projects/sat_rx_ku/scripts/guarded.py projects/sat_rx_ku/evidence/screen01; fixed seed; 10 ms paired windows

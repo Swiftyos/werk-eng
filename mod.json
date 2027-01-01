@@ -1,7 +1,7 @@
 {
   "id": "3d-build",
   "name": "3D Build",
-  "description": "3D Build CAD viewer (SolidCraft .sc, glTF, GLB, STEP) and Engineering Toolkit workbench with bundled eng-bench backend and one-click adapter setup.",
+  "description": "3D Build CAD viewer (SolidCraft .sc, glTF, GLB, STEP) and eng-bench backend setup, version checks and adapter installation.",
   "icon": "box",
   "group": "Workspace",
   "host": "dist/host.js",

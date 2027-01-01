@@ -1,4 +1,5 @@
 numpy>=1.26,<3
+networkx>=3,<4
 scipy>=1.11,<2
 trimesh==5.2.6
 manifold3d==4.0.0

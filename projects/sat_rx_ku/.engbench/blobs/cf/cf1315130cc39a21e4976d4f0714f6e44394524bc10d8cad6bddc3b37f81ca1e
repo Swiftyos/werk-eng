@@ -1,0 +1,16 @@
+{
+  "adapter": "rf_network",
+  "link_budget": {
+    "free_space_path_loss_db": 173.4847466999975,
+    "eirp_dbm": 30.000000000000004,
+    "received_power_dbm": -108.43186547303982,
+    "link_margin_db": 10.736906388032352
+  },
+  "cascade": {
+    "cascade_gain_db": 44.0,
+    "cascade_noise_figure_db": 0.8064153331559255,
+    "noise_floor_dbm": -113.16877186107219,
+    "mds_dbm": -119.16877186107219,
+    "output_snr_db": 4.7369063880323665
+  }
+}

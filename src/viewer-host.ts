@@ -2,7 +2,7 @@ import {solverRequest} from './solver-runner.ts';
 import {loadSolverStudies} from './solver-studies.ts';
 import {registerBuildRequests} from './build-requests.ts';
 import {loadGuide} from './build-it/load.js';
-import type {ModelPart} from './ui/build-plan.d.ts';
+import type {ModelPart, Workshop} from './ui/build-plan.d.ts';
 import {nativeCache} from './native-cache.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +23,24 @@ import {
   resolveWorkspace,
   scanWorkspaceProjects,
 } from './workspace-projects.ts';
+
+// Private display inventory, not the fabrication capability or slicer profile.
+export function readWorkshop(root: string): Workshop | undefined {
+  const file = path.join(root,'.data','workshop.yaml');
+  try {
+    if (!fs.existsSync(file) || !isPathWithin(fs.realpathSync(root),fs.realpathSync(file))) return;
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > 65536) return;
+    const data: Workshop = JSON.parse(fs.readFileSync(file,'utf8'));
+    const text = (s:unknown) => typeof s === 'string' && !!s.trim() && s.length <= 180;
+    if (!text(data.printer) || !Array.isArray(data.equipment) || !data.equipment.every(text)
+        || !Array.isArray(data.drawers) || !data.drawers.length || data.drawers.length > 6
+        || !data.drawers.every(d => text(d.name) && Array.isArray(d.items)
+          && d.items.every(item => text(item.name) && (item.eta === undefined || text(item.eta))))
+        || data.drawers.flatMap(d => d.items).length > 24) return;
+    return data;
+  } catch { return; } // A missing or malformed inventory must not block an assembly.
+}
 
 interface DiscoveredModel {
   id: string;
@@ -1682,11 +1700,15 @@ export function registerViewerHost(ctx: HostModContext): () => void {
   registerBuildRequests(ctx, token => bufferCache.get(token)?.gltfPath);
   ctx.rpc.handle('viewer.solverRun', payload => solverRequest(payload, token => bufferCache.get(token)?.gltfPath));
 
-  ctx.rpc.handle('viewer.buildGuide', payload => {
+  ctx.rpc.handle('viewer.buildGuide', async payload => {
     const {token, parts} = payload as {token: string; parts: ModelPart[]};
     const cached = bufferCache.get(token);
     if (!cached) throw new Error('Model expired. Reload the model to build a guide.');
-    return loadGuide(cached.gltfPath, parts);
+    const plan = await loadGuide(cached.gltfPath, parts);
+    const {dirs} = resolveWorkspace(ctx, {workspacePath:cached.gltfPath});
+    const root = dirs.find(dir => dir !== cached.gltfPath && isPathWithin(dir,cached.gltfPath));
+    if (root) plan.workshop = readWorkshop(root);
+    return plan;
   });
 
   ctx.rpc.handle('solidcraft.readChunk', async payload => {

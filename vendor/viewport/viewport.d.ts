@@ -10,9 +10,8 @@ export interface ViewportCameraPose {
 }
 
 export interface ViewportSectionPlane {
-  axis: 'x' | 'y' | 'z';
-  position: number;
-  flipped?: boolean;
+  normal: [number, number, number];
+  offset: number;
 }
 
 export interface ViewportPart {
@@ -50,7 +49,8 @@ export class CadViewport {
   setTheme(theme: 'light' | 'dark'): void;
   setStyle(patch: Partial<{translucent: boolean; partTints: boolean; edges: boolean; grid: boolean}>): void;
   setExplode(amount: number): void;
-  setSectionPlane(plane: ViewportSectionPlane | null): void;
+  setAxisSection(share: number | null, config?: {axis: 0 | 1 | 2; flip: boolean}): string[];
+  setSectionPlane(plane: ViewportSectionPlane | null): string[];
   setPartVisibility(partId: string, visible: boolean): void;
   setSelectedPart(partId: string | null): void;
   showAllParts(): void;

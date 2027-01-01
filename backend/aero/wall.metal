@@ -8,20 +8,31 @@ kernel void wall(device float *f [[buffer(0)]], device const Link *links [[buffe
     for (uint k=0; k<16; k++) {
         uint n = (team.x*64+me)*16+k;
         if (n>=LINKS) break;
-        Link l = links[n];
-        uint i=l.i, opposite=((i&1u) ? i+1 : i-1)*N;
-        float q=l.face.w, outgoing=f[opposite+l.c];
-        float incoming;
-        if (q<0.5f) {
-            // The host guarantees a second fluid site on this branch.
-            incoming=mix(f[opposite+2*l.c-l.to], outgoing, 2*q);
-        } else {
-            incoming=mix(f[i*N+l.c], outgoing, 0.5f/q);
+        // Chip groups wall links by fluid cell. Only its first link owns
+        // the rest population, even if a group spans two GPU lanes.
+        uint cell=links[n].c;
+        if (n && links[n-1].c==cell) continue;
+        float balance=0;
+        for (; n<LINKS && links[n].c==cell; n++) {
+            Link l = links[n];
+            uint i=l.i, opposite=((i&1u) ? i+1 : i-1)*N;
+            float q=l.face.w, outgoing=f[opposite+l.c];
+            float incoming;
+            if (q<0.5f) {
+                // The host guarantees a second fluid site on this branch.
+                incoming=mix(f[opposite+2*l.c-l.to], outgoing, 2*q);
+            } else {
+                incoming=mix(f[i*N+l.c], outgoing, 0.5f/q);
+            }
+            f[i*N+l.to]=incoming;
+            float3 impulse=-(outgoing+incoming)*H[i];
+            force+=impulse;
+            moment+=cross(l.face.xyz,impulse);
+            balance+=outgoing-incoming;
         }
-        f[i*N+l.to]=incoming;
-        float3 impulse=-(outgoing+incoming)*H[i];
-        force+=impulse;
-        moment+=cross(l.face.xyz,impulse);
+        // Interpolation need not return the mass sent to a stationary
+        // wall. Restore that difference without changing momentum.
+        f[cell]+=balance;
     }
     forces[me]=force;
     moments[me]=moment;
@@ -44,4 +55,24 @@ kernel void loads(device const float4 *part [[buffer(4)]], device float4 *notes 
     notes[row]=float4(force,0);
     notes[row+LOG]=float4(moment,0);
     notes[0]=float4(mix(notes[0].xyz,force,RATE),count+1);
+}
+
+// Exact difference of the shared incompressible equilibria. Each sparse
+// record addresses a distinct fluid site, including for overlapping disks.
+kernel void drive(device float *f [[buffer(0)]], device const uint4 *data [[buffer(7)]],
+                  constant uint &count [[buffer(14)]], uint i [[thread_position_in_grid]]) {
+    if(i>=count) return;
+    uint k=data[i].x;
+    float3 kick=as_type<float3>(data[i].yzw), u=0;
+    for (uint j=1;j<19;j++) u+=H[j]*f[j*N+k];
+    float3 mid=u+0.5f*kick;
+    for (uint j=0;j<19;j++) {
+        float dh=dot(H[j],kick);
+        f[j*N+k]+=W[j]*(3.f*dh+9.f*dh*dot(H[j],mid)-3.f*dot(mid,kick));
+    }
+}
+
+kernel void feedback(device float4 *notes [[buffer(5)]], device const float4 *fine [[buffer(15)]],
+                     constant float &scale [[buffer(16)]], uint i [[thread_position_in_grid]]) {
+    if (!i) notes[0]=float4(fine[0].xyz*scale,0);
 }

@@ -1,0 +1,63 @@
+{
+  "link_budget": {
+    "frequency": {
+      "value": 1.694,
+      "unit": "GHz"
+    },
+    "distance": {
+      "value": 850,
+      "unit": "km"
+    },
+    "tx_power": {
+      "value": 37,
+      "unit": "dBm"
+    },
+    "tx_gain": {
+      "value": 6,
+      "unit": "dBi"
+    },
+    "rx_gain": {
+      "value": 2.3477966577429674,
+      "unit": "dBi"
+    },
+    "rx_loss": {
+      "value": 0,
+      "unit": "dB"
+    },
+    "misc_loss": {
+      "value": 4.2,
+      "unit": "dB"
+    },
+    "rx_sensitivity": {
+      "value": -99.1142746036713,
+      "unit": "dBm"
+    }
+  },
+  "cascade": {
+    "bandwidth": {
+      "value": 1.5,
+      "unit": "MHz"
+    },
+    "temperature": {
+      "value": 290,
+      "unit": "K"
+    },
+    "required_snr": {
+      "value": 8,
+      "unit": "dB"
+    },
+    "stages": [
+      {
+        "name": "Assumed SMA feed",
+        "gain_db": -0.6,
+        "nf_db": 0.6
+      },
+      {
+        "name": "NESDR SMArt v5 estimate",
+        "gain_db": 12,
+        "nf_db": 4.5
+      }
+    ]
+  },
+  "backend": "auto"
+}

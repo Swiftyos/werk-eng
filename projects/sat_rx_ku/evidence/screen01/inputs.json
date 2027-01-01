@@ -1,0 +1,6 @@
+{
+  "backend/python/eng_core/src/eng_core/adapters/rf_network_adapter.py": "8e229a76ace44e29653dde3dbeb3ecddf2728b2030b1b1ec1bfdfa90af7f3549",
+  "projects/sat_rx_ku/evidence/screen01/command.txt": "663dd65c0e28ee0bbc94a8371e085ec3e765bf22fb6c2fab01cf8cd6e6d7f0e8",
+  "projects/sat_rx_ku/scripts/estimate.py": "2e2f19c85abdfb87e1ce4c2ccd572b669a9479887dac85304e85fafd3724dcfb",
+  "projects/sat_rx_ku/spine.yaml": "c4d6e33df687d51cef2988fb77813b0157d0c3a9577a0bb9b39e6cea2482d178"
+}

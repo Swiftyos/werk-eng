@@ -264,10 +264,11 @@ export function createViewBar({
       viewport.setAxisSection(null);
       return;
     }
-    viewport.setAxisSection({
-      axis: s.section.axis,
-      offset: s.section.offset,
-      flipped: s.section.flipped,
+    const {axis, offset, flipped} = s.section;
+    // The slider measures from min; the viewport measures from the removed side.
+    viewport.setAxisSection(flipped ? offset : 1 - offset, {
+      axis: ({x: 0, y: 1, z: 2} as const)[axis],
+      flip: flipped,
     });
   };
 
@@ -2201,6 +2202,7 @@ export function createViewBar({
       hidePartTooltip();
       s.renamingPartId = null;
       s.explode = 0;
+      if (viewport.sectionPlane) viewport.setAxisSection(null);
       s.section.active = false;
       s.section.offset = 0.5;
       s.section.flipped = false;

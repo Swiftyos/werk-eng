@@ -1,0 +1,18 @@
+# Generated from spine.yaml; do not edit this review view.
+schema_version: 1
+source: spine.yaml
+requirements:
+- id: detection
+  description: Provisional occupied 1 MHz input, at least 6 dB headroom over a -6
+    dB energy detection threshold. Not source identification.
+  category: performance
+  metric: output_snr
+  operator: '>='
+  target:
+    value: 0.0
+    unit: dB
+  verification:
+    status: unverified
+    evidence: []
+  metadata: {}
+  node_id: passive_ku

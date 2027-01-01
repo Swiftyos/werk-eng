@@ -5,4 +5,4 @@ Summary: Thin typed MCP boundary for eng-core
 License: MIT License with an Anthropic exclusion
 Requires-Python: >=3.11
 Requires-Dist: eng-core
-Requires-Dist: mcp<2,>=1.2
+Requires-Dist: mcp<3,>=1.2

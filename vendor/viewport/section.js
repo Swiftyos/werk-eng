@@ -292,7 +292,9 @@ export function buildAxisSectionPlane(bounds, share = 0.5, config) {
             : bounds.min[axis] + span * clamped;
         const lookFrom = [0.42, -0.6, 0.45];
         lookFrom[axis] = sign;
-        return { normal, offset: sign * position - PLANE_EPSILON, lookFrom };
+        // Keep the anti-coplanarity bias small even for models in metres.
+        const bias = Math.min(PLANE_EPSILON, span * 1e-5);
+        return { normal, offset: sign * (position - bias), lookFrom };
     }
     const lengthX = bounds.max[0] - bounds.min[0];
     const widthY = bounds.max[1] - bounds.min[1];

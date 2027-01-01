@@ -1,0 +1,72 @@
+{
+  "link_budget": {
+    "frequency": {
+      "value": 1.694,
+      "unit": "GHz"
+    },
+    "distance": {
+      "value": 850,
+      "unit": "km"
+    },
+    "tx_power": {
+      "value": 37.0,
+      "unit": "dBm"
+    },
+    "tx_gain": {
+      "value": 6.0,
+      "unit": "dBi"
+    },
+    "rx_gain": {
+      "value": 2.3477966577429674,
+      "unit": "dBi"
+    },
+    "rx_loss": {
+      "value": 0,
+      "unit": "dB"
+    },
+    "misc_loss": {
+      "value": 4.2,
+      "unit": "dB"
+    },
+    "rx_sensitivity": {
+      "value": -99.1142746036713,
+      "unit": "dBm"
+    }
+  },
+  "cascade": {
+    "bandwidth": {
+      "value": 1.5,
+      "unit": "MHz"
+    },
+    "temperature": {
+      "value": 290.0,
+      "unit": "K"
+    },
+    "required_snr": {
+      "value": 8.0,
+      "unit": "dB"
+    },
+    "stages": [
+      {
+        "name": "Assumed SMA feed",
+        "gain_db": -0.6,
+        "nf_db": 0.6
+      },
+      {
+        "name": "NESDR SMArt v5 estimate",
+        "gain_db": 12,
+        "nf_db": 4.5
+      }
+    ]
+  },
+  "backend": "auto",
+  "polarization_loss_db": 3,
+  "tuner": {
+    "module": "NESDR SMArt v5 100701",
+    "source": "https://www.nooelec.com/store/nesdr-smart-sdr.html (3.2 MHz maximum, 1.5 MHz assumed usable)",
+    "min_mhz": 25,
+    "max_mhz": 1750,
+    "usable_bw_mhz": 1.5
+  },
+  "case": "Rev C estimated overhead, antenna terminal before feed, 290 K, unverified; engbench_run rf_network Python 3.12.9"
+}

@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "run_id": "20270101T223448559271Z-a1a04727",
+  "run_type": "solver",
+  "adapter": "rf_network",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2027-01-01T22:34:48.560521Z",
+  "started_at": "2027-01-01T22:34:48.559408Z",
+  "finished_at": "2027-01-01T22:34:48.592013Z",
+  "project": "sat_rx_ku",
+  "spine_sha256": "c4d6e33df687d51cef2988fb77813b0157d0c3a9577a0bb9b39e6cea2482d178",
+  "source_hashes": {},
+  "command": [
+    "python",
+    "-m",
+    "eng_core.adapters.rf_network_adapter"
+  ],
+  "inputs": [
+    {
+      "path": "runs/20270101T223448559271Z-a1a04727/stage/rf-config.json",
+      "sha256": "a4389ce6993a357eb4453a5d626af949db18b6fad5ad3dd14e2f520ba5fd41b7",
+      "media_type": "application/json",
+      "role": "rf-config"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20270101T223448559271Z-a1a04727/rf-network-report.json",
+      "sha256": "cf1315130cc39a21e4976d4f0714f6e44394524bc10d8cad6bddc3b37f81ca1e",
+      "media_type": "application/json",
+      "role": "solver-report"
+    }
+  ],
+  "metrics": {
+    "free_space_path_loss": {
+      "value": 173.4847,
+      "unit": "dB"
+    },
+    "eirp": {
+      "value": 30.0,
+      "unit": "dBm"
+    },
+    "received_power": {
+      "value": -108.4319,
+      "unit": "dBm"
+    },
+    "link_margin": {
+      "value": 10.7369,
+      "unit": "dB"
+    },
+    "cascade_gain": {
+      "value": 44.0,
+      "unit": "dB"
+    },
+    "cascade_noise_figure": {
+      "value": 0.8064,
+      "unit": "dB"
+    },
+    "noise_floor": {
+      "value": -113.1688,
+      "unit": "dBm"
+    },
+    "mds": {
+      "value": -119.1688,
+      "unit": "dBm"
+    },
+    "output_snr": {
+      "value": 4.7369,
+      "unit": "dB"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "264ba12c4377a8df0267391ef7954876f69b8fbf9381d9e6435c386131b580d7",
+    "source_parameters": {
+      "backend": "auto",
+      "cascade": {
+        "bandwidth": {
+          "unit": "MHz",
+          "value": 1
+        },
+        "required_snr": {
+          "unit": "dB",
+          "value": -6
+        },
+        "stages": [
+          {
+            "gain_db": 60,
+            "name": "PLL LNB conversion",
+            "nf_db": 0.8
+          },
+          {
+            "gain_db": -3,
+            "name": "RG6",
+            "nf_db": 3
+          },
+          {
+            "gain_db": -2,
+            "name": "Injector, DC block and transformer",
+            "nf_db": 2
+          },
+          {
+            "gain_db": -3,
+            "name": "1600 MHz 20 MHz preselector",
+            "nf_db": 3
+          },
+          {
+            "gain_db": -20,
+            "name": "Fixed pad",
+            "nf_db": 20
+          },
+          {
+            "gain_db": 12,
+            "name": "NESDR estimate",
+            "nf_db": 4.5
+          }
+        ],
+        "temperature": {
+          "unit": "K",
+          "value": 290
+        }
+      },
+      "link_budget": {
+        "distance": {
+          "unit": "km",
+          "value": 992.7783834972029
+        },
+        "frequency": {
+          "unit": "GHz",
+          "value": 11.35
+        },
+        "misc_loss": {
+          "unit": "dB",
+          "value": 5.818756823738225
+        },
+        "rx_gain": {
+          "unit": "dBi",
+          "value": 40.87163805069589
+        },
+        "rx_loss": {
+          "unit": "dB",
+          "value": 0
+        },
+        "rx_sensitivity": {
+          "unit": "dBm",
+          "value": -119.16877186107217
+        },
+        "tx_gain": {
+          "unit": "dBi",
+          "value": 0
+        },
+        "tx_power": {
+          "unit": "dBm",
+          "value": 30
+        }
+      }
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "installed",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "a660b01bdd0668b363367ba4d6969e0e64a2fa37ccc47a5d626bcffe3cbe68ef",
+    "duration_seconds": 0.0,
+    "engine": "skrf"
+  }
+}

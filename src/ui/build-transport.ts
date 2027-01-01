@@ -6,7 +6,6 @@ const paths = {
   muted: 'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',
   sound: 'M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q5 6 0 12',
   change: 'M5 4h10q3 0 3 3v5q0 3-3 3H9l-5 3v-3q-2 0-2-3V7q0-3 3-3zM11 18h5l4 3v-3q2 0 2-3v-5',
-  warning: 'M10.3 4a2 2 0 0 1 3.4 0l8.1 14a2 2 0 0 1-1.7 3H3.9a2 2 0 0 1-1.7-3zM12 9v5m0 3v.1',
 };
 
 function icon(name: keyof typeof paths) {
@@ -18,10 +17,14 @@ export function createTransport(steps: BuildStep[], frame: (i: number, t: number
   element.className = 'bp-controls';
   element.hidden = true;
   element.innerHTML = `
-    <div class="bp-warning" role="status" hidden>${icon('warning')}<span></span></div>
     <div class="bp-heading">
       <button type="button" class="bp-button bp-prev" aria-label="Previous step">${icon('prev')}</button>
-      <div class="bp-label" aria-live="polite"><span></span><strong></strong></div>
+      <div class="bp-label" aria-live="polite"><span></span><div class="bp-step-title"><strong></strong>
+        <button type="button" class="bp-caution" aria-label="Step warning" aria-describedby="bp-warning-text" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#ffd34d" stroke="#654600" d="M10.3 4a2 2 0 0 1 3.4 0l8.1 14a2 2 0 0 1-1.7 3H3.9a2 2 0 0 1-1.7-3z"/><path stroke="#432e00" stroke-width="2.2" stroke-linecap="round" d="M12 9v5m0 3v.1"/></svg>
+        </button>
+        <div class="bp-warning" id="bp-warning-text" role="tooltip" hidden></div>
+      </div></div>
       <button type="button" class="bp-button bp-next" aria-label="Next step">${icon('next')}</button>
     </div>
     <div class="bp-transport">
@@ -40,11 +43,35 @@ export function createTransport(steps: BuildStep[], frame: (i: number, t: number
   const slider = element.querySelector('input')!;
   const wave = get('.bp-wave'), played = get('.bp-played');
   const warning = get('.bp-warning'), position = get('.bp-label span'), title = get('.bp-label strong');
+  const caution = button('caution');
+  let hideTimer = 0;
+  function showWarning() {
+    clearTimeout(hideTimer);
+    warning.hidden = caution.hidden;
+  }
+  function hideWarning() {
+    clearTimeout(hideTimer);
+    warning.hidden = true;
+  }
+  function leaveWarning() {
+    if (!caution.matches(':focus')) hideTimer = window.setTimeout(hideWarning, 180);
+  }
+  caution.onmouseenter = warning.onmouseenter = showWarning;
+  caution.onmouseleave = warning.onmouseleave = leaveWarning;
+  caution.onfocus = showWarning;
+  caution.onclick = () => { caution.focus(); showWarning(); };
+  caution.onblur = hideWarning;
   const durations = steps.map(step => Math.max(0.01, step.duration || 1));
   const times = [0];
   for (const duration of durations) times.push(times[times.length - 1] + duration);
   const total = times[steps.length];
   slider.max = String(total);
+  slider.value = '0';
+  slider.setAttribute('aria-valuetext', 'Assembled product');
+  played.style.setProperty('--played', '0%');
+  position.textContent = steps.length + (steps.length === 1 ? ' step' : ' steps');
+  title.textContent = 'Assembled product';
+  prev.disabled = next.disabled = button('change').disabled = true;
 
   // Merge adjacent intervals only when they cannot fit a 2px capsule and 2px gap.
   const observer = new ResizeObserver(([entry]) => {
@@ -118,8 +145,10 @@ export function createTransport(steps: BuildStep[], frame: (i: number, t: number
     index = i;
     position.textContent = `Step ${i + 1} of ${steps.length}`;
     title.title = title.textContent = steps[i].title;
-    get('.bp-warning span').textContent = steps[i].warning || '';
-    warning.hidden = !steps[i].warning;
+    hideWarning();
+    warning.textContent = steps[i].warning || '';
+    caution.hidden = !steps[i].warning;
+    button('change').disabled = false;
     prev.disabled = i === 0;
     next.disabled = i === steps.length - 1;
     last = performance.now();
@@ -156,7 +185,8 @@ export function createTransport(steps: BuildStep[], frame: (i: number, t: number
     if (playing) raf = requestAnimationFrame(tick);
   }
   function start(replay = false) {
-    if (disposed || index < 0) return;
+    if (disposed || !steps.length) return;
+    if (index < 0) go(0);
     cancelAnimationFrame(raf);
     if (replay) holdMs = 0;
     if (replay || (progress === 1 && !holdMs)) render(0);
@@ -181,7 +211,8 @@ export function createTransport(steps: BuildStep[], frame: (i: number, t: number
   element.onkeydown = event => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
     const key = event.key.toLowerCase();
-    if (key === 'r') start(true);
+    if (key === 'escape' && !warning.hidden) hideWarning();
+    else if (key === 'r') start(true);
     else if (key === 'a') { auto = !auto; showPlay(); }
     else return;
     event.preventDefault();
@@ -190,6 +221,7 @@ export function createTransport(steps: BuildStep[], frame: (i: number, t: number
   function dispose() {
     disposed = true;
     pause();
+    hideWarning();
     observer.disconnect();
     element.remove();
   }

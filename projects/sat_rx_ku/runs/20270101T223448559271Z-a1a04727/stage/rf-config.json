@@ -1,0 +1,83 @@
+{
+  "link_budget": {
+    "frequency": {
+      "value": 11.35,
+      "unit": "GHz"
+    },
+    "distance": {
+      "value": 992.7783834972029,
+      "unit": "km"
+    },
+    "tx_power": {
+      "value": 30,
+      "unit": "dBm"
+    },
+    "tx_gain": {
+      "value": 0,
+      "unit": "dBi"
+    },
+    "rx_gain": {
+      "value": 40.87163805069589,
+      "unit": "dBi"
+    },
+    "rx_loss": {
+      "value": 0,
+      "unit": "dB"
+    },
+    "misc_loss": {
+      "value": 5.818756823738225,
+      "unit": "dB"
+    },
+    "rx_sensitivity": {
+      "value": -119.16877186107217,
+      "unit": "dBm"
+    }
+  },
+  "cascade": {
+    "stages": [
+      {
+        "name": "PLL LNB conversion",
+        "gain_db": 60,
+        "nf_db": 0.8
+      },
+      {
+        "name": "RG6",
+        "gain_db": -3,
+        "nf_db": 3
+      },
+      {
+        "name": "Injector, DC block and transformer",
+        "gain_db": -2,
+        "nf_db": 2
+      },
+      {
+        "name": "1600 MHz 20 MHz preselector",
+        "gain_db": -3,
+        "nf_db": 3
+      },
+      {
+        "name": "Fixed pad",
+        "gain_db": -20,
+        "nf_db": 20
+      },
+      {
+        "name": "NESDR estimate",
+        "gain_db": 12,
+        "nf_db": 4.5
+      }
+    ],
+    "bandwidth": {
+      "value": 1,
+      "unit": "MHz"
+    },
+    "temperature": {
+      "value": 290,
+      "unit": "K"
+    },
+    "required_snr": {
+      "value": -6,
+      "unit": "dB"
+    }
+  },
+  "backend": "auto"
+}

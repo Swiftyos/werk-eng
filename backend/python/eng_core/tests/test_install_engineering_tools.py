@@ -100,12 +100,22 @@ def test_dry_run_has_no_writes_downloads_or_processes(
     assert str(bin_dir) in output
     assert "--system-site-packages" in output
     assert "lxml==6.2.1" in output
-    assert "solidcraft==0.78.0" in output
-    assert "mcp==1.30.0" in output
+    assert "solidcraft==0.80.0" in output
+    assert "mcp==2.4.1" in output
     assert "KICAD_PATH=" in output
-    assert "gmsh==4.15.2" in output
+    assert "gmsh==5.0.0" in output
     assert "gmsh -version" in output
     assert "gmsh --version" not in output
+
+
+def test_single_tool_dry_run(capsys: pytest.CaptureFixture[str]) -> None:
+    assert installer.main(["--dry-run", "--tool", "solidcraft"]) == 0
+    output = capsys.readouterr().out
+    assert "[planned] solidcraft:" in output
+    assert output.count("[planned]") == 1
+    with pytest.raises(SystemExit) as error:
+        installer.main(["solvers", "--tool", "solidcraft", "--dry-run"])
+    assert error.value.code == 2
 
 
 def test_unsupported_platform_and_source_only_reporting(tmp_path: Path) -> None:

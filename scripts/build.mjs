@@ -50,6 +50,8 @@ fs.copyFileSync(path.join(archiveDir, 'LICENSE'), path.join(distUiDir, 'build-zi
 const formats = path.join(distUiDir, 'build-formats.js');
 fs.writeFileSync(formats, fs.readFileSync(formats, 'utf8').replace('../../node_modules/fflate/esm/browser.js', './build-zip.js'));
 
+fs.cpSync(path.join(srcUiDir, 'workshop'), path.join(distUiDir, 'workshop'), {recursive: true});
+
 // Keep the rigid-body solver local to Try it, including its MIT notice.
 const cannon = path.join(repoRoot, 'node_modules/cannon-es');
 fs.copyFileSync(path.join(cannon, 'dist/cannon-es.js'), path.join(distUiDir, 'try-cannon.js'));

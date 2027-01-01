@@ -1,0 +1,9 @@
+{
+  "backend/python/eng_core/src/eng_core/adapters/rf_network_adapter.py": "8e229a76ace44e29653dde3dbeb3ecddf2728b2030b1b1ec1bfdfa90af7f3549",
+  "projects/sat_rx_usbc/evidence/network-revc-overhead-20270101T222849Z/case.json": "e184bbf98c18bbf524ee5aa640917cf20999e710838e568181240d7b0d844058",
+  "projects/sat_rx_usbc/evidence/rf-viewer-20270101T175052Z/manifest.json": "47dc739c55cf9a100e20d833ed34328c178861f569d635e64359d977d59e8e47",
+  "projects/sat_rx_usbc/requirements.yaml": "d78a3ceabfefd99e95d9cbe6a87b627543d75183c89ff2045e132b762206bdf4",
+  "projects/sat_rx_usbc/runs/20270101T175116139317Z-1aa6cf9d/stage/openems-summary.json": "1e346429c8373a2547c36238f337d4f06267ec565cab76f3ad23d99f4b7e6ebc",
+  "projects/sat_rx_usbc/scripts/validate_rf.py": "d50accdc6a8165dba21dd075a243f0bee83606bd8d7d1c74023c223e5ccc8687",
+  "projects/sat_rx_usbc/spine.yaml": "e7a3cb613a5499a8e111674c319638114b8847c87a4815d824332f2c3437fa70"
+}

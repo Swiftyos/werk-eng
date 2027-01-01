@@ -9,14 +9,14 @@ Requires-Dist: PyYAML<7,>=6
 Requires-Dist: pint<1,>=0.24
 Requires-Dist: typing-extensions>=4.12
 Requires-Dist: cadquery<3,>=2.5
-Requires-Dist: solidcraft<0.76,>=0.75
-Requires-Dist: mcp<2,>=1.30
-Requires-Dist: mujoco<4,>=3.2
+Requires-Dist: solidcraft<0.81,>=0.80
+Requires-Dist: mcp<3,>=1.30
+Requires-Dist: mujoco<5,>=3.2
 Provides-Extra: meshing
-Requires-Dist: gmsh<5,>=4.12; extra == "meshing"
+Requires-Dist: gmsh<6,>=4.12; extra == "meshing"
 Requires-Dist: meshio<6,>=5.3; extra == "meshing"
 Provides-Extra: rf
-Requires-Dist: scikit-rf<2,>=1.0; extra == "rf"
+Requires-Dist: scikit-rf<3,>=1.0; extra == "rf"
 Requires-Dist: scipy<2,>=1.13; extra == "rf"
 Provides-Extra: mdo
 Requires-Dist: openmdao<4,>=3.34; extra == "mdo"
@@ -24,9 +24,9 @@ Requires-Dist: pymoo<1,>=0.6; extra == "mdo"
 Requires-Dist: SALib<2,>=1.5; extra == "mdo"
 Requires-Dist: scipy<2,>=1.13; extra == "mdo"
 Provides-Extra: all-python
-Requires-Dist: gmsh<5,>=4.12; extra == "all-python"
+Requires-Dist: gmsh<6,>=4.12; extra == "all-python"
 Requires-Dist: meshio<6,>=5.3; extra == "all-python"
-Requires-Dist: scikit-rf<2,>=1.0; extra == "all-python"
+Requires-Dist: scikit-rf<3,>=1.0; extra == "all-python"
 Requires-Dist: openmdao<4,>=3.34; extra == "all-python"
 Requires-Dist: pymoo<1,>=0.6; extra == "all-python"
 Requires-Dist: SALib<2,>=1.5; extra == "all-python"

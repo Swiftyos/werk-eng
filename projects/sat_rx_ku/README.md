@@ -1,0 +1,22 @@
+# SAT RX Rev D | passive Ku energy survey, not a Starlink terminal
+
+Simulation design only. No transmitter, payload decoding or service access. Rev C remains separate: the patch, its case, RF field and link are not valid for this architecture. No Ku CAD, installed pattern or full-wave run yet.
+
+## Receive path
+
+1. Track a selected satellite with a 1.2 m offset Ku reflector and matched universal linear PLL LNB. Assume 60% total aperture efficiency including feed/mismatch; no second feed penalty. Half-power width estimate 1.54°, combined pointing error budget 0.4° (including ephemeris, clock, mount and flex). Require a mount capable of following the pass including near zenith or exclude its blind zone. A 550 km overhead pass at 7.6 km/s implies about 0.8°/s sky rate before mount kinematics. Structural/wind, travel limits and electrical protection require separate review.
+2. Use low band (13 V nominal, 22 kHz off), 9750 MHz local oscillator. 11350 MHz converts to 1600 MHz. Assumed 60 dB gain, 0.8 dB NF from the experimental receiver in [Humphreys et al.](https://arxiv.org/abs/2210.11578), not a purchased unit specification. The test slice is a candidate, not confirmation of a live channel. Search other slices using the same LO and verified tuner limits if idle. Do not assume a 1 MHz window captures an entire 240 MHz signal.
+3. 75 Ω RG6 (3 dB budget) to a separate current-limited satellite-rated power inserter, DC to LNB only. Use independent DC block rated above supply and 75:50 Ω transformer (2 dB combined IF budget). Check polarity, loading and zero DC at radio side before connection. No LNB or tracker power from USB or SDR bias tee. Include surge, grounding and outdoor weather protection before installation.
+4. 50 Ω 1590–1610 MHz IF preselector (3 dB), 20 dB pad, NESDR SMArt v5 SMA input, USB interface to host. Replace patch connection, don't combine. [Tuner specification](https://www.nooelec.com/store/nesdr-smart-sdr.html). Assume gain 12 dB, NF 4.5 dB. Check aggregate blockers, image rejection, compression, clipping, stable USB rate, oscillator drift and calibration before field use. Capture at 2.4 MS/s if verified; offset tune to avoid DC and digitally select a calibrated 1 MHz noise bandwidth. Fixed gain, AGC off.
+
+## Evidence and limits
+
+Native rf_network 20270101T223448559271Z-a1a04727. See evidence/screen01 for inputs, commands, raw sweeps and paired-window trials. Use a new output directory for repeat runs. EIRP density **toward the site** is unknown. 0 dBW/MHz is a test condition, not a Starlink specification. 550 km circular orbit, 30° elevation, 3.01 dB assumed circular-to-linear loss, 2 dB other clear-path losses, 290 K reference, no interference. 216 computed cases include 5 dB fades. Aperture equation and local pointing approximation only, no synthetic 3D lobe. Converter is represented by scalar gain/noise, not a mixer simulation.
+
+Antenna-terminal power −108.43 dBm/MHz, noise −113.17 dBm in 1 MHz, SNR 4.74 dB. The archived 10.74 dB link margin is versus the initial −6 dB threshold, **not** the recommended operational headroom. Require ≥0 dB occupied SNR provisionally: 4.74 dB spare, or −0.26 dB spare with 5 dB added fade. Requires at least −4.74 dBW/MHz clear at the assumed geometry. No coverage prediction.
+
+Reject the initial 0.5 dB trigger: too sensitive to drift. Use guarded.py's 1.5 dB power rise over a clean matched off-source baseline, 10 ms windows, 5000 independent complex Gaussian samples assumed per window. At ±0.5 dB adverse drift, 0/100000 noise-only positives and 100000/100000 continuous 0 dB SNR positives. At modeled SNR with 10% occupancy, 0/100000 positives. No trial proves field reliability. Determine actual burst occupancy and optimize shorter windows using real recordings.
+
+## Review / next gate
+
+Simulation: conditional only; staged case checked and aperture power independently reconciled. Electrical, mechanical, assembly and manufacturing unverified: no selected parts or qualified installation. Visual: no new geometry. Release: hold. Calibrate with a known source and terminated input, compare on-track and adjacent empty-sky windows at equal elevation against time-stamped pass predictions. Check nearby geostationary sources and repeat across multiple passes and frequencies. Energy alone cannot identify Starlink. Need site, component data, mount tests and recorded positives/negatives for detection and false-alarm acceptance.

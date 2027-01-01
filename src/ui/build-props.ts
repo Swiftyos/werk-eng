@@ -9,7 +9,7 @@ export function releaseProps(group: THREE.Group) {
   group.traverse(node => {
     if (!(node instanceof THREE.Mesh || node instanceof THREE.Sprite)) return;
     if (node instanceof THREE.Mesh) node.geometry.dispose();
-    node.material.map?.dispose();
+    for (const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap']) node.material[key]?.dispose();
     node.material.dispose();
   });
   group.clear();
@@ -102,7 +102,8 @@ export function workMat() {
     ctx.lineWidth = 2;
     ctx.strokeRect(14, 14, 996, 996);
   });
-  const mat = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({map, toneMapped: false}));
+  const mat = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshStandardMaterial({map, roughness:.87}));
+  mat.receiveShadow=true;
   mat.rotation.x = -Math.PI / 2;
   return mat;
 }

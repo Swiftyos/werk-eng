@@ -3,83 +3,64 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>3D Build — Engineering Toolkit</title>
+    <title>3D Build Setup</title>
     <link rel="stylesheet" href="toolkit.css" />
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "../../vendor/three/build/three.module.js",
-          "three/addons/": "../../vendor/three/examples/jsm/"
-        }
-      }
-    </script>
   </head>
   <body>
-    <div class="toolkit-shell">
-      <header class="topbar">
-        <div class="brand-block">
-          <span class="brand-mark" aria-hidden="true"><werk-icon name="box"></werk-icon></span>
-          <div class="brand-copy">
-            <h1>3D Build</h1>
-            <p id="workspace-label">Local engineering workbench</p>
-          </div>
-        </div>
-        <div class="header-controls">
-          <div id="connection-status" class="connection-status" aria-live="polite"></div>
-          <label class="project-picker" id="workspace-picker" for="workspace-select" hidden>
-            <span>Workspace</span>
-            <select id="workspace-select" class="werk-select" aria-label="Active workspace"></select>
-          </label>
-          <label class="project-picker" for="project-select">
-            <span id="project-picker-label">Project</span>
-            <select id="project-select" class="werk-select" aria-label="Selected engineering project">
-              <option value="">No project selected</option>
-            </select>
-          </label>
-          <button id="open-viewer-button" class="werk-btn werk-btn-ghost" type="button" data-action="open-viewer" title="Open active project in 3D Build viewer">
-            <werk-icon name="box" aria-hidden="true"></werk-icon>
-            <span>3D Build</span>
-          </button>
-          <button id="refresh-button" class="werk-btn werk-btn-ghost" type="button" data-action="refresh-all" title="Refresh projects, inspection, and jobs">
-            <werk-icon name="refresh-cw" aria-hidden="true"></werk-icon>
-            <span>Refresh</span>
-          </button>
-        </div>
+    <main class="werk-page">
+      <header>
+        <div><h1>Backend setup</h1><div class="werk-caption" id="source"></div></div>
+        <button class="werk-btn werk-btn-primary" data-run="full_setup"><werk-icon name="download"></werk-icon>Install all tools</button>
       </header>
-
-      <div class="workspace-body">
-        <nav id="tab-nav" class="rail-nav" aria-label="Engineering sections">
-          <div class="nav-caption">Workspace</div>
-          <button type="button" class="nav-item" data-tab="overview"><werk-icon name="layout-dashboard" aria-hidden="true"></werk-icon><span>Overview</span></button>
-          <button type="button" class="nav-item" data-tab="spine"><werk-icon name="git-fork" aria-hidden="true"></werk-icon><span>Spine</span></button>
-          <button type="button" class="nav-item" data-tab="requirements"><werk-icon name="list-checks" aria-hidden="true"></werk-icon><span>Requirements</span></button>
-          <button type="button" class="nav-item" data-tab="runs"><werk-icon name="history" aria-hidden="true"></werk-icon><span>Runs</span></button>
-          <button type="button" class="nav-item" data-tab="artifacts"><werk-icon name="package-open" aria-hidden="true"></werk-icon><span>Artifacts</span></button>
-          <button type="button" class="nav-item" data-tab="adapters"><werk-icon name="blocks" aria-hidden="true"></werk-icon><span>Adapters</span></button>
-          <button type="button" class="nav-item" data-tab="workshop"><werk-icon name="factory" aria-hidden="true"></werk-icon><span>Workshop</span></button>
-          <button type="button" class="nav-item" data-tab="library"><werk-icon name="library" aria-hidden="true"></werk-icon><span>Library</span></button>
-          <button type="button" class="nav-item" data-tab="hardware"><werk-icon name="cpu" aria-hidden="true"></werk-icon><span>Hardware</span></button>
-          <button type="button" class="nav-item" data-tab="jobs"><werk-icon name="loader-circle" aria-hidden="true"></werk-icon><span>Jobs</span><span id="jobs-nav-badge" class="nav-badge" hidden></span></button>
-          <button type="button" class="nav-item" data-tab="settings"><werk-icon name="settings" aria-hidden="true"></werk-icon><span>Settings</span><span id="setup-nav-badge" class="nav-badge" hidden></span></button>
-          <div class="nav-footnote">
-            <werk-icon name="shield-check" aria-hidden="true"></werk-icon>
-            <span>Writes use Werk confirmation. Verification remains evidence-based.</span>
+      <p id="error" role="alert" hidden></p>
+      <section id="task" hidden>
+        <header><strong id="task-title"></strong><button class="werk-btn werk-btn-danger" id="cancel">Cancel</button></header>
+        <pre id="log"></pre>
+      </section>
+      <section>
+        <header>
+          <h2>Core backend <span class="werk-badge" id="health" role="status">Checking…</span></h2>
+          <button class="werk-btn werk-btn-sm" id="refresh"><werk-icon name="refresh-cw"></werk-icon>Recheck</button>
+        </header>
+        <details id="diagnostics"><summary id="summary">Backend diagnostics</summary>
+          <div id="checks"></div>
+          <div class="actions"><button class="werk-btn werk-btn-sm" data-run="restart_bridge">Restart bridge</button></div>
+        </details>
+      </section>
+      <section>
+        <header>
+          <div><h2>Tool inventory</h2><div class="werk-caption" id="count" role="status">Reading adapter registry…</div></div>
+          <div class="actions" style="margin-top: 0">
+            <button class="werk-btn werk-btn-sm" id="updates">Check for updates</button>
+            <button class="werk-btn werk-btn-sm werk-btn-primary" id="update-all" data-run="update_all" disabled>Update all</button>
           </div>
-        </nav>
-
-        <main id="main-content" class="main-content" tabindex="-1">
-          <div id="global-notice" class="global-notice" aria-live="polite"></div>
-          <div id="job-progress" class="job-progress" aria-live="polite"></div>
-          <div id="tab-content" class="tab-content"></div>
-        </main>
-      </div>
-
-      <footer class="statusbar">
-        <span id="sidecar-detail">Connecting to the local engineering bridge…</span>
-        <span id="job-summary">No background jobs</span>
-      </footer>
-    </div>
-    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+        </header>
+        <p class="werk-caption" id="update-plan" hidden></p>
+        <div class="filters">
+          <input class="werk-input" type="search" aria-label="Search tools" id="search" placeholder="Search tools, adapters or purpose" />
+          <select class="werk-select" id="filter" aria-label="Filter tools">
+            <option value="all">All tools</option><option value="missing">Needs setup</option>
+            <option value="unavailable">Unavailable</option><option value="updates">Updates</option>
+            <option value="adapter">Adapters</option><option value="extra">Supporting tools</option>
+          </select>
+        </div>
+        <p class="werk-caption">Expand a tool for details. Install uses the backend’s pinned version. Newer upstream releases are listed for review.</p>
+        <div id="versions"></div>
+      </section>
+      <details>
+        <summary>Installation options</summary>
+        <p class="werk-caption">Full setup runs pnpm, syncs Python with uv and runs the installer for all adapter groups. Some tools require separate prerequisites. Preview the plan before installing.</p>
+        <div class="actions">
+          <button class="werk-btn" data-run="install_adapters_dry_run">Preview adapter plan</button>
+          <button class="werk-btn" data-run="install_js">Install JS dependencies</button>
+          <button class="werk-btn" data-run="sync_python">Sync Python</button>
+          <button class="werk-btn" data-run="sync_python_extras">Sync Python extras</button>
+          <button class="werk-btn" data-run="install_adapters">Install all adapters</button>
+          <button class="werk-btn" data-run="install_adapters" data-group="dfm">Install DFM tools</button>
+          <button class="werk-btn" data-run="install_adapters" data-group="solvers">Install solvers</button>
+        </div>
+      </details>
+    </main>
     <script type="module" src="toolkit-app.js"></script>
   </body>
 </html>

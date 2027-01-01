@@ -6,7 +6,7 @@ requires-python = ">=3.11"
 license = {text = "MIT License with an Anthropic exclusion"}
 dependencies = [
   "eng-core",
-  "mcp>=1.2,<2",
+  "mcp>=1.2,<3",
 ]
 
 [project.scripts]

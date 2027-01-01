@@ -1,3 +1,4 @@
+import {inventory, installable, updatePlan, type Probe} from './tool-inventory.ts';
 import {resolveReviewRef} from './viewer-host.ts';
 import {execFile, spawn} from 'node:child_process';
 import type {ChildProcess} from 'node:child_process';
@@ -118,7 +119,6 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
   let sidecar: SidecarStatus = {status: 'starting'};
   const jobs = new Map<string, Job>();
   const jobControllers = new Map<string, AbortController>();
-  const inspectionCache = new Map<string, unknown>();
   let activeSidecarRoots = new Set<string>();
   let lastFocusedWorkspaceId = '';
 
@@ -332,21 +332,39 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       .map(publicJob);
   }
 
+  let toolWarning = '';
+  let coreWarning = '';
+  let removeRail: (() => void) | undefined;
+  let currentBadge = '';
+  let updateCount = 0;
   function updatePill() {
+    if (stopping) return;
+    const warning = sidecar.status === 'error' ? sidecar.error || 'Bridge unavailable' : coreWarning || toolWarning;
+    // Rail badges are registration properties, not mutable status pills.
+    const updateText = updateCount ? updateCount + (updateCount === 1 ? ' tool update available' : ' tool updates available') : '';
+    const badge = (warning ? '!' : '') + (updateCount || '');
+    if (!removeRail || currentBadge !== badge) {
+      currentBadge = badge;
+      removeRail?.();
+      removeRail = ctx.ui.registerRailPage({
+        id: 'engineering', title: '3D Build', icon: 'box', order: 20,
+        ...(badge ? {badge} : {}), htmlFile: 'dist/ui/panel.html',
+      });
+    }
     const running = [...jobs.values()].filter(job => job.status === 'running').length;
     const setupRunning = activeSetupTask?.status === 'running';
     ctx.ui.setStatusPill('engbench-status', {
       slot: 'windowbar',
-      label: setupRunning ? '3D Build: Setup' : running ? '3D Build (' + running + ')' : '3D Build',
+      label: setupRunning ? '3D Build: Setup' : running ? '3D Build (' + running + ')' : updateCount ? '3D Build · ' + updateCount : '3D Build',
       detail: setupRunning
         ? activeSetupTask!.label
-        : sidecar.status === 'ready'
+        : [warning, updateText].filter(Boolean).join(' · ') || (sidecar.status === 'ready'
           ? running
             ? running + ' background job' + (running === 1 ? '' : 's') + ' running'
             : 'Engineering backend ready'
-          : sidecar.error || 'Engineering backend ' + sidecar.status + ' — click to configure',
-      icon: 'box',
-      tone: setupRunning
+          : sidecar.error || 'Engineering backend ' + sidecar.status + ' — click to configure'),
+      icon: warning ? 'triangle-alert' : updateCount ? 'circle-arrow-up' : 'box',
+      tone: setupRunning || warning
         ? 'warn'
         : sidecar.status === 'error'
           ? 'warn'
@@ -354,7 +372,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
             ? 'warn'
             : running
               ? 'warn'
-              : 'good',
+              : updateCount ? 'neutral' : 'good',
       rpcMethod: 'open.engineering',
       rpcPayload: {},
     });
@@ -397,6 +415,56 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     }
   }
 
+  // Coalesce startup and UI checks, without caching old availability after a restart.
+  let pendingProbe: Promise<Probe[]> | undefined;
+  async function registryProbe(): Promise<Probe[]> {
+    const request = async (method: string) => {
+      const response = await sidecarFetch('/engineering', {
+        method: 'POST', body: {method, params: {}}, signal: AbortSignal.timeout(21000),
+      });
+      const adapters = record(response.result).adapters;
+      if (!Array.isArray(adapters)) throw new Error('No adapter results returned');
+      return adapters;
+    };
+    const [names, results] = await Promise.all([request('eng_list_adapters'), request('eng_probe_adapters')]);
+    const byName = new Map<string, Probe>();
+    for (const name of names) if (typeof name === 'string') byName.set(name, {adapter: name});
+    for (const item of results) byName.set(item.adapter, item);
+    if (!byName.size) throw new Error('Empty adapter registry');
+    return [...byName.values()];
+  }
+
+  function probes() {
+    if (!pendingProbe) {
+      const request = registryProbe().finally(() => {
+        if (pendingProbe === request) pendingProbe = undefined;
+      });
+      pendingProbe = request;
+    }
+    return pendingProbe;
+  }
+
+  async function checkInventory(scope?: WorkspaceScopeInput | string, online = false) {
+    const root = configuration(scope).root;
+    const bridge = baseUrl;
+    let error = '';
+    let results: Probe[] | undefined;
+    if (sidecar.status === 'ready') {
+      try { results = await probes(); } catch (e) { error = message(e); }
+    } else error = sidecar.error || 'Bridge not ready';
+    const tools = await inventory(root, results, online);
+    const missing = tools.filter(item => item.attention).map(item => item.name);
+    if (!stopping && bridge === baseUrl && root === configuration(scope).root) {
+      if (!error) {
+        updateCount = tools.filter(tool => tool.update).length;
+        if (online) ctx.emit('releases-checked', {});
+      }
+      toolWarning = error ? 'Adapter checks incomplete' : missing.length ? 'Needs setup: ' + missing.join(', ') : '';
+      updatePill();
+    }
+    return {tools, error, plan: updatePlan(tools)};
+  }
+
   async function getSetupStatus(scope?: WorkspaceScopeInput | string) {
     const cfg = configuration(scope);
     const [
@@ -435,6 +503,10 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
 
     const ready = backendDirExists && hostSourceExists && tsxReady && venvReady && sidecar.status === 'ready';
 
+    const prerequisites = [pnpmTool, uvTool, pythonTool].filter(tool => !tool.found).map(tool => tool.name);
+    coreWarning = !ready ? 'Core backend needs setup' : !installerExists ? 'Adapter installer missing'
+      : prerequisites.length ? 'Missing: ' + prerequisites.join(', ') : '';
+    updatePill();
     return {
       ready,
       backendPath: cfg.root,
@@ -461,7 +533,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
   }
 
   async function sidecarFetch(endpoint: string, init: {method?: string; body?: unknown; signal?: AbortSignal} = {}) {
-    if (!baseUrl || !bearerToken) throw new Error('The local engineering bridge is not ready. Open the Settings tab to finish backend setup.');
+    if (!baseUrl || !bearerToken) throw new Error('The local engineering bridge is not ready. Open 3D Build Setup to finish backend setup.');
     const response = await fetch(baseUrl + endpoint, {
       method: init.method || (init.body === undefined ? 'GET' : 'POST'),
       headers: {
@@ -549,7 +621,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       const tsxLoader = path.join(root, 'node_modules/tsx/dist/loader.mjs');
       const loaderInfo = await stat(tsxLoader).catch(() => undefined);
       if (!loaderInfo?.isFile()) {
-        throw new Error('Backend JS dependencies are not installed yet. Open Settings and run Setup.');
+        throw new Error('Backend JS dependencies are not installed yet. Open 3D Build Setup.');
       }
       const roots = await collectAllSidecarRoots(ctx, {
         backendRoot: root,
@@ -642,7 +714,9 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       baseUrl = 'http://127.0.0.1:' + port;
       await sidecarFetch('/health', {signal: AbortSignal.timeout(5000)});
       sidecar = {status: 'ready'};
+      pendingProbe = undefined;
       emitUpdate();
+      void Promise.all([getSetupStatus(scope), checkInventory(scope, true)]).catch(e => ctx.log.warn('Setup check:', message(e)));
     })().catch(async error => {
       sidecar = {status: 'error', error: message(error)};
       await stopSidecar();
@@ -715,6 +789,14 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         if (setupAborted) throw new Error('Setup cancelled by user');
         appendLog(`\n$ ${step.cmd} ${step.args.join(' ')}\n`);
         const code = await runCommandStreaming(step.cmd, step.args, step.cwd, appendLog);
+        if (code === 1 && step.args[0] === path.join(step.cwd, 'scripts/install_engineering_tools.py')) {
+          // Unsupported adapters also return 1. Don't leave a freshly installed core offline.
+          if (restartAfter && !setupAborted) {
+            appendLog('\nRestarting the bridge after partial adapter setup…\n');
+            await restartSidecar(workspaceId);
+          }
+          throw new Error('Adapter plan incomplete. Check skipped or failed entries above.');
+        }
         if (code !== 0) {
           throw new Error(`${step.title} exited with code ${code}`);
         }
@@ -748,9 +830,6 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       });
       job.result = response.result;
       job.status = 'succeeded';
-      if (job.method === 'eng_inspect' && job.projectPath) {
-        inspectionCache.set(job.projectPath, response.result);
-      }
     } catch (error) {
       job.status = 'failed';
       job.error = message(error);
@@ -789,10 +868,6 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       body: {method, params},
       signal: context?.signal,
     });
-    const projectPath = params.project_path ?? params.projectPath;
-    if (method === 'eng_inspect' && typeof projectPath === 'string') {
-      inspectionCache.set(projectPath, response.result);
-    }
     return response.result;
   }
 
@@ -983,6 +1058,22 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       return getSetupStatus(scopeFromPayload(body));
     });
 
+    ctx.rpc.handle('setup.inventory', payload => {
+      const body = record(payload);
+      return checkInventory(scopeFromPayload(body), body.online === true);
+    });
+    ctx.rpc.handle('setup.versions', async payload => {
+      const body = record(payload);
+      return (await checkInventory(scopeFromPayload(body), body.online === true)).tools;
+    });
+    ctx.rpc.handle('setup.probe', async payload => {
+      await ensureSidecar(scopeFromPayload(record(payload)));
+      return {adapters: (await probes()).map(({adapter, available, version, unavailable_reason}) => ({
+        adapter, available, version: version?.split('\n')[0].slice(0, 120),
+        unavailable_reason: unavailable_reason?.slice(0, 400),
+      }))};
+    });
+
     ctx.rpc.handle('setup.saveConfig', async payload => {
       const body = record(payload);
       const scope = scopeFromPayload(body);
@@ -1026,9 +1117,10 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         return {setup: await getSetupStatus(workspaceId)};
       }
 
-      if (activeSetupTask?.status === 'running') {
-        throw new Error('A setup task is already running: ' + activeSetupTask.label);
+      function ensureIdle() {
+        if (activeSetupTask?.status === 'running') throw new Error('A setup task is already running: ' + activeSetupTask.label);
       }
+      ensureIdle();
 
       const cfg = configuration(workspaceId);
       const root = cfg.root;
@@ -1042,18 +1134,44 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
       let needsConfirm = true;
       let restartAfter = true;
 
-      if (action === 'install_js') {
+      let summary = '';
+      if (action === 'update_all') {
+        const {plan, error} = await checkInventory(scope);
+        if (error) throw new Error('Recheck adapters before updating: ' + error);
+        if (!plan.automatic.length) throw new Error('No automatic updates available. Review individual releases in Updates.');
+        label = 'Update all compatible tools (' + plan.automatic.length + ')';
+        summary = plan.automatic.join('\n') + '\n\n' + (plan.manual.length ? 'Manual review: ' + plan.manual.join(', ') + '\n\n' : '');
+        const blenderScript = path.join(root, 'scripts/update_blender.py');
+        if (plan.blender) {
+          summary += 'Quit Blender first. The previous app will be kept in /Applications as a backup.\n\n';
+          steps.push({title: 'Check Blender', cmd: 'python3', args: [blenderScript, '--preflight'], cwd: root});
+        }
+        if (plan.packages.length) {
+          steps.push({title: 'Update Python packages', cmd: 'uv', cwd: root,
+            args: ['sync', '--all-packages', '--extra', 'all-python', '--inexact',
+              ...plan.packages.flatMap(pkg => ['--upgrade-package', pkg])]});
+        }
+        for (const tool of plan.installers) {
+          steps.push({title: 'Update ' + tool, cmd: 'python3', args: [installerScript, '--tool', tool, '--project-root', root], cwd: root});
+        }
+        if (plan.blender) steps.push({title: 'Update Blender', cmd: 'python3', args: [blenderScript], cwd: root});
+      } else if (action === 'install_tool') {
+        const tool = text(body.tool, 'tool', 48);
+        if (!installable.has(tool)) throw new Error('Unsupported installer target');
+        label = 'Install configured version of ' + tool;
+        steps.push({title: label, cmd: 'python3', args: [installerScript, '--tool', tool, '--project-root', root], cwd: root});
+      } else if (action === 'install_js') {
         label = 'Install JS sidecar dependencies (pnpm install)';
         steps.push({title: 'pnpm install', cmd: 'pnpm', args: ['install'], cwd: root});
       } else if (action === 'sync_python') {
         label = 'Sync Python environment (uv sync --all-packages)';
-        steps.push({title: 'uv sync', cmd: 'uv', args: ['sync', '--all-packages'], cwd: root});
+        steps.push({title: 'uv sync', cmd: 'uv', args: ['sync', '--all-packages', '--inexact'], cwd: root});
       } else if (action === 'sync_python_extras') {
         label = 'Sync optional Python solver extras (meshing, rf, mdo)';
         steps.push({
           title: 'uv sync extras',
           cmd: 'uv',
-          args: ['sync', '--all-packages', '--extra', 'all-python'],
+          args: ['sync', '--all-packages', '--extra', 'all-python', '--inexact'],
           cwd: root,
         });
       } else if (action === 'install_adapters_dry_run') {
@@ -1078,7 +1196,7 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         label = 'Full backend & adapter setup (pnpm + uv + all adapters)';
         steps.push(
           {title: 'pnpm install', cmd: 'pnpm', args: ['install'], cwd: root},
-          {title: 'uv sync', cmd: 'uv', args: ['sync', '--all-packages'], cwd: root},
+          {title: 'uv sync', cmd: 'uv', args: ['sync', '--all-packages', '--extra', 'all-python', '--inexact'], cwd: root},
           {
             title: 'Install all adapters',
             cmd: 'python3',
@@ -1094,12 +1212,13 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
         const commandSummary = steps.map(s => `${s.cmd} ${s.args.join(' ')}`).join('\n');
         const approved = await ctx.ui.confirm({
           title: label + '?',
-          message: `Working directory: ${root}\n\nCommands:\n${commandSummary}`,
-          confirmLabel: 'Run setup',
+          message: `${summary}Working directory: ${root}\n\nCommands:\n${commandSummary}`,
+          confirmLabel: action === 'update_all' ? 'Update all' : 'Run setup',
         });
         if (!approved) return {cancelled: true};
       }
 
+      ensureIdle();
       setupAborted = false;
       const task: SetupTask = {
         id: randomUUID(),
@@ -2132,81 +2251,17 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
   }
 
   function registerUi() {
-    ctx.ui.registerRailPage({
-      id: 'engineering',
-      title: '3D Build',
-      icon: 'box',
-      order: 20,
-      htmlFile: 'dist/ui/panel.html',
-    });
-    ctx.ui.registerPanel({
-      id: 'project-pulse',
-      title: '3D Build',
-      icon: 'box',
-      railPage: 'engineering',
-      render: async context => {
-        const scope: WorkspaceScopeInput = {
-          workspaceId: context.workspaceId,
-          workspacePath: context.workspacePath,
-        };
-        const scan = await scanConfiguration(scope);
-        const wsId = scan.workspace.id || undefined;
-        const storedSelected = selectedStorage(wsId).get<string>('selectedProject') || '';
-        const selected = scan.projects.some(p => p.path === storedSelected)
-          ? storedSelected
-          : scan.projects[0]?.path || '';
-        const selectedInfo = scan.projects.find(p => p.path === selected);
-        const inspection = selected ? inspectionCache.get(selected) as Record<string, unknown> | undefined : undefined;
-        const validation = inspection?.validation as Record<string, unknown> | undefined;
-        const running = [...jobs.values()].filter(job => job.status === 'running' && (!wsId || !job.workspaceId || job.workspaceId === wsId)).length;
-        return {
-          title: 'Project Pulse',
-          icon: 'box',
-          spec: {
-            root: 'stack',
-            elements: {
-              stack: {type: 'Stack', props: {}, children: ['stats', 'open', 'viewer']},
-              stats: {
-                type: 'Stats',
-                props: {
-                  items: [
-                    {label: 'Workspace', value: scan.workspace.name},
-                    {label: 'Projects', value: String(scan.projects.length), tone: scan.projects.length ? 'good' : 'neutral'},
-                    {label: 'Selected', value: selectedInfo?.name || (selected ? path.basename(selected) : 'None')},
-                    {
-                      label: running ? 'Background' : 'Bridge',
-                      value: running ? running + ' running' : sidecar.status,
-                      tone: running ? 'warn' : sidecar.status === 'ready' ? 'good' : sidecar.status === 'error' ? 'bad' : 'warn',
-                    },
-                  ],
-                },
-              },
-              open: {
-                type: 'Button',
-                props: {label: 'Open Engineering Workbench'},
-                on: {press: {action: 'rpc', params: {method: 'open.engineering', payload: {workspaceId: scan.workspace.id, workspacePath: scan.workspace.dirs[0] || ''}}}},
-              },
-              viewer: {
-                type: 'Button',
-                props: {label: 'Open 3D Build Viewer'},
-                on: {press: {action: 'rpc', params: {method: 'open.viewer', payload: {workspaceId: scan.workspace.id, workspacePath: scan.workspace.dirs[0] || '', ...(selected ? {path: selected} : {})}}}},
-              },
-            },
-          },
-        };
-      },
-    });
     ctx.ui.registerCommand({
       id: 'open-engineering',
-      title: 'Open 3D Build Workbench',
-      subtitle: 'Projects, spine, verification, runs, artifacts, adapters, and backend setup',
+      title: 'Open 3D Build Setup',
+      subtitle: 'Check backend status, check for updates, and install tools',
       icon: 'wrench',
       group: '3D Build',
       run: async () => ctx.ui.openRailPage('engineering'),
     });
     ctx.ui.registerWorkspaceMenu({
       id: 'open-engineering',
-      label: 'Open 3D Build Workbench',
+      label: 'Open 3D Build Setup',
       icon: 'box',
       run: async context => {
         if (context?.workspaceId) {
@@ -2234,12 +2289,19 @@ export async function registerToolkitHost(ctx: HostModContext): Promise<() => Pr
     emitUpdate();
   });
 
+  const dailyUpdates = setInterval(() => {
+    if (!stopping && sidecar.status === 'ready' && activeSetupTask?.status !== 'running') {
+      void checkInventory(undefined, true).catch(e => ctx.log.warn('Update check:', message(e)));
+    }
+  }, 24 * 60 * 60 * 1000);
+
   // Attempt sidecar startup non-fatally so fresh installs open cleanly to Settings
   void ensureSidecar().catch(error => {
     ctx.log.warn('Engineering bridge startup pending setup:', message(error));
   });
 
   return async () => {
+    clearInterval(dailyUpdates);
     stopSettingsWatch();
     stopWorkspaceWatch();
     stopping = true;

@@ -16,6 +16,12 @@ export type BuildStep = {
   section: string; title: string; instruction: string; warning?: string; tools: string[];
   duration: number; visible: string[]; tracks: BuildTrack[]; focus: string[];
 };
+export type Workshop = {
+  printer: string;
+  equipment: string[];
+  drawers: {name:string; items:{name:string; eta?:string}[]}[];
+};
 export type BuildPlan = {
+  workshop?: Workshop;
   generated: boolean; tools: string[]; parts: BuildPart[]; steps: BuildStep[]; shopping: string; bom: string;
 };

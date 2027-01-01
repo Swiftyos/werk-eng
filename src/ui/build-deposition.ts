@@ -51,15 +51,25 @@ export function contour(meshes: THREE.BufferGeometry[], y: number) {
 }
 
 // A visual cross-section study only, never a slicer or machine toolpath.
-export function deposition(parent: THREE.Group, source: THREE.Group, size: THREE.Vector3, job: NonNullable<BuildTrack['print']>) {
-  const printer = makePrinter();
+type DeskPrinter = {home: THREE.Vector3; mm: number; move(offset: THREE.Vector3): void; restore(): void};
+export function deposition(parent: THREE.Group, source: THREE.Group, size: THREE.Vector3, job: NonNullable<BuildTrack['print']>, dock?: DeskPrinter) {
+  const printer = dock ? undefined : makePrinter();
   const stage = new THREE.Group();
-  stage.scale.setScalar(job.bed);
+  // Keep the CAD scale for jobs that fit. Oversize previews are illustrative only.
+  const scale = dock ? Math.min(1, 256*dock.mm/Math.max(size.x,size.z), 150*dock.mm/size.y) : 1;
+  stage.scale.setScalar(job.bed*scale);
   parent.add(stage);
-  stage.add(printer.root);
+  if (printer) stage.add(printer.root);
   const height = size.y / job.bed;
   const plane = new THREE.Plane(new V(0,-1,0));
-  const filament = new THREE.MeshStandardMaterial({color: job.color, roughness: .58, side: THREE.DoubleSide, clippingPlanes: [plane]});
+  const materials = new Set<THREE.Material>();
+  function clipped(original: THREE.Material) {
+    const copy = original.clone();
+    copy.side = THREE.DoubleSide;
+    copy.clippingPlanes = [plane];
+    materials.add(copy);
+    return copy;
+  }
   const part = new THREE.Group();
   stage.add(part);
   const geometry: THREE.BufferGeometry[] = [];
@@ -70,14 +80,15 @@ export function deposition(parent: THREE.Group, source: THREE.Group, size: THREE
     if (!(node instanceof THREE.Mesh)) return;
     const g = node.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(worldToBed, node.matrixWorld));
     geometry.push(g);
-    part.add(new THREE.Mesh(g, filament));
+    const material = Array.isArray(node.material) ? node.material.map(clipped) : clipped(node.material);
+    part.add(new THREE.Mesh(g, material));
   });
   source.visible = false;
   const bead = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({color: 0xffedbc, side: THREE.DoubleSide}));
   stage.add(bead);
   let previousSegment = -1;
   let slice = -1, path: ReturnType<typeof contour>;
-  const tip = new V();
+  const tip = new V(), offset = new V();
   function trace(level: number) {
     slice = level;
     previousSegment = -1;
@@ -100,7 +111,7 @@ export function deposition(parent: THREE.Group, source: THREE.Group, size: THREE
     const layers = progress < .16 ? progress / .16 : 1 + (progress-.16)/.84*(job.layers-1);
     const level = Math.min(job.layers-1, Math.floor(layers));
     if (level !== slice) trace(level);
-    plane.constant = t >= .94 ? size.y * 1.01 : size.y * level / job.layers;
+    const printed = t >= .94 ? size.y * 1.01 : size.y * level / job.layers;
     part.visible = level > 0;
     const distance = path.length * (layers-level);
     const i = path.ordered.findIndex(seg => seg.end >= distance);
@@ -125,8 +136,24 @@ export function deposition(parent: THREE.Group, source: THREE.Group, size: THREE
       positions.needsUpdate = true;
       bead.geometry.setDrawRange(0, 6 * (i+1));
     } else tip.set(0,(level+.5)*height/job.layers,0);
-    if (t >= .94) tip.lerp(new V(.43,Math.min(.62,height+.14),-.39),(t-.94)/.06);
-    printer.move(tip.x,tip.y,tip.z);
+    if (!dock && t >= .94) tip.lerp(new V(.43,Math.min(.62,height+.14),-.39),(t-.94)/.06);
+    if (dock) {
+      offset.copy(tip).multiplyScalar(stage.scale.x);
+      if (t >= .94) offset.lerp(new V(95*dock.mm,size.y*scale+14*dock.mm,-90*dock.mm),(t-.94)/.06);
+      stage.position.copy(dock.home);
+      stage.position.y -= offset.y;
+      dock.move(offset);
+    } else printer!.move(tip.x,tip.y,tip.z);
+    // Three.js evaluates clipping planes in world coordinates, not bed coordinates.
+    plane.constant = stage.position.y + printed*scale;
   }
-  return {frame, dispose() {stage.removeFromParent(); releaseProps(stage);}};
+  return {frame, scale, dispose() {
+    dock?.restore();
+    stage.removeFromParent();
+    // Cloned CAD materials still share textures with the original assembly.
+    part.removeFromParent();
+    for (const g of geometry) g.dispose();
+    for (const material of materials) material.dispose();
+    releaseProps(stage);
+  }};
 }

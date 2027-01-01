@@ -1,0 +1,3 @@
+backend/.venv/bin/python projects/sat_rx_ku/scripts/estimate.py projects/sat_rx_ku/evidence/screen01; native engbench_run rf_network case.json; 550 km spherical orbit, hypothetical EIRP per MHz
+Python 3.12.9
+2.5.5

@@ -16,14 +16,18 @@ from eng_core.hardware.base import (
 )
 from eng_core.service import EngineeringService
 from eng_core.workshop import validate_workshop as core_validate_workshop
-from mcp.server.fastmcp import FastMCP
+
+try:
+    from mcp.server.mcpserver import MCPServer
+except ImportError:  # Existing installations before Update all
+    from mcp.server.fastmcp import FastMCP as MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import ValidationError
 
 P = ParamSpec("P")
 R = TypeVar("R")
 
-mcp = FastMCP(
+mcp = MCPServer(
     "eng-mcp",
     instructions="Inspect and modify a project spine, build compiled artifacts, evaluate portable workshop profiles, run provenance-tracked engineering adapters, and execute approval-gated hardware/traveler workflows.",
 )
