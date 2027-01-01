@@ -1,0 +1,20 @@
+{
+  "backend/python/eng_core/src/eng_core/adapters/calculix_adapter.py": "5d294129e1f52398e1e1434e429773cd9696d01313d752f3e56a1c1228cdc244",
+  "backend/rust/Cargo.toml": "d9f01ff1ca98a6f8c5319275f15555a2893904b080a197a14a34bc16ec23e2c7",
+  "backend/rust/crates/engbench-lbm/src/fluid.rs": "6e47a3a80c28e9a53fbde4858df054264e166c5d6fef0a6c7d18e14bed5b4bf3",
+  "backend/rust/crates/engbench-numerics/Cargo.toml": "29e05886bb30af5c896523e030a407babba9b68db7df24daf36e60f2b48a2872",
+  "backend/rust/crates/engbench-numerics/src/cx.rs": "9a616b81336b0b9d0ab676218a6ff27466745ef65b8b59e1874732f5e42aa45f",
+  "backend/rust/crates/engbench-numerics/src/lib.rs": "1eb0e497a0e782622fa275ab298bb534b114379fdfcab38efff7fa4ec76ed383",
+  "backend/rust/crates/engbench-numerics/src/math.rs": "e3cfe4da03d2690be59280920bf1a393847265d42a9cb5f5ebfe31adc055d4b7",
+  "backend/rust/crates/engbench-numerics/src/sym.rs": "e83bce21a0c8c61da892b722f2f0b7fd7782a339429b97426380bab20bc7015c",
+  "projects/kestrel_vtol/artifacts/latest/kestrel_vtol.glb": "9ecb025b2f071bdce3329434e9e3332323d6b58baa31564367eece896827c1f9",
+  "projects/kestrel_vtol/scripts/kestrel.py": "e63741ecb9846beabc1c81b6925c147c401b3f079f05559377deec6f3099d261",
+  "projects/kestrel_vtol/spine.yaml": "71f1e3c528864a1e2a3440280b25b28d0542d1a54ca811dcc07271ba0bec707b",
+  "projects/kestrel_vtol/studies/aero/aircraft.py": "495a3ffc33457da3f69f5fe4e46b0b7627ae70adc0eadaf0cde5525929a9e43a",
+  "projects/kestrel_vtol/studies/aero/tunnel.rs": "92f48850bee91b5965abd10379414349209ec5d86b5ddb5119295ec2ed00c64b",
+  "projects/kestrel_vtol/studies/aero/whole.py": "0a64c54f59a7e673d56acfdd2a05a0769f1109d3258e7dbfd5af97f0e2a5acae",
+  "projects/kestrel_vtol/studies/control/solve.py": "5cb16c26f129e160068c6db1ed14484aa5913808246e22b06df12bd84c1743d8",
+  "projects/kestrel_vtol/studies/evidence/20270101T181122844974Z/parameters.json": "33adb23f440b520263aff74ecff7323278564ba545f566583723f427c01c5cd3",
+  "projects/kestrel_vtol/studies/heat/run.py": "d36e1e1d1b681846169d11a49eeeb9d533b3506f063f7540fd975db7b3bbe0bc",
+  "projects/kestrel_vtol/studies/run.py": "e3991d4562bb7baa79ae455a606bb1010248083be64178dd10f18a2593b7e3f1"
+}

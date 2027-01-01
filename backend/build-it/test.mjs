@@ -43,6 +43,36 @@ test('inventory, preparation, sequence, rotation and removal snapshots', () => {
   }
 });
 
+test('categories separate identical processes in trays, list and BOM', () => {
+  const plan = compileGuide([...parts, {...parts[0], id: 'radio'}], {...guide(), parts: [
+    {id: 'radio', category: 'electronics', process: 'Buy'},
+    {id: 'pin', category: 'hardware', process: 'Buy', quantity: 2},
+    {id: 'base', category: 'fabricated', process: 'Mill'},
+    {id: 'cap', category: 'printable'},
+  ]});
+  assert.deepEqual(plan.parts.map(p => p.group), ['Printable parts','Electronics','Fabricated parts','Standard hardware']);
+  for (const p of plan.parts) {
+    assert.ok(plan.shopping.includes(p.group + '\n- ' + p.quantity + ' × ' + p.label));
+    assert.ok(plan.bom.includes('"' + p.category + '"'));
+  }
+  assert.doesNotMatch(plan.shopping, /price|cost|\$/i);
+  assert.match(plan.bom, /"Mill"/);
+  assert.throws(() => compileGuide(parts, {...guide(), parts: [{id:'pin', category:'typo'}]}), /parts\[0\]\.category/);
+  assert.throws(() => compileGuide(parts, {...guide({actions:[{type:'print', part:'pin'}]}),
+    parts: [{id:'pin', category:'hardware'}]}), /printable category/);
+});
+
+test('legacy and generated guides distinguish purchases without assuming unknowns are bought', () => {
+  const model = ['flight_controller','camera_mount','M3_screw','camera','panel','kit'].map(id => ({...parts[0], id}));
+  const categories = plan => Object.fromEntries(plan.parts.map(p => [p.id,p.category]));
+  assert.deepEqual(categories(compileGuide(model)), {flight_controller:'electronics',camera_mount:'unclassified',
+    M3_screw:'hardware',camera:'electronics',panel:'unclassified',kit:'unclassified'});
+  const plan = compileGuide(model, {...guide(), parts: [{id:'camera', process:'Buy'}, {id:'panel', process:'Laser cut'},
+    {id:'kit', process:'Buy'}, {id:'M3_screw', category:'printable'}]});
+  assert.deepEqual(categories(plan), {flight_controller:'electronics',camera_mount:'unclassified',
+    M3_screw:'printable',camera:'electronics',panel:'fabricated',kit:'purchased'});
+});
+
 test('parallel cues stay independent of offsets and respect explicit timing', () => {
   const toolPath = [[0, 1, 0], [2, 1, 0]];
   const p = compileGuide(parts, guide({actions: [{...insert, type: 'fasten', from: [0, 5, 0], toolPath},
@@ -86,7 +116,7 @@ test('PETG yields one isolated bed per part without changing other materials', (
   const plan = compileGuide(model);
   const prints = plan.steps.filter(s => s.tracks[0]?.print);
   assert.deepEqual(prints.map(s => s.visible), [['base'], ['pin']]);
-  assert.equal(plan.parts.find(p => p.id === 'cap').process, 'Buy');
+  assert.equal(plan.parts.find(p => p.id === 'cap').process, 'Needs review');
   assert.ok(!plan.bom.includes('Other parts'));
   const explicit = compileGuide(parts, guide({actions: [{type:'print', part:'base'}]}));
   assert.equal(explicit.parts.find(p => p.id === 'base').process, 'Filament print');
@@ -123,4 +153,27 @@ test('printer checks use export units, plate spacing, Z height and corner exclus
   assert.equal(fit([250,250,100], profile('P1')), 'oversize');
   assert.equal(fit([100,100,257], profile('P2S')), 'height');
   assert.equal(fit(size, profile('Other')), 'unknown');
+});
+
+test('packing shares plates, splits excess copies and respects materials, rotations and cutter zones', async () => {
+  const {pack} = await import('../../dist/ui/build-packing.js');
+  const {printers} = await import('../../dist/ui/build-printers.js');
+  const run = (parts, name='P2S', colors=false) => pack(parts,1,printers.find(p=>p.name.endsWith(name)),colors);
+  const a = {id:'a',quantity:1,size:[242.435,24,93],material:'PETG'};
+  const b = {...a,id:'b',size:[93,24,242.435]};
+  const pair = run([a,b]);
+  assert.equal(pair.plates.length,1);
+  assert.equal(pair.plates[0].pieces[1].rotated,true);
+  assert.equal(run([{...a,quantity:3}]).plates.length,2);
+  assert.equal(run([a,{...b,material:'PLA'}]).plates.length,2);
+  assert.equal(run([a,b],'P2S',true).plates.length,2);
+  assert.equal(run([a],'A1 mini').manual.length,1);
+  assert.equal(run([{...a,quantity:501}]),null);
+  const batch = run([{...a,size:[29,12,41],quantity:80}],'P1');
+  assert.equal(batch.plates.flatMap(p=>p.pieces).length,80);
+  for (const {pieces} of batch.plates) for (const [i,p] of pieces.entries()) {
+    assert.ok(p.x>=23 || p.y>=33);
+    assert.ok(p.x>=3 && p.y>=3 && p.x+p.w<=253 && p.y+p.h<=253);
+    for (const q of pieces.slice(i+1)) assert.ok(p.x+p.w+5<=q.x || q.x+q.w+5<=p.x || p.y+p.h+5<=q.y || q.y+q.h+5<=p.y);
+  }
 });

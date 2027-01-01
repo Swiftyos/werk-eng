@@ -3552,6 +3552,23 @@ body {
 }
 
 /* Empty State */
+.sc-sim-request {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--sc-card-bg);
+  color: var(--sc-text);
+  font-size: 12px;
+}
+.sc-sim-hud-wrap .sc-sim-request { max-width: min(260px, 75vw); }
+.sc-sim-empty-card .sc-sim-request { justify-content: center; background: none; }
+.sc-sim-empty-card .sc-sim-request span { display: none; }
+
 .sc-sim-empty {
   position: absolute;
   inset: 0;
@@ -4164,6 +4181,54 @@ body {
   .rv-bar button { padding-inline: 4px; }
 }
 
+.sc-mode-view.field-mode {
+  inset: 0; width: auto; max-width: none; padding: 0; border: 0;
+  background: none; box-shadow: none; backdrop-filter: none; pointer-events: none;
+  overflow: hidden; color: var(--sc-text); font: 12px/1.45 var(--font-sans,sans-serif);
+  font-variant-numeric: tabular-nums;
+  & button { color: inherit; font: inherit; border: 0; background: none; cursor: pointer; border-radius: 7px; padding: 5px 8px; }
+  & button:hover { background: var(--sc-control-hover); }
+  & :is(.field-card,.field-legend,.field-controls) {
+    pointer-events: auto; background: var(--sc-card-bg); border-radius: 13px;
+    box-shadow: var(--sc-shadow); border: 1px solid var(--sc-border-strong); padding: 12px;
+  }
+  & .field-card { position: absolute; right: 12px; top: 12px; width: min(304px,92%); max-height: calc(100% - 24px); overflow: auto; }
+  & header, & .field-legend > div:last-child, & .field-controls, & label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  & .field-fold { font-size: 15px; text-align: left; font-weight: 620; flex: 1; padding-left: 0; }
+  & .field-exit { font-size: 18px; line-height: 1; }
+  & :is(small,p,details) { font-size: 12px; color: var(--sc-text-muted); }
+  & details { border-top: 1px solid var(--sc-border-strong); padding-block: 10px; }
+  & summary { cursor: pointer; }
+  & .field-inputs { padding: 8px 0; margin-top: 6px; border-block: 1px solid var(--sc-border-strong); }
+  & .field-inputs label { margin-bottom: 6px; }
+  & .field-inputs input { flex: 0 0 88px; padding: 4px 6px; color: inherit; font: inherit; background: var(--sc-subcard-bg); border: 1px solid var(--sc-border-strong); border-radius: 6px; }
+  & .field-inputs button { background: var(--sc-blue); color: white; font-weight: 600; }
+  & .field-inputs button:disabled { opacity: .6; cursor: wait; }
+  & .field-inputs small { margin-left: 6px; font-size: 11px; overflow-wrap: anywhere; }
+  & .field-values > div { margin: 8px 0; }
+  & .field-values b { float: right; font-weight: 600; }
+  & .field-values i { display: block; height: 3px; border-radius: 3px; margin-top: 4px; }
+  & .field-dock { position: absolute; bottom: 14px; transform: translateX(-50%); width: min(396px,94%); }
+  & .field-legend { padding: 8px 14px; text-align: center; margin: 0 12px 7px; font-size: 11px; }
+  & .field-legend > div:first-child { height: 7px; border-radius: 5px; margin: 5px 0 2px; }
+  & .field-controls { padding: 9px 10px; }
+  & label { min-width: 0; flex: 1; }
+  & input { min-width: 40px; width: 0; flex: 1; accent-color: var(--sc-blue); }
+  & .field-controls button { background: var(--sc-subcard-bg); }
+  & .field-card:has(.field-body[hidden]) { width: min(210px,92%); }
+  & header { position: sticky; top: -12px; z-index: 1; background: var(--sc-card-bg); }
+  & .solver-report label[hidden] { display: none; }
+  & .solver-report figure { border-top: 1px solid var(--sc-border-strong); padding-block: 9px; margin: 0; }
+  & .solver-report figure > div { display: none; }
+  & .solver-report output { display: block; color: var(--sc-text-muted); font-size: 11px; }
+}
+.solver-report {
+  & svg { display: block; width: 100%; overflow: visible; }
+  & svg text { fill: var(--sc-text-muted); font-size: 16px; }
+  & svg circle { fill: var(--sc-blue-text); stroke: var(--sc-card-bg); stroke-width: 2; r: 6px; }
+  & dl > div { display: flex; justify-content: space-between; gap: 8px; margin-block: 6px; }
+  & dd { margin: 0; white-space: nowrap; }
+}
 /* In-scene harness controls leave the CAD viewbar and view cube unobstructed. */
 .cad-wiring:not([hidden]) {
   position: absolute; top: 62px; left: 12px; z-index: 11;

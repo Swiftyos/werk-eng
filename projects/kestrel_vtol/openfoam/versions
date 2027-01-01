@@ -1,0 +1,7 @@
+sha256:df5efab852832b3584e2008c22b48e2f47a7983352a014689496cf39c8b574bd
+openfoam	1912.200626-3+b1
+aarch64
+uv run --no-project --with trimesh==5.2.6 --with scipy python surface.py |tee surface.log;  python3 setup.py; bash run.sh
+5.2.6 2.6.0 666 334230 [[-1.49984448e+00 -6.90227722e-01 -1.30873472e-18]
+ [ 1.49984448e+00  1.07200000e+00  7.23000000e-01]]
+333354 False

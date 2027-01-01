@@ -1,0 +1,1923 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "id": "Equipment_tray",
+      "category": "printable",
+      "label": "Equipment tray",
+      "notes": "Fit coupon only; print flat",
+      "process": "Filament print",
+      "material": "PETG"
+    },
+    {
+      "id": "Battery_12S_44V4",
+      "category": "electronics",
+      "label": "Battery 12S 44V4",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Cell_index_bands",
+      "category": "electronics",
+      "label": "Cell index bands",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Webbing_1",
+      "category": "purchased",
+      "label": "Webbing 1",
+      "notes": "Retention concept only"
+    },
+    {
+      "id": "Webbing_2",
+      "category": "purchased",
+      "label": "Webbing 2",
+      "notes": "Retention concept only"
+    },
+    {
+      "id": "Main_fuse_and_service_isolator",
+      "category": "electronics",
+      "label": "Main fuse and service isolator",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Isolator_pull",
+      "category": "electronics",
+      "label": "Isolator pull",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Fused_distribution",
+      "category": "electronics",
+      "label": "Fused distribution",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Bus_input_tower",
+      "category": "electronics",
+      "label": "Bus input tower",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Branch_fuse_windows",
+      "category": "electronics",
+      "label": "Branch fuse windows",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Autopilot_IMU",
+      "category": "electronics",
+      "label": "Autopilot IMU",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Orientation_chevron",
+      "category": "electronics",
+      "label": "Orientation chevron",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Regulator_12S_to_5V",
+      "category": "electronics",
+      "label": "Regulator 12S to 5V",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Receiver_2GHz4",
+      "category": "electronics",
+      "label": "Receiver 2GHz4",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "GNSS_dome",
+      "category": "electronics",
+      "label": "GNSS dome",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "GNSS_patch",
+      "category": "electronics",
+      "label": "GNSS patch",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Dipole_balun",
+      "category": "electronics",
+      "label": "Dipole balun",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Dipole_lower",
+      "category": "electronics",
+      "label": "Dipole lower",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Dipole_upper",
+      "category": "electronics",
+      "label": "Dipole upper",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "port_front_base",
+      "category": "electronics",
+      "label": "port front base",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "port_front_bell",
+      "category": "electronics",
+      "label": "port front bell",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "port_front_rim",
+      "category": "electronics",
+      "label": "port front rim",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "port_front_shaft",
+      "category": "electronics",
+      "label": "port front shaft",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "port_rear_base",
+      "category": "electronics",
+      "label": "port rear base",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "port_rear_bell",
+      "category": "electronics",
+      "label": "port rear bell",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "port_rear_rim",
+      "category": "electronics",
+      "label": "port rear rim",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "port_rear_shaft",
+      "category": "electronics",
+      "label": "port rear shaft",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "starboard_front_base",
+      "category": "electronics",
+      "label": "starboard front base",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "starboard_front_bell",
+      "category": "electronics",
+      "label": "starboard front bell",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "starboard_front_rim",
+      "category": "electronics",
+      "label": "starboard front rim",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "starboard_front_shaft",
+      "category": "electronics",
+      "label": "starboard front shaft",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "starboard_rear_base",
+      "category": "electronics",
+      "label": "starboard rear base",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "starboard_rear_bell",
+      "category": "electronics",
+      "label": "starboard rear bell",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "starboard_rear_rim",
+      "category": "electronics",
+      "label": "starboard rear rim",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "starboard_rear_shaft",
+      "category": "electronics",
+      "label": "starboard rear shaft",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "cruise_drive",
+      "category": "electronics",
+      "label": "cruise drive",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "cruise_adapter",
+      "category": "electronics",
+      "label": "cruise adapter",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "camera_gimbal",
+      "category": "electronics",
+      "label": "camera gimbal",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "camera",
+      "category": "electronics",
+      "label": "camera",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "barrel",
+      "category": "electronics",
+      "label": "barrel",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "trim",
+      "category": "electronics",
+      "label": "trim",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "optic",
+      "category": "electronics",
+      "label": "optic",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "iris",
+      "category": "electronics",
+      "label": "iris",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "indicator",
+      "category": "electronics",
+      "label": "indicator",
+      "notes": "Imported exterior detail; part of parent module"
+    },
+    {
+      "id": "Pack_socket",
+      "category": "hardware",
+      "label": "Pack socket",
+      "notes": "Keyed 2-pole shell reference only"
+    },
+    {
+      "id": "Service_plug",
+      "category": "hardware",
+      "label": "Service plug",
+      "notes": "Keyed 2-pole shell reference only"
+    },
+    {
+      "id": "Key_latch",
+      "category": "hardware",
+      "label": "Key latch",
+      "notes": "Part of shroud"
+    },
+    {
+      "id": "W01_PACK_POS",
+      "category": "fabricated",
+      "label": "W01 PACK POS",
+      "notes": "BAT.POS \u2192 ISO.INPOS \u00b7 27.0 mm CL only"
+    },
+    {
+      "id": "W02_BUS_POS",
+      "category": "fabricated",
+      "label": "W02 BUS POS",
+      "notes": "ISO.OUTPOS \u2192 BUS.INPOS \u00b7 88.0 mm CL only"
+    },
+    {
+      "id": "W03_BUS_POS",
+      "category": "fabricated",
+      "label": "W03 BUS POS",
+      "notes": "BUS.REGPOS \u2192 BEC.INPOS \u00b7 33.4 mm CL only"
+    },
+    {
+      "id": "W04_V5",
+      "category": "fabricated",
+      "label": "W04 V5",
+      "notes": "BEC.OUTPOS \u2192 FC.POS \u00b7 3.0 mm CL only"
+    },
+    {
+      "id": "W05_PACK_NEG",
+      "category": "fabricated",
+      "label": "W05 PACK NEG",
+      "notes": "BAT.NEG \u2192 ISO.INNEG \u00b7 27.0 mm CL only"
+    },
+    {
+      "id": "W06_BUS_NEG",
+      "category": "fabricated",
+      "label": "W06 BUS NEG",
+      "notes": "ISO.OUTNEG \u2192 BUS.INNEG \u00b7 88.0 mm CL only"
+    },
+    {
+      "id": "W07_BUS_NEG",
+      "category": "fabricated",
+      "label": "W07 BUS NEG",
+      "notes": "BUS.REGNEG \u2192 BEC.INNEG \u00b7 41.4 mm CL only"
+    },
+    {
+      "id": "W08_GND",
+      "category": "fabricated",
+      "label": "W08 GND",
+      "notes": "BEC.OUTNEG \u2192 FC.NEG \u00b7 3.0 mm CL only"
+    },
+    {
+      "id": "ESC_1_port_front",
+      "category": "electronics",
+      "label": "ESC 1 port front",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Heatsink_1",
+      "category": "electronics",
+      "label": "Heatsink 1",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Comb_1",
+      "category": "printable",
+      "label": "Comb 1",
+      "notes": "Fit coupon only; print flat",
+      "process": "Filament print",
+      "material": "PETG"
+    },
+    {
+      "id": "Header_1",
+      "category": "electronics",
+      "label": "Header 1",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "W09_BUS_POS",
+      "category": "fabricated",
+      "label": "W09 BUS POS",
+      "notes": "BUS.1POS \u2192 ESC1.POS \u00b7 457.3 mm CL only"
+    },
+    {
+      "id": "W10_PWM1",
+      "category": "fabricated",
+      "label": "W10 PWM1",
+      "notes": "FC.S10 \u2192 ESC1.S0 \u00b7 507.5 mm CL only"
+    },
+    {
+      "id": "W11_BUS_NEG",
+      "category": "fabricated",
+      "label": "W11 BUS NEG",
+      "notes": "BUS.1NEG \u2192 ESC1.NEG \u00b7 457.3 mm CL only"
+    },
+    {
+      "id": "W12_REF1",
+      "category": "fabricated",
+      "label": "W12 REF1",
+      "notes": "FC.S11 \u2192 ESC1.S1 \u00b7 513.1 mm CL only"
+    },
+    {
+      "id": "W13_U1",
+      "category": "fabricated",
+      "label": "W13 U1",
+      "notes": "ESC1.U \u2192 M1.U \u00b7 513.4 mm CL only"
+    },
+    {
+      "id": "W14_V1",
+      "category": "fabricated",
+      "label": "W14 V1",
+      "notes": "ESC1.V \u2192 M1.V \u00b7 513.4 mm CL only"
+    },
+    {
+      "id": "W15_W1",
+      "category": "fabricated",
+      "label": "W15 W1",
+      "notes": "ESC1.W \u2192 M1.W \u00b7 513.4 mm CL only"
+    },
+    {
+      "id": "ESC_2_port_rear",
+      "category": "electronics",
+      "label": "ESC 2 port rear",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Heatsink_2",
+      "category": "electronics",
+      "label": "Heatsink 2",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Comb_2",
+      "category": "printable",
+      "label": "Comb 2",
+      "notes": "Fit coupon only; print flat",
+      "process": "Filament print",
+      "material": "PETG"
+    },
+    {
+      "id": "Header_2",
+      "category": "electronics",
+      "label": "Header 2",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "W16_BUS_POS",
+      "category": "fabricated",
+      "label": "W16 BUS POS",
+      "notes": "BUS.2POS \u2192 ESC2.POS \u00b7 457.3 mm CL only"
+    },
+    {
+      "id": "W17_PWM2",
+      "category": "fabricated",
+      "label": "W17 PWM2",
+      "notes": "FC.S20 \u2192 ESC2.S0 \u00b7 583.5 mm CL only"
+    },
+    {
+      "id": "W18_BUS_NEG",
+      "category": "fabricated",
+      "label": "W18 BUS NEG",
+      "notes": "BUS.2NEG \u2192 ESC2.NEG \u00b7 457.3 mm CL only"
+    },
+    {
+      "id": "W19_REF2",
+      "category": "fabricated",
+      "label": "W19 REF2",
+      "notes": "FC.S21 \u2192 ESC2.S1 \u00b7 589.1 mm CL only"
+    },
+    {
+      "id": "W20_U2",
+      "category": "fabricated",
+      "label": "W20 U2",
+      "notes": "ESC2.U \u2192 M2.U \u00b7 533.4 mm CL only"
+    },
+    {
+      "id": "W21_V2",
+      "category": "fabricated",
+      "label": "W21 V2",
+      "notes": "ESC2.V \u2192 M2.V \u00b7 533.4 mm CL only"
+    },
+    {
+      "id": "W22_W2",
+      "category": "fabricated",
+      "label": "W22 W2",
+      "notes": "ESC2.W \u2192 M2.W \u00b7 533.4 mm CL only"
+    },
+    {
+      "id": "ESC_3_starboard_front",
+      "category": "electronics",
+      "label": "ESC 3 starboard front",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Heatsink_3",
+      "category": "electronics",
+      "label": "Heatsink 3",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Comb_3",
+      "category": "printable",
+      "label": "Comb 3",
+      "notes": "Fit coupon only; print flat",
+      "process": "Filament print",
+      "material": "PETG"
+    },
+    {
+      "id": "Header_3",
+      "category": "electronics",
+      "label": "Header 3",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "W23_BUS_POS",
+      "category": "fabricated",
+      "label": "W23 BUS POS",
+      "notes": "BUS.3POS \u2192 ESC3.POS \u00b7 457.3 mm CL only"
+    },
+    {
+      "id": "W24_PWM3",
+      "category": "fabricated",
+      "label": "W24 PWM3",
+      "notes": "FC.S30 \u2192 ESC3.S0 \u00b7 507.5 mm CL only"
+    },
+    {
+      "id": "W25_BUS_NEG",
+      "category": "fabricated",
+      "label": "W25 BUS NEG",
+      "notes": "BUS.3NEG \u2192 ESC3.NEG \u00b7 457.3 mm CL only"
+    },
+    {
+      "id": "W26_REF3",
+      "category": "fabricated",
+      "label": "W26 REF3",
+      "notes": "FC.S31 \u2192 ESC3.S1 \u00b7 513.1 mm CL only"
+    },
+    {
+      "id": "W27_U3",
+      "category": "fabricated",
+      "label": "W27 U3",
+      "notes": "ESC3.U \u2192 M3.U \u00b7 501.4 mm CL only"
+    },
+    {
+      "id": "W28_V3",
+      "category": "fabricated",
+      "label": "W28 V3",
+      "notes": "ESC3.V \u2192 M3.V \u00b7 513.4 mm CL only"
+    },
+    {
+      "id": "W29_W3",
+      "category": "fabricated",
+      "label": "W29 W3",
+      "notes": "ESC3.W \u2192 M3.W \u00b7 525.4 mm CL only"
+    },
+    {
+      "id": "ESC_4_starboard_rear",
+      "category": "electronics",
+      "label": "ESC 4 starboard rear",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Heatsink_4",
+      "category": "electronics",
+      "label": "Heatsink 4",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Comb_4",
+      "category": "printable",
+      "label": "Comb 4",
+      "notes": "Fit coupon only; print flat",
+      "process": "Filament print",
+      "material": "PETG"
+    },
+    {
+      "id": "Header_4",
+      "category": "electronics",
+      "label": "Header 4",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "W30_BUS_POS",
+      "category": "fabricated",
+      "label": "W30 BUS POS",
+      "notes": "BUS.4POS \u2192 ESC4.POS \u00b7 457.3 mm CL only"
+    },
+    {
+      "id": "W31_PWM4",
+      "category": "fabricated",
+      "label": "W31 PWM4",
+      "notes": "FC.S40 \u2192 ESC4.S0 \u00b7 583.5 mm CL only"
+    },
+    {
+      "id": "W32_BUS_NEG",
+      "category": "fabricated",
+      "label": "W32 BUS NEG",
+      "notes": "BUS.4NEG \u2192 ESC4.NEG \u00b7 457.3 mm CL only"
+    },
+    {
+      "id": "W33_REF4",
+      "category": "fabricated",
+      "label": "W33 REF4",
+      "notes": "FC.S41 \u2192 ESC4.S1 \u00b7 589.1 mm CL only"
+    },
+    {
+      "id": "W34_U4",
+      "category": "fabricated",
+      "label": "W34 U4",
+      "notes": "ESC4.U \u2192 M4.U \u00b7 521.4 mm CL only"
+    },
+    {
+      "id": "W35_V4",
+      "category": "fabricated",
+      "label": "W35 V4",
+      "notes": "ESC4.V \u2192 M4.V \u00b7 533.4 mm CL only"
+    },
+    {
+      "id": "W36_W4",
+      "category": "fabricated",
+      "label": "W36 W4",
+      "notes": "ESC4.W \u2192 M4.W \u00b7 545.4 mm CL only"
+    },
+    {
+      "id": "ESC_5_cruise",
+      "category": "electronics",
+      "label": "ESC 5 cruise",
+      "notes": "Module envelope; details included"
+    },
+    {
+      "id": "Heatsink_5",
+      "category": "electronics",
+      "label": "Heatsink 5",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "W37_BUS_POS",
+      "category": "fabricated",
+      "label": "W37 BUS POS",
+      "notes": "BUS.5POS \u2192 ESC5.POS \u00b7 80.9 mm CL only"
+    },
+    {
+      "id": "W38_PWM5",
+      "category": "fabricated",
+      "label": "W38 PWM5",
+      "notes": "FC.S50 \u2192 ESC5.S0 \u00b7 230.6 mm CL only"
+    },
+    {
+      "id": "W39_BUS_NEG",
+      "category": "fabricated",
+      "label": "W39 BUS NEG",
+      "notes": "BUS.5NEG \u2192 ESC5.NEG \u00b7 80.9 mm CL only"
+    },
+    {
+      "id": "W40_REF5",
+      "category": "fabricated",
+      "label": "W40 REF5",
+      "notes": "FC.S51 \u2192 ESC5.S1 \u00b7 230.6 mm CL only"
+    },
+    {
+      "id": "W41_U5",
+      "category": "fabricated",
+      "label": "W41 U5",
+      "notes": "ESC5.U \u2192 M5.U \u00b7 114.0 mm CL only"
+    },
+    {
+      "id": "W42_V5",
+      "category": "fabricated",
+      "label": "W42 V5",
+      "notes": "ESC5.V \u2192 M5.V \u00b7 114.0 mm CL only"
+    },
+    {
+      "id": "W43_W5",
+      "category": "fabricated",
+      "label": "W43 W5",
+      "notes": "ESC5.W \u2192 M5.W \u00b7 114.0 mm CL only"
+    },
+    {
+      "id": "W44_V5",
+      "category": "fabricated",
+      "label": "W44 V5",
+      "notes": "FC.RCV5 \u2192 RC.V5 \u00b7 3.0 mm CL only"
+    },
+    {
+      "id": "W45_V5",
+      "category": "fabricated",
+      "label": "W45 V5",
+      "notes": "FC.GPSV5 \u2192 GPS.V5 \u00b7 157.3 mm CL only"
+    },
+    {
+      "id": "W46_V5",
+      "category": "fabricated",
+      "label": "W46 V5",
+      "notes": "FC.CAMV5 \u2192 CAM.V5 \u00b7 467.3 mm CL only"
+    },
+    {
+      "id": "W47_GND",
+      "category": "fabricated",
+      "label": "W47 GND",
+      "notes": "FC.RCGND \u2192 RC.GND \u00b7 3.0 mm CL only"
+    },
+    {
+      "id": "W48_GND",
+      "category": "fabricated",
+      "label": "W48 GND",
+      "notes": "FC.GPSGND \u2192 GPS.GND \u00b7 157.3 mm CL only"
+    },
+    {
+      "id": "W49_GND",
+      "category": "fabricated",
+      "label": "W49 GND",
+      "notes": "FC.CAMGND \u2192 CAM.GND \u00b7 467.3 mm CL only"
+    },
+    {
+      "id": "W50_RC_FC_TX",
+      "category": "fabricated",
+      "label": "W50 RC FC TX",
+      "notes": "FC.RCTX \u2192 RC.RX \u00b7 3.0 mm CL only"
+    },
+    {
+      "id": "W51_GPS_FC_TX",
+      "category": "fabricated",
+      "label": "W51 GPS FC TX",
+      "notes": "FC.GPSTX \u2192 GPS.RX \u00b7 157.3 mm CL only"
+    },
+    {
+      "id": "W52_CAM_FC_TX",
+      "category": "fabricated",
+      "label": "W52 CAM FC TX",
+      "notes": "FC.CAMTX \u2192 CAM.RX \u00b7 467.3 mm CL only"
+    },
+    {
+      "id": "W53_RC_FC_RX",
+      "category": "fabricated",
+      "label": "W53 RC FC RX",
+      "notes": "FC.RCRX \u2192 RC.TX \u00b7 3.0 mm CL only"
+    },
+    {
+      "id": "W54_GPS_FC_RX",
+      "category": "fabricated",
+      "label": "W54 GPS FC RX",
+      "notes": "FC.GPSRX \u2192 GPS.TX \u00b7 157.3 mm CL only"
+    },
+    {
+      "id": "W55_CAM_FC_RX",
+      "category": "fabricated",
+      "label": "W55 CAM FC RX",
+      "notes": "FC.CAMRX \u2192 CAM.TX \u00b7 467.3 mm CL only"
+    },
+    {
+      "id": "W56_COAX",
+      "category": "fabricated",
+      "label": "W56 COAX",
+      "notes": "RC.RF \u2192 ANT.FEED \u00b7 138.4 mm CL only"
+    },
+    {
+      "id": "Main_leads_ferrules",
+      "category": "electronics",
+      "label": "Main leads ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Logic_supply_ferrules",
+      "category": "electronics",
+      "label": "Logic supply ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Feed_1_ferrules",
+      "category": "electronics",
+      "label": "Feed 1 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Phase_1_ferrules",
+      "category": "electronics",
+      "label": "Phase 1 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Feed_2_ferrules",
+      "category": "electronics",
+      "label": "Feed 2 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Phase_2_ferrules",
+      "category": "electronics",
+      "label": "Phase 2 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Feed_3_ferrules",
+      "category": "electronics",
+      "label": "Feed 3 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Phase_3_ferrules",
+      "category": "electronics",
+      "label": "Phase 3 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Feed_4_ferrules",
+      "category": "electronics",
+      "label": "Feed 4 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Phase_4_ferrules",
+      "category": "electronics",
+      "label": "Phase 4 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Feed_5_ferrules",
+      "category": "electronics",
+      "label": "Feed 5 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Phase_5_ferrules",
+      "category": "electronics",
+      "label": "Phase 5 ferrules",
+      "notes": "Included detail set; do not order separately"
+    },
+    {
+      "id": "Payload_links_ferrules",
+      "category": "electronics",
+      "label": "Payload links ferrules",
+      "notes": "Included detail set; do not order separately"
+    }
+  ],
+  "tools": [
+    "Calipers",
+    "Continuity tester"
+  ],
+  "supplies": [
+    "Inert dummy modules",
+    "Wire labels"
+  ],
+  "prep": [
+    {
+      "title": "Isolate",
+      "instruction": "Use a non-powered mockup. Remove propellers and exclude live packs."
+    }
+  ],
+  "steps": [
+    {
+      "section": "Make the Equipment tray",
+      "title": "Print Equipment tray",
+      "instruction": "Flat base down. Gauge the coupon before repeating. No flight use.",
+      "actions": [
+        {
+          "type": "print",
+          "part": "Equipment_tray"
+        }
+      ]
+    },
+    {
+      "section": "Make the Comb 1",
+      "title": "Print Comb 1",
+      "instruction": "Flat base down. Gauge the coupon before repeating. No flight use.",
+      "actions": [
+        {
+          "type": "print",
+          "part": "Comb_1"
+        }
+      ]
+    },
+    {
+      "section": "Make the Comb 2",
+      "title": "Print Comb 2",
+      "instruction": "Flat base down. Gauge the coupon before repeating. No flight use.",
+      "actions": [
+        {
+          "type": "print",
+          "part": "Comb_2"
+        }
+      ]
+    },
+    {
+      "section": "Make the Comb 3",
+      "title": "Print Comb 3",
+      "instruction": "Flat base down. Gauge the coupon before repeating. No flight use.",
+      "actions": [
+        {
+          "type": "print",
+          "part": "Comb_3"
+        }
+      ]
+    },
+    {
+      "section": "Make the Comb 4",
+      "title": "Print Comb 4",
+      "instruction": "Flat base down. Gauge the coupon before repeating. No flight use.",
+      "actions": [
+        {
+          "type": "print",
+          "part": "Comb_4"
+        }
+      ]
+    },
+    {
+      "section": "Bench layout",
+      "title": "Fit carrier",
+      "instruction": "Place on a jig; check the four \u00d83.6 holes. Do not assume the tray fits through the hatch.",
+      "actions": [
+        {
+          "type": "insert",
+          "part": "Equipment_tray",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Bench layout",
+      "title": "Protected feed",
+      "instruction": "Locate distributor and separate main fuse / disconnect mockup. Leave open.",
+      "actions": [
+        {
+          "type": "insert",
+          "part": "Main_fuse_and_service_isolator",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Isolator_pull",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Fused_distribution",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Bus_input_tower",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Branch_fuse_windows",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Bench layout",
+      "title": "Avionics",
+      "instruction": "Align the controller arrow toward the camera. Regulator port, receiver starboard.",
+      "actions": [
+        {
+          "type": "insert",
+          "part": "Autopilot_IMU",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Orientation_chevron",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Regulator_12S_to_5V",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Receiver_2GHz4",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Bench layout",
+      "title": "Navigation",
+      "instruction": "Position patch skyward. Reserve vertical space for both arms and the center feed.",
+      "actions": [
+        {
+          "type": "insert",
+          "part": "GNSS_dome",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "GNSS_patch",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Dipole_balun",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Dipole_lower",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Dipole_upper",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Bench layout",
+      "title": "Drive and payload",
+      "instruction": "Use motor and camera datums from exterior. No propellers or live sources.",
+      "actions": [
+        {
+          "type": "insert",
+          "part": "port_front_base",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_front_bell",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_front_rim",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_front_shaft",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_rear_base",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_rear_bell",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_rear_rim",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_rear_shaft",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_front_base",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_front_bell",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_front_rim",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_front_shaft",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_rear_base",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_rear_bell",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_rear_rim",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_rear_shaft",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "cruise_drive",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "cruise_adapter",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "camera_gimbal",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "camera",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "barrel",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "trim",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "optic",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "iris",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "indicator",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Bench layout",
+      "title": "Speed controls",
+      "instruction": "Align finned envelopes 1\u20134 in the wings and 5 ahead of the cruise drive.",
+      "actions": [
+        {
+          "type": "insert",
+          "part": "ESC_1_port_front",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Heatsink_1",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Header_1",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "ESC_2_port_rear",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Heatsink_2",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Header_2",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "ESC_3_starboard_front",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Heatsink_3",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Header_3",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "ESC_4_starboard_rear",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Heatsink_4",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Header_4",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "ESC_5_cruise",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Heatsink_5",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Bench layout",
+      "title": "Place combs",
+      "instruction": "Gauge the wide outer power lanes and the center signal lane. Retention TBD.",
+      "actions": [
+        {
+          "type": "insert",
+          "part": "Comb_1",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Comb_2",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Comb_3",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Comb_4",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Low voltage",
+      "title": "Logic supply",
+      "instruction": "Trace the regulator input pair to BUS. Identify the 5 V and ground contacts to FC.",
+      "show": [
+        "Logic_supply_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W03_BUS_POS",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W04_V5",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W07_BUS_NEG",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W08_GND",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Low voltage",
+      "title": "Payload links",
+      "instruction": "Trace V5, ground and crossed serial pairs. Check coax and reserve gimbal slack.",
+      "show": [
+        "Payload_links_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W44_V5",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W45_V5",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W46_V5",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W47_GND",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W48_GND",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W49_GND",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W50_RC_FC_TX",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W51_GPS_FC_TX",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W52_CAM_FC_TX",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W53_RC_FC_RX",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W54_GPS_FC_RX",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W55_CAM_FC_RX",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W56_COAX",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Port Front",
+      "title": "Feed 1",
+      "instruction": "Identify the fused pair and separate PWM and reference at ESC 1. Check schedule.csv.",
+      "show": [
+        "Feed_1_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W09_BUS_POS",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W10_PWM1",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W11_BUS_NEG",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W12_REF1",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Port Front",
+      "title": "Phase 1",
+      "instruction": "Trace U, V and W to the port front motor. Check channels and chafe points.",
+      "show": [
+        "Phase_1_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W13_U1",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W14_V1",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W15_W1",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Port Rear",
+      "title": "Feed 2",
+      "instruction": "Identify the fused pair and separate PWM and reference at ESC 2. Check schedule.csv.",
+      "show": [
+        "Feed_2_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W16_BUS_POS",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W17_PWM2",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W18_BUS_NEG",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W19_REF2",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Port Rear",
+      "title": "Phase 2",
+      "instruction": "Trace U, V and W to the port rear motor. Check channels and chafe points.",
+      "show": [
+        "Phase_2_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W20_U2",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W21_V2",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W22_W2",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Starboard Front",
+      "title": "Feed 3",
+      "instruction": "Identify the fused pair and separate PWM and reference at ESC 3. Check schedule.csv.",
+      "show": [
+        "Feed_3_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W23_BUS_POS",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W24_PWM3",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W25_BUS_NEG",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W26_REF3",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Starboard Front",
+      "title": "Phase 3",
+      "instruction": "Trace U, V and W to the starboard front motor. Check channels and chafe points.",
+      "show": [
+        "Phase_3_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W27_U3",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W28_V3",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W29_W3",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Starboard Rear",
+      "title": "Feed 4",
+      "instruction": "Identify the fused pair and separate PWM and reference at ESC 4. Check schedule.csv.",
+      "show": [
+        "Feed_4_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W30_BUS_POS",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W31_PWM4",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W32_BUS_NEG",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W33_REF4",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Starboard Rear",
+      "title": "Phase 4",
+      "instruction": "Trace U, V and W to the starboard rear motor. Check channels and chafe points.",
+      "show": [
+        "Phase_4_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W34_U4",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W35_V4",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W36_W4",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Cruise",
+      "title": "Feed 5",
+      "instruction": "Identify the fused pair and separate PWM and reference at ESC 5. Check schedule.csv.",
+      "show": [
+        "Feed_5_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W37_BUS_POS",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W38_PWM5",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W39_BUS_NEG",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W40_REF5",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Cruise",
+      "title": "Phase 5",
+      "instruction": "Trace U, V and W to the cruise motor. Check channels and chafe points.",
+      "show": [
+        "Phase_5_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W41_U5",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W42_V5",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W43_W5",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Isolation",
+      "title": "Dummy pack",
+      "instruction": "Use only an inert dimensional dummy. Verify webbing access and extraction.",
+      "actions": [
+        {
+          "type": "insert",
+          "part": "Battery_12S_44V4",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Cell_index_bands",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Webbing_1",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "Webbing_2",
+          "from": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Isolation",
+      "title": "Main leads",
+      "instruction": "Compare polarity marks and shroud orientation. Simulated mating only; leave real battery absent.",
+      "show": [
+        "Pack_socket",
+        "Service_plug",
+        "Key_latch",
+        "Main_leads_ferrules"
+      ],
+      "actions": [
+        {
+          "type": "route",
+          "part": "W01_PACK_POS",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W02_BUS_POS",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W05_PACK_NEG",
+          "tool": false
+        },
+        {
+          "type": "route",
+          "part": "W06_BUS_NEG",
+          "tool": false
+        }
+      ]
+    },
+    {
+      "section": "Isolation",
+      "title": "Hold for review",
+      "instruction": "Check schedule end to end against vendor drawings. Validate retention and isolation before any powered testing.",
+      "warning": "Not a flight or energization procedure."
+    }
+  ]
+}

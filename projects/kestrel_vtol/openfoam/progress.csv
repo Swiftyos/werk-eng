@@ -1,0 +1,3 @@
+phase,revision,scope,status,evidence,next
+8,A,independent OpenFOAM pressure screen,REVIEW,simulation.md,review numerical sensitivity
+8,A,flight loads,BLOCKED,simulation.md,resolve geometry and refine with full stress diagnostics

@@ -1,0 +1,2 @@
+phase,status,evidence,next_action
+8,REVIEW,simulation.md;result.json;solve.py,Verify input manifest and obtain measured inertia and motor response

@@ -48,6 +48,8 @@ export function action(value: unknown, path: string, parts: Map<string, BuildPar
   const track: BuildTrack = {id, offsets, axis: axis.map(x => x / length) as Vec, degrees, start, end,
     highlight: a.highlight !== false};
   if (type === 'print') {
+    if (part.category !== 'unclassified' && part.category !== 'printable') fail(path, 'print requires printable category');
+    part.category = 'printable';
     const [x, height, z] = part.size;
     if (height <= 0) fail(path, 'print needs a solid with positive height');
     track.print = {bed: Math.max(x / .8, z / .8, height / .58), layers: 36,

@@ -1,0 +1,12 @@
+python3 projects/kestrel_vtol/studies/aero/whole.py 20 1.225 4 16 projects/kestrel_vtol/studies/evidence/20270101T181512171106Z
+Apple clang version 21.0.0 (clang-2100.1.1.101)
+Target: arm64-apple-darwin25.5.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+
+3.11.5 (main, Aug  8 2024, 11:54:57) [Clang 15.0.0 (clang-1500.3.9.4)] 2.1.2 1.13.1 rustc 1.96.1 (31fca3adb 2026-06-26)
+
+Grid [228, 264, 120] steps 2000 solid 20749 parts 115 dt 8e-05
+Metal GPU: Apple M2 Max
+Metal GPU: Apple M2 Max
+Elapsed 13.36783262505196 mean N [69.37371875  0.22848067 97.84853866] flux error 0.0005422453474833691 drift 0.0519373219254875 Pa -402.7039520000001 357.23408350000005

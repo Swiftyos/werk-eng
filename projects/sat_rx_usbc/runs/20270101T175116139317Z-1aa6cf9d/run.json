@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "run_id": "20270101T175116139317Z-1aa6cf9d",
+  "run_type": "solver",
+  "adapter": "electromagnetics",
+  "adapter_version": "0.1.0",
+  "status": "succeeded",
+  "verification_status": "unverified",
+  "created_at": "2027-01-01T17:51:16.140347Z",
+  "started_at": "2027-01-01T17:51:16.139540Z",
+  "finished_at": "2027-01-01T17:52:46.881986Z",
+  "project": "sat_rx_usbc",
+  "spine_sha256": "e7a3cb613a5499a8e111674c319638114b8847c87a4815d824332f2c3437fa70",
+  "source_hashes": {},
+  "command": [
+    "/Users/swifty/.local/bin/openems-python",
+    "sim.py"
+  ],
+  "inputs": [
+    {
+      "path": "evidence/rf-viewer-20270101T175052Z/run.py",
+      "sha256": "7cdb535a43a1702ae31b552da8fa92887233ddc3cdd17e4d0cf483f4bb0202a0",
+      "media_type": "text/x-python",
+      "role": "openems-source"
+    },
+    {
+      "path": "runs/20270101T175116139317Z-1aa6cf9d/stage/sim.py",
+      "sha256": "7cdb535a43a1702ae31b552da8fa92887233ddc3cdd17e4d0cf483f4bb0202a0",
+      "media_type": "text/x-python",
+      "role": "openems-script"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "runs/20270101T175116139317Z-1aa6cf9d/openems-report.json",
+      "sha256": "d33a952866f366a5ffebc9bb65bb61dd40c638c6f27c4146383f2b9f2bfd7081",
+      "media_type": "application/json",
+      "role": "solver-report"
+    },
+    {
+      "path": "runs/20270101T175116139317Z-1aa6cf9d/stage/openems-summary.json",
+      "sha256": "1e346429c8373a2547c36238f337d4f06267ec565cab76f3ad23d99f4b7e6ebc",
+      "media_type": "application/json",
+      "role": "solver-summary"
+    }
+  ],
+  "metrics": {
+    "s11_min": {
+      "value": -17.568356208119003,
+      "unit": "dB"
+    },
+    "resonant_frequency": {
+      "value": 1.7,
+      "unit": "GHz"
+    },
+    "vswr_min": {
+      "value": 1.304962188050981,
+      "unit": "dimensionless"
+    },
+    "bandwidth_10db": {
+      "value": 32.0,
+      "unit": "MHz"
+    },
+    "radiation_efficiency": {
+      "value": 0.4502381562411537,
+      "unit": "dimensionless"
+    },
+    "peak_gain": {
+      "value": 2.36913670807218,
+      "unit": "dBi"
+    }
+  },
+  "requirement_results": [],
+  "metadata": {
+    "design_sha256": "12faf43b2fcaf4a2392e9ce0bc36d8985a8df6df5bb0d33281c90a50c8232a8d",
+    "source_parameters": {
+      "backend": "native",
+      "script": "evidence/rf-viewer-20270101T175052Z/run.py"
+    },
+    "verification_status": "unverified",
+    "available": true,
+    "backend": "native",
+    "tool_version": "openEMS==0.37.0.post1.dev137+g82ca36536",
+    "docker_image": null,
+    "docker_digest": null,
+    "input_hash": "64a4e92cf5c14561759d5f498042694c4ac9008e6130aa961720b7b63800c267",
+    "duration_seconds": 90.3775,
+    "script": "evidence/rf-viewer-20270101T175052Z/run.py"
+  }
+}

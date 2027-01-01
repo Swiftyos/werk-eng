@@ -1,6 +1,7 @@
 import type {BuildPart} from './build-plan.js';
 
-import {printers, dimensions, fit, plateSize} from './build-printers.ts';
+import {pack} from './build-packing.ts';
+import {printers, dimensions, fit} from './build-printers.ts';
 
 function button(label: string, click: () => void) {
   const node = document.createElement('button');
@@ -51,7 +52,7 @@ export function printHelp(host: HTMLElement, parts: BuildPart[], mm: number, sta
   const close = button('×', () => dialog.close());
   close.setAttribute('aria-label', 'Close');
   dialog.querySelector('header')!.append(close);
-  let printer = printers.length - 1, colors = 0;
+  let printer = 0, colors = 0;
   const materials = [...new Set(parts.map(p => p.material).filter(Boolean))].join(', ');
   const modes = [['All one color', 'Use a single filament color'], ['One color per plate', 'Separate the pieces by color in your slicer']];
   const list = dialog.querySelector('ol')!;
@@ -85,12 +86,48 @@ export function printHelp(host: HTMLElement, parts: BuildPart[], mm: number, sta
       blocked ||= result === 'height' || result === 'oversize';
       detail(part.label + ' · ' + format(size) + ' · ' + labels[result]);
     }
-    const layout = fit(plateSize(parts, mm), profile);
-    if (!colors && !blocked && parts.reduce((n,p) => n+p.quantity,0) > 1 && bed) {
-      detail(layout === 'oversize' ? 'Rearrange the 3MF or split it across plates.' : 'Combined 3MF · ' + labels[layout]);
+    const multiple = parts.reduce((n,p) => n+p.quantity,0) > 1;
+    if (multiple && bed) {
+      const layout = pack(parts, mm, profile, Boolean(colors));
+      if (!layout) detail('Plan up to 500 pieces at a time.');
+      else {
+        const {plates,manual} = layout;
+        if (plates.length) {
+          const title = document.createElement('strong');
+          title.className = 'bp-pack-title';
+          title.textContent = plates.length === 1 && !manual.length ? 'Print together on one plate' : 'Suggested layout · ' + plates.length + (plates.length === 1 ? ' plate' : ' plates');
+          report.append(title);
+          for (const [i,plate] of plates.entries()) {
+            const row = document.createElement('div');
+            row.className = 'bp-pack-row';
+            const map = document.createElement('div');
+            map.className = 'bp-pack-map';
+            map.style.aspectRatio = bed[0] + '/' + bed[1];
+            const names = new Map<string,number>();
+            for (const piece of plate.pieces) {
+              const marker = document.createElement('div');
+              const name = piece.part.label + (piece.rotated ? ' (turn 90°)' : '');
+              names.set(name,(names.get(name) ?? 0)+1);
+              marker.title = name;
+              marker.style.cssText = 'left:'+100*piece.x/bed[0]+'%;bottom:'+100*piece.y/bed[1]+'%;width:'+100*piece.w/bed[0]+'%;height:'+100*piece.h/bed[1]+'%';
+              map.append(marker);
+            }
+            const label = document.createElement('div');
+            label.textContent = 'Plate ' + (i+1);
+            const items = document.createElement('span');
+            items.textContent = [...names].map(([name,n]) => n+' × '+name).join(', ');
+            label.append(items);
+            row.append(map,label);
+            report.append(row);
+          }
+          detail('5 mm between parts · 3 mm edge clearance. Check brims and supports in your slicer.');
+          if (colors) detail('Different pieces are kept separate until you confirm their colors.');
+        }
+        if (manual.length) detail('Check fit and clearance manually: '+manual.map(p=>p.label).join(', '));
+      }
     }
     report.dataset.state = blocked ? 'blocked' : 'check';
-    step(colors ? 'Download STL for a shop' : 'Download the 3MF file', colors ? 'Unzip the download. Import each piece onto the plate for its filament color.' : 'Use Download next to How to print. The 3MF contains the shapes, not printer settings.');
+    step(multiple || colors ? 'Download STL for a shop' : 'Download the 3MF file', multiple || colors ? 'Unzip the files and import them as separate objects. Arrange each plate in your slicer at 100% scale.' : 'Use Download next to How to print. The 3MF contains the shapes, not printer settings.');
     step('Open it in ' + slicer, profile.setup);
     step('Check the sliced preview', (materials ? 'Material: ' + materials + '. ' : '') + 'Verify scale, supports, brim and clearance at 100%.');
     if (blocked) step('Resolve the size issue first', 'Try another orientation, split the model or use a larger printer. Do not scale fitted parts to force a fit.');

@@ -106,7 +106,7 @@ function shopping(plan: BuildPlan, disposed: () => boolean, actions: ReturnType<
   manual.setAttribute('aria-label', 'Shopping list');
   const summary = el('div','bp-buy-body');
   const head = button('', open);
-  head.append(el('span','','What to buy'),el('span','bp-total',count+' items'),icon('next'));
+  head.append(el('span','','Parts & supplies'),el('span','bp-total',count+' items'),icon('next'));
   const line = el('div','bp-actions');
   const options = el('div','bp-copy');
   const menu = el('div','bp-list-menu');
@@ -124,7 +124,7 @@ function shopping(plan: BuildPlan, disposed: () => boolean, actions: ReturnType<
     download(new Blob([plan.shopping], {type:'text/plain;charset=utf-8'}), 'shopping-list.txt');
   }));
   options.append(copy,more,menu);
-  line.append(options,actions.action('Find where to buy',open,'bp-link'));
+  line.append(options,actions.action('View categories',open,'bp-link'));
   summary.append(head,line);
   block.append(tile,summary,status,manual);
   return block;
@@ -214,17 +214,19 @@ export function mountBuildPlayer(host: HTMLElement, plan: BuildPlan, scene: Scen
   function populateInventory() {
     if (!parts.length) inventory.append(el('p', 'bp-empty', 'No parts available.'));
     for (const part of parts) {
-      let group = groups.get(part.process);
+      let group = groups.get(part.group);
       if (!group) {
         group = el('section', 'bp-group');
-        const items = parts.filter(p => p.process === part.process);
+        const items = parts.filter(p => p.group === part.group);
         const top = el('div','bp-group-top');
-        top.append(el('h3', '', part.process || 'Other'));
+        top.append(el('h3', '', part.group));
         const print = items.find(p => printSteps.has(p.id));
         if (print) top.append(actions.action('View bed', () => showParts(false,printSteps.get(print.id)), 'bp-bed'));
-        if (print || /cnc|laser|machin/i.test(part.process)) top.append(actions.fileMenu(items));
-        group.append(top,actions.shop(items));
-        groups.set(part.process, group);
+        if (part.category === 'printable' || part.category === 'fabricated') top.append(actions.fileMenu(items));
+        group.append(top);
+        if (print && items.length > 1) group.append(actions.how(items, () => transport.pause()));
+        if (part.category !== 'unclassified') group.append(actions.shop(items));
+        groups.set(part.group, group);
         inventory.append(group);
       }
       const row = button('', () => {
@@ -234,7 +236,7 @@ export function mountBuildPlayer(host: HTMLElement, plan: BuildPlan, scene: Scen
       });
       row.setAttribute('aria-pressed', 'false');
       row.classList.add('bp-part');
-      const name = caption(part.label,part.material);
+      const name = caption(part.label, [part.process !== part.group && part.process, part.material].filter(Boolean).join(' · '));
       if (part.quantity > 1) name.firstElementChild!.append(el('span','bp-qty',' × ' + part.quantity));
       if (part.notes) name.append(el('span','bp-meta',part.notes));
       row.append(thumbnail(part.id),name,icon('next'));

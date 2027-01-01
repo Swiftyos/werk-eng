@@ -1,0 +1,1572 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "id": "port_wing_0",
+      "label": "port wing 0",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_wing_0_1_LE.stl, port_wing_0_1_TE.stl"
+    },
+    {
+      "id": "port_wing_1",
+      "label": "port wing 1",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_wing_1_1_LE.stl, port_wing_1_1_TE.stl, port_wing_1_2_LE.stl, port_wing_1_2_TE.stl, port_wing_1_3_LE.stl, port_wing_1_3_TE.stl"
+    },
+    {
+      "id": "port_wing_2",
+      "label": "port wing 2",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_wing_2_1_LE.stl, port_wing_2_1_TE.stl"
+    },
+    {
+      "id": "port_wing_3",
+      "label": "port wing 3",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_wing_3_1_LE.stl, port_wing_3_1_TE.stl, port_wing_3_2_LE.stl, port_wing_3_2_TE.stl, port_wing_3_3_LE.stl, port_wing_3_3_TE.stl, port_wing_3_4_LE.stl, port_wing_3_4_TE.stl"
+    },
+    {
+      "id": "port_wing_4",
+      "label": "port wing 4",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_wing_4_1_LE.stl, port_wing_4_1_TE.stl"
+    },
+    {
+      "id": "port_wing_5",
+      "label": "port wing 5",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_wing_5_1_LE.stl, port_wing_5_1_TE.stl"
+    },
+    {
+      "id": "port_winglet",
+      "label": "port winglet",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_winglet_1_LE.stl, port_winglet_1_TE.stl"
+    },
+    {
+      "id": "port_boom",
+      "label": "port boom",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_saddle",
+      "label": "port saddle",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_tail_socket",
+      "label": "port tail socket",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_tail_0",
+      "label": "port tail 0",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_tail_0_1.stl"
+    },
+    {
+      "id": "port_tail_1",
+      "label": "port tail 1",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_tail_1_1.stl, port_tail_1_2.stl, port_tail_1_3.stl"
+    },
+    {
+      "id": "port_tail_2",
+      "label": "port tail 2",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: port_tail_2_1.stl"
+    },
+    {
+      "id": "port_front_pod",
+      "label": "port front pod",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_front_base",
+      "label": "port front base",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "port_front_bell",
+      "label": "port front bell",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "port_front_rim",
+      "label": "port front rim",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "port_front_shaft",
+      "label": "port front shaft",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "port_front_leg",
+      "label": "port front leg",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "material": "6061-T6 reference",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_front_collar",
+      "label": "port front collar",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_front_fork",
+      "label": "port front fork",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_front_blade_-1",
+      "label": "port front blade -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "port_front_flash_-1",
+      "label": "port front flash -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "port_front_blade_1",
+      "label": "port front blade 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "port_front_flash_1",
+      "label": "port front flash 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "port_front_hub",
+      "label": "port front hub",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_front_cap",
+      "label": "port front cap",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_front_tyre",
+      "label": "port front tyre",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_front_wheel",
+      "label": "port front wheel",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_front_axle",
+      "label": "port front axle",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_rear_pod",
+      "label": "port rear pod",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_rear_base",
+      "label": "port rear base",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "port_rear_bell",
+      "label": "port rear bell",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "port_rear_rim",
+      "label": "port rear rim",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "port_rear_shaft",
+      "label": "port rear shaft",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "port_rear_leg",
+      "label": "port rear leg",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "material": "6061-T6 reference",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_rear_collar",
+      "label": "port rear collar",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_rear_fork",
+      "label": "port rear fork",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_rear_blade_-1",
+      "label": "port rear blade -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "port_rear_flash_-1",
+      "label": "port rear flash -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "port_rear_blade_1",
+      "label": "port rear blade 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "port_rear_flash_1",
+      "label": "port rear flash 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "port_rear_hub",
+      "label": "port rear hub",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_rear_cap",
+      "label": "port rear cap",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_rear_tyre",
+      "label": "port rear tyre",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_rear_wheel",
+      "label": "port rear wheel",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "port_rear_axle",
+      "label": "port rear axle",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_wing_0",
+      "label": "starboard wing 0",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_wing_0_1_LE.stl, starboard_wing_0_1_TE.stl"
+    },
+    {
+      "id": "starboard_wing_1",
+      "label": "starboard wing 1",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_wing_1_1_LE.stl, starboard_wing_1_1_TE.stl, starboard_wing_1_2_LE.stl, starboard_wing_1_2_TE.stl, starboard_wing_1_3_LE.stl, starboard_wing_1_3_TE.stl"
+    },
+    {
+      "id": "starboard_wing_2",
+      "label": "starboard wing 2",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_wing_2_1_LE.stl, starboard_wing_2_1_TE.stl"
+    },
+    {
+      "id": "starboard_wing_3",
+      "label": "starboard wing 3",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_wing_3_1_LE.stl, starboard_wing_3_1_TE.stl, starboard_wing_3_2_LE.stl, starboard_wing_3_2_TE.stl, starboard_wing_3_3_LE.stl, starboard_wing_3_3_TE.stl, starboard_wing_3_4_LE.stl, starboard_wing_3_4_TE.stl"
+    },
+    {
+      "id": "starboard_wing_4",
+      "label": "starboard wing 4",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_wing_4_1_LE.stl, starboard_wing_4_1_TE.stl"
+    },
+    {
+      "id": "starboard_wing_5",
+      "label": "starboard wing 5",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_wing_5_1_LE.stl, starboard_wing_5_1_TE.stl"
+    },
+    {
+      "id": "starboard_winglet",
+      "label": "starboard winglet",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_winglet_1_LE.stl, starboard_winglet_1_TE.stl"
+    },
+    {
+      "id": "starboard_boom",
+      "label": "starboard boom",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_saddle",
+      "label": "starboard saddle",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_tail_socket",
+      "label": "starboard tail socket",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_tail_0",
+      "label": "starboard tail 0",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_tail_0_1.stl"
+    },
+    {
+      "id": "starboard_tail_1",
+      "label": "starboard tail 1",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_tail_1_1.stl, starboard_tail_1_2.stl, starboard_tail_1_3.stl"
+    },
+    {
+      "id": "starboard_tail_2",
+      "label": "starboard tail 2",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: starboard_tail_2_1.stl"
+    },
+    {
+      "id": "starboard_front_pod",
+      "label": "starboard front pod",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_front_base",
+      "label": "starboard front base",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "starboard_front_bell",
+      "label": "starboard front bell",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "starboard_front_rim",
+      "label": "starboard front rim",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "starboard_front_shaft",
+      "label": "starboard front shaft",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "starboard_front_leg",
+      "label": "starboard front leg",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "material": "6061-T6 reference",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_front_collar",
+      "label": "starboard front collar",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_front_fork",
+      "label": "starboard front fork",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_front_blade_-1",
+      "label": "starboard front blade -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "starboard_front_flash_-1",
+      "label": "starboard front flash -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "starboard_front_blade_1",
+      "label": "starboard front blade 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "starboard_front_flash_1",
+      "label": "starboard front flash 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "starboard_front_hub",
+      "label": "starboard front hub",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_front_cap",
+      "label": "starboard front cap",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_front_tyre",
+      "label": "starboard front tyre",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_front_wheel",
+      "label": "starboard front wheel",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_front_axle",
+      "label": "starboard front axle",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_rear_pod",
+      "label": "starboard rear pod",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_rear_base",
+      "label": "starboard rear base",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "starboard_rear_bell",
+      "label": "starboard rear bell",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "starboard_rear_rim",
+      "label": "starboard rear rim",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "starboard_rear_shaft",
+      "label": "starboard rear shaft",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Feature of motor envelope, not a separate order."
+    },
+    {
+      "id": "starboard_rear_leg",
+      "label": "starboard rear leg",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "material": "6061-T6 reference",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_rear_collar",
+      "label": "starboard rear collar",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_rear_fork",
+      "label": "starboard rear fork",
+      "category": "fabricated",
+      "process": "Fabricate · reference only",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_rear_blade_-1",
+      "label": "starboard rear blade -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "starboard_rear_flash_-1",
+      "label": "starboard rear flash -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "starboard_rear_blade_1",
+      "label": "starboard rear blade 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "starboard_rear_flash_1",
+      "label": "starboard rear flash 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "starboard_rear_hub",
+      "label": "starboard rear hub",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_rear_cap",
+      "label": "starboard rear cap",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_rear_tyre",
+      "label": "starboard rear tyre",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_rear_wheel",
+      "label": "starboard rear wheel",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "starboard_rear_axle",
+      "label": "starboard rear axle",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "tail_crown",
+      "label": "tail crown",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: tail_crown_1.stl"
+    },
+    {
+      "id": "nose_radome",
+      "label": "nose radome",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: nose_radome_1.stl"
+    },
+    {
+      "id": "fuselage",
+      "label": "fuselage",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: fuselage_1.stl, fuselage_2.stl, fuselage_3.stl, fuselage_4.stl"
+    },
+    {
+      "id": "access_hatch",
+      "label": "access hatch",
+      "category": "printable",
+      "process": "Print · sectional mock-up",
+      "material": "PLA mock-up",
+      "notes": "One set in prototype/stl/: access_hatch_1.stl, access_hatch_2.stl"
+    },
+    {
+      "id": "hatch_latch",
+      "label": "hatch latch",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "beacon",
+      "label": "beacon",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "cruise_drive",
+      "label": "cruise drive",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "cruise_adapter",
+      "label": "cruise adapter",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "pusher_blade_-1",
+      "label": "pusher blade -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "pusher_flash_-1",
+      "label": "pusher flash -1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "pusher_blade_1",
+      "label": "pusher blade 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "pusher_flash_1",
+      "label": "pusher flash 1",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Static propeller outline only; tip flash belongs to blade. Do not source separately."
+    },
+    {
+      "id": "pusher_hub",
+      "label": "pusher hub",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "pusher_cap",
+      "label": "pusher cap",
+      "category": "hardware",
+      "process": "Hardware",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "camera_gimbal",
+      "label": "camera gimbal",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "camera",
+      "label": "camera",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Reference envelope only; no dimensions for fabrication or purchase approved."
+    },
+    {
+      "id": "barrel",
+      "label": "barrel",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Camera detail, not a separate order."
+    },
+    {
+      "id": "trim",
+      "label": "trim",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Camera detail, not a separate order."
+    },
+    {
+      "id": "optic",
+      "label": "optic",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Camera detail, not a separate order."
+    },
+    {
+      "id": "iris",
+      "label": "iris",
+      "category": "purchased",
+      "process": "Buy",
+      "notes": "Camera detail, not a separate order."
+    },
+    {
+      "id": "indicator",
+      "label": "indicator",
+      "category": "electronics",
+      "process": "Electronics",
+      "notes": "Camera detail, not a separate order."
+    }
+  ],
+  "tools": [
+    "FDM printer",
+    "Slicer",
+    "Calipers",
+    "Straightedge",
+    "Padded cradles"
+  ],
+  "supplies": [
+    "PLA",
+    "Low-tack tape",
+    "Labels"
+  ],
+  "prep": [
+    {
+      "title": "Separate samples from references",
+      "instruction": "Only the 24 printable IDs map to files. Use prototype/schedule.csv for 66 individual jobs. The other tray entries are visual references, not orders. No powered hardware is needed.",
+      "warning": "Do not print the entire GLB, use these solids as an airframe or install propulsion."
+    },
+    {
+      "title": "Qualify the first pair",
+      "instruction": "Start with port_wing_0_1_LE.stl and port_wing_0_1_TE.stl. Import in mm at 100%, centre without rotating, flat cut down. Check brim, supports and machine limits. Measure 61 mm span and the 330 mm assembled chord before committing to larger jobs."
+    }
+  ],
+  "steps": [
+    {
+      "section": "Body",
+      "title": "Register the four barrel sections",
+      "instruction": "Cradle fuselage_1.stl through fuselage_4.stl in numeric order. Put the dorsal recess up and align the first seam at Y −366 mm. Dry-tape the outside and inspect all three seams with a straightedge.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "fuselage",
+          "from": [
+            0,
+            0.18,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence"
+    },
+    {
+      "section": "Body",
+      "title": "Compare the radome",
+      "instruction": "Match the broad face of nose_radome_1.stl to the forward station Y −592. Record the circumferential step before any cleanup.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "nose_radome",
+          "from": [
+            0,
+            0,
+            0.12
+          ]
+        }
+      ],
+      "mode": "sequence"
+    },
+    {
+      "section": "Body",
+      "title": "Gauge the hatch",
+      "instruction": "Tape access_hatch_1.stl to access_hatch_2.stl at Y −357. Lower over the recess with the flat face down. The CAD floor offset is 2 mm, not side clearance. Stop at first contact; log binding.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "access_hatch",
+          "from": [
+            0,
+            0.12,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence"
+    },
+    {
+      "section": "Body",
+      "title": "Check removal",
+      "instruction": "Lift vertically. Inspect the four radiused corners for rub marks. Set body and lid aside for the wing study.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "remove",
+          "part": "access_hatch",
+          "to": [
+            0,
+            0.12,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Wing",
+      "title": "port · root and inner panel",
+      "instruction": "Pair each LE and TE at the Y +20 face. Lay the root at the centre datum, then add the three numbered strips of wing 1 outward to |X| 497 mm. Match camber and mark any seam step.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "port_wing_0",
+          "from": [
+            -0.15,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_wing_1",
+          "from": [
+            -0.15,
+            0,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence",
+      "hide": [
+        "fuselage",
+        "nose_radome"
+      ]
+    },
+    {
+      "section": "Wing",
+      "title": "port · boom station and outer panel",
+      "instruction": "Check the narrow 46 mm band about |X| 520. Follow with the four strips of wing 3, ending at |X| 1300. Support each strip independently; do not cantilever taped seams.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "port_wing_2",
+          "from": [
+            -0.16,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_wing_3",
+          "from": [
+            -0.16,
+            0,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence"
+    },
+    {
+      "section": "Wing",
+      "title": "port · tip return",
+      "instruction": "Keep the 12 mm trim strip between panels 3 and 5. Compare the tip section at |X| 1447, with the winglet turning up. Inspect trailing-edge loss against the opposite side.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "port_wing_4",
+          "from": [
+            -0.12,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_wing_5",
+          "from": [
+            -0.12,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_winglet",
+          "from": [
+            -0.12,
+            0,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence"
+    },
+    {
+      "section": "Wing",
+      "title": "starboard · root and inner panel",
+      "instruction": "Pair each LE and TE at the Y +20 face. Lay the root at the centre datum, then add the three numbered strips of wing 1 outward to |X| 497 mm. Match camber and mark any seam step.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "starboard_wing_0",
+          "from": [
+            0.15,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_wing_1",
+          "from": [
+            0.15,
+            0,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence"
+    },
+    {
+      "section": "Wing",
+      "title": "starboard · boom station and outer panel",
+      "instruction": "Check the narrow 46 mm band about |X| 520. Follow with the four strips of wing 3, ending at |X| 1300. Support each strip independently; do not cantilever taped seams.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "starboard_wing_2",
+          "from": [
+            0.16,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_wing_3",
+          "from": [
+            0.16,
+            0,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence"
+    },
+    {
+      "section": "Wing",
+      "title": "starboard · tip return",
+      "instruction": "Keep the 12 mm trim strip between panels 3 and 5. Compare the tip section at |X| 1447, with the winglet turning up. Inspect trailing-edge loss against the opposite side.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "starboard_wing_4",
+          "from": [
+            0.12,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_wing_5",
+          "from": [
+            0.12,
+            0,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_winglet",
+          "from": [
+            0.12,
+            0,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence"
+    },
+    {
+      "section": "Tail",
+      "title": "port · rising panel",
+      "instruction": "On a separate flat support, align tail 0, all three numbered tail 1 slices, then tail 2. Match the broad end to the socket datum, narrow end toward the crown. Check the 520 mm run and 365 mm rise in projection.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "port_tail_0",
+          "from": [
+            0.1,
+            0.07,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_tail_1",
+          "from": [
+            0.1,
+            0.07,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "port_tail_2",
+          "from": [
+            0.1,
+            0.07,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence",
+      "hide": [
+        "port_wing_0",
+        "port_wing_1",
+        "port_wing_2",
+        "port_wing_3",
+        "port_wing_4",
+        "port_wing_5",
+        "port_winglet",
+        "starboard_wing_0",
+        "starboard_wing_1",
+        "starboard_wing_2",
+        "starboard_wing_3",
+        "starboard_wing_4",
+        "starboard_wing_5",
+        "starboard_winglet"
+      ],
+      "warning": "Inspect one half at a time; the two tips occupy common volume."
+    },
+    {
+      "section": "Tail",
+      "title": "starboard · rising panel",
+      "instruction": "On a separate flat support, align tail 0, all three numbered tail 1 slices, then tail 2. Match the broad end to the socket datum, narrow end toward the crown. Check the 520 mm run and 365 mm rise in projection.",
+      "duration": 6,
+      "actions": [
+        {
+          "type": "insert",
+          "part": "starboard_tail_0",
+          "from": [
+            -0.1,
+            0.07,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_tail_1",
+          "from": [
+            -0.1,
+            0.07,
+            0
+          ]
+        },
+        {
+          "type": "insert",
+          "part": "starboard_tail_2",
+          "from": [
+            -0.1,
+            0.07,
+            0
+          ]
+        }
+      ],
+      "mode": "sequence",
+      "hide": [
+        "port_tail_0",
+        "port_tail_1",
+        "port_tail_2"
+      ],
+      "warning": "Inspect one half at a time; the two tips occupy common volume."
+    },
+    {
+      "section": "Tail",
+      "title": "Review the apex",
+      "instruction": "Hold tail_crown_1.stl beside the tips. Mark where a future joint would have to relieve both panels. Do not force a butt fit.",
+      "duration": 6,
+      "show": [
+        "port_tail_0",
+        "port_tail_1",
+        "port_tail_2",
+        "starboard_tail_0",
+        "starboard_tail_1",
+        "starboard_tail_2",
+        "tail_crown"
+      ],
+      "warning": "Visual overlay only. Solid envelopes intersect; keep the physical samples separate."
+    },
+    {
+      "section": "Support references",
+      "title": "port · check the boom line",
+      "instruction": "Overlay the 1550 mm tube at |X| 520. Compare the saddle and rear socket centres at Y −32 and 973. These blocks lack tube passages.",
+      "duration": 6,
+      "show": [
+        "port_boom",
+        "port_saddle",
+        "port_tail_socket"
+      ],
+      "warning": "Visual overlay only. Solid envelopes intersect; keep the physical samples separate."
+    },
+    {
+      "section": "Station references",
+      "title": "port front · ground line",
+      "instruction": "Locate the pod at Y −455 mm. Trace collar, leg and fork downward. Check that the tyre reaches Z 0 and axle points outboard. No retained axle or load path is defined.",
+      "duration": 6,
+      "show": [
+        "port_front_pod",
+        "port_front_collar",
+        "port_front_leg",
+        "port_front_fork",
+        "port_front_axle",
+        "port_front_wheel",
+        "port_front_tyre"
+      ]
+    },
+    {
+      "section": "Station references",
+      "title": "port front · lift envelope",
+      "instruction": "Read base, bell, rim and shaft as one motor representation. Compare the stationary two-blade outline and coloured tips with nearby structure. This view does not check the swept volume.",
+      "duration": 6,
+      "show": [
+        "port_front_base",
+        "port_front_bell",
+        "port_front_rim",
+        "port_front_shaft",
+        "port_front_hub",
+        "port_front_cap",
+        "port_front_blade_-1",
+        "port_front_flash_-1",
+        "port_front_blade_1",
+        "port_front_flash_1"
+      ],
+      "warning": "Screen reference only. Do not install or power a rotor."
+    },
+    {
+      "section": "Station references",
+      "title": "port rear · ground line",
+      "instruction": "Locate the pod at Y 475 mm. Trace collar, leg and fork downward. Check that the tyre reaches Z 0 and axle points outboard. No retained axle or load path is defined.",
+      "duration": 6,
+      "show": [
+        "port_rear_pod",
+        "port_rear_collar",
+        "port_rear_leg",
+        "port_rear_fork",
+        "port_rear_axle",
+        "port_rear_wheel",
+        "port_rear_tyre"
+      ]
+    },
+    {
+      "section": "Station references",
+      "title": "port rear · lift envelope",
+      "instruction": "Read base, bell, rim and shaft as one motor representation. Compare the stationary two-blade outline and coloured tips with nearby structure. This view does not check the swept volume.",
+      "duration": 6,
+      "show": [
+        "port_rear_base",
+        "port_rear_bell",
+        "port_rear_rim",
+        "port_rear_shaft",
+        "port_rear_hub",
+        "port_rear_cap",
+        "port_rear_blade_-1",
+        "port_rear_flash_-1",
+        "port_rear_blade_1",
+        "port_rear_flash_1"
+      ],
+      "warning": "Screen reference only. Do not install or power a rotor."
+    },
+    {
+      "section": "Support references",
+      "title": "starboard · check the boom line",
+      "instruction": "Overlay the 1550 mm tube at |X| 520. Compare the saddle and rear socket centres at Y −32 and 973. These blocks lack tube passages.",
+      "duration": 6,
+      "show": [
+        "starboard_boom",
+        "starboard_saddle",
+        "starboard_tail_socket"
+      ],
+      "warning": "Visual overlay only. Solid envelopes intersect; keep the physical samples separate."
+    },
+    {
+      "section": "Station references",
+      "title": "starboard front · ground line",
+      "instruction": "Locate the pod at Y −455 mm. Trace collar, leg and fork downward. Check that the tyre reaches Z 0 and axle points outboard. No retained axle or load path is defined.",
+      "duration": 6,
+      "show": [
+        "starboard_front_pod",
+        "starboard_front_collar",
+        "starboard_front_leg",
+        "starboard_front_fork",
+        "starboard_front_axle",
+        "starboard_front_wheel",
+        "starboard_front_tyre"
+      ]
+    },
+    {
+      "section": "Station references",
+      "title": "starboard front · lift envelope",
+      "instruction": "Read base, bell, rim and shaft as one motor representation. Compare the stationary two-blade outline and coloured tips with nearby structure. This view does not check the swept volume.",
+      "duration": 6,
+      "show": [
+        "starboard_front_base",
+        "starboard_front_bell",
+        "starboard_front_rim",
+        "starboard_front_shaft",
+        "starboard_front_hub",
+        "starboard_front_cap",
+        "starboard_front_blade_-1",
+        "starboard_front_flash_-1",
+        "starboard_front_blade_1",
+        "starboard_front_flash_1"
+      ],
+      "warning": "Screen reference only. Do not install or power a rotor."
+    },
+    {
+      "section": "Station references",
+      "title": "starboard rear · ground line",
+      "instruction": "Locate the pod at Y 475 mm. Trace collar, leg and fork downward. Check that the tyre reaches Z 0 and axle points outboard. No retained axle or load path is defined.",
+      "duration": 6,
+      "show": [
+        "starboard_rear_pod",
+        "starboard_rear_collar",
+        "starboard_rear_leg",
+        "starboard_rear_fork",
+        "starboard_rear_axle",
+        "starboard_rear_wheel",
+        "starboard_rear_tyre"
+      ]
+    },
+    {
+      "section": "Station references",
+      "title": "starboard rear · lift envelope",
+      "instruction": "Read base, bell, rim and shaft as one motor representation. Compare the stationary two-blade outline and coloured tips with nearby structure. This view does not check the swept volume.",
+      "duration": 6,
+      "show": [
+        "starboard_rear_base",
+        "starboard_rear_bell",
+        "starboard_rear_rim",
+        "starboard_rear_shaft",
+        "starboard_rear_hub",
+        "starboard_rear_cap",
+        "starboard_rear_blade_-1",
+        "starboard_rear_flash_-1",
+        "starboard_rear_blade_1",
+        "starboard_rear_flash_1"
+      ],
+      "warning": "Screen reference only. Do not install or power a rotor."
+    },
+    {
+      "section": "Envelope review",
+      "title": "Restore body and wing overlays",
+      "instruction": "Compare the dorsal hatch, latch and beacon positions. Note root intrusion into the body and saddle interference. Record them as redesign items, not print defects.",
+      "duration": 6,
+      "show": [
+        "fuselage",
+        "nose_radome",
+        "access_hatch",
+        "port_wing_0",
+        "port_wing_1",
+        "port_wing_2",
+        "port_wing_3",
+        "port_wing_4",
+        "port_wing_5",
+        "port_winglet",
+        "starboard_wing_0",
+        "starboard_wing_1",
+        "starboard_wing_2",
+        "starboard_wing_3",
+        "starboard_wing_4",
+        "starboard_wing_5",
+        "starboard_winglet",
+        "hatch_latch",
+        "beacon"
+      ],
+      "warning": "Visual overlay only. Solid envelopes intersect; keep the physical samples separate."
+    },
+    {
+      "section": "Envelope review",
+      "title": "Trace the aft axis",
+      "instruction": "Inspect the drive, adapter and hub along +Y from the last barrel station. Both coloured flashes belong to the static blade outlines. No retention or operating clearance is demonstrated.",
+      "duration": 6,
+      "show": [
+        "cruise_drive",
+        "cruise_adapter",
+        "pusher_blade_-1",
+        "pusher_flash_-1",
+        "pusher_blade_1",
+        "pusher_flash_1",
+        "pusher_hub",
+        "pusher_cap"
+      ]
+    },
+    {
+      "section": "Envelope review",
+      "title": "Locate the camera envelope",
+      "instruction": "Compare the gimbal and camera under the nose. Inspect the forward-facing lens stack and indicator. No cable route, movement or optical alignment is validated.",
+      "duration": 6,
+      "show": [
+        "camera_gimbal",
+        "camera",
+        "barrel",
+        "trim",
+        "optic",
+        "iris",
+        "indicator"
+      ]
+    },
+    {
+      "section": "Closeout",
+      "title": "Record the dry fit",
+      "instruction": "Photograph the isolated samples with a scale. Log printer, material, section IDs, seam steps and interference locations. Remove temporary tape and store flat. Resolve shared volumes before any integrated build.",
+      "duration": 6,
+      "focus": [
+        "port_wing_0",
+        "port_wing_1",
+        "port_wing_2",
+        "port_wing_3",
+        "port_wing_4",
+        "port_wing_5",
+        "port_winglet",
+        "port_boom",
+        "port_saddle",
+        "port_tail_socket",
+        "port_tail_0",
+        "port_tail_1",
+        "port_tail_2",
+        "port_front_pod",
+        "port_front_base",
+        "port_front_bell",
+        "port_front_rim",
+        "port_front_shaft",
+        "port_front_leg",
+        "port_front_collar",
+        "port_front_fork",
+        "port_front_blade_-1",
+        "port_front_flash_-1",
+        "port_front_blade_1",
+        "port_front_flash_1",
+        "port_front_hub",
+        "port_front_cap",
+        "port_front_tyre",
+        "port_front_wheel",
+        "port_front_axle",
+        "port_rear_pod",
+        "port_rear_base",
+        "port_rear_bell",
+        "port_rear_rim",
+        "port_rear_shaft",
+        "port_rear_leg",
+        "port_rear_collar",
+        "port_rear_fork",
+        "port_rear_blade_-1",
+        "port_rear_flash_-1",
+        "port_rear_blade_1",
+        "port_rear_flash_1",
+        "port_rear_hub",
+        "port_rear_cap",
+        "port_rear_tyre",
+        "port_rear_wheel",
+        "port_rear_axle",
+        "starboard_wing_0",
+        "starboard_wing_1",
+        "starboard_wing_2",
+        "starboard_wing_3",
+        "starboard_wing_4",
+        "starboard_wing_5",
+        "starboard_winglet",
+        "starboard_boom",
+        "starboard_saddle",
+        "starboard_tail_socket",
+        "starboard_tail_0",
+        "starboard_tail_1",
+        "starboard_tail_2",
+        "starboard_front_pod",
+        "starboard_front_base",
+        "starboard_front_bell",
+        "starboard_front_rim",
+        "starboard_front_shaft",
+        "starboard_front_leg",
+        "starboard_front_collar",
+        "starboard_front_fork",
+        "starboard_front_blade_-1",
+        "starboard_front_flash_-1",
+        "starboard_front_blade_1",
+        "starboard_front_flash_1",
+        "starboard_front_hub",
+        "starboard_front_cap",
+        "starboard_front_tyre",
+        "starboard_front_wheel",
+        "starboard_front_axle",
+        "starboard_rear_pod",
+        "starboard_rear_base",
+        "starboard_rear_bell",
+        "starboard_rear_rim",
+        "starboard_rear_shaft",
+        "starboard_rear_leg",
+        "starboard_rear_collar",
+        "starboard_rear_fork",
+        "starboard_rear_blade_-1",
+        "starboard_rear_flash_-1",
+        "starboard_rear_blade_1",
+        "starboard_rear_flash_1",
+        "starboard_rear_hub",
+        "starboard_rear_cap",
+        "starboard_rear_tyre",
+        "starboard_rear_wheel",
+        "starboard_rear_axle",
+        "tail_crown",
+        "nose_radome",
+        "fuselage",
+        "access_hatch",
+        "hatch_latch",
+        "beacon",
+        "cruise_drive",
+        "cruise_adapter",
+        "pusher_blade_-1",
+        "pusher_flash_-1",
+        "pusher_blade_1",
+        "pusher_flash_1",
+        "pusher_hub",
+        "pusher_cap",
+        "camera_gimbal",
+        "camera",
+        "barrel",
+        "trim",
+        "optic",
+        "iris",
+        "indicator"
+      ],
+      "warning": "Unpowered shape study only. No structural, electrical or flight approval."
+    }
+  ]
+}

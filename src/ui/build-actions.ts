@@ -91,10 +91,10 @@ export function buildActions(host: HTMLElement, plan: BuildPlan, stl: (id: strin
   }
   function shop(parts: BuildPart[]) {
     const button = action('Find a shop', async () => {
-      const name = [...new Set(parts.map(p => p.process))].join(', ');
+      const name = [...new Set(parts.map(p => p.group))].join(', ');
       const request = {label: 'Find a shop',
         request: 'Check the latest files, then link me to shops that deliver here and can ' +
-          (name === 'Buy' || name === 'Electronics' ? 'supply' : 'make') + ' the parts under “' + name + '”.',
+          (parts.every(p => p.category === 'printable' || p.category === 'fabricated') ? 'make' : 'supply') + ' the parts under “' + name + '”.',
         row: 'shop', madeBy: name, name, parts: parts.map(p => p.id)};
       if (!stage) return list('Find a shop', JSON.stringify(request, null, 2));
       button.disabled = true;

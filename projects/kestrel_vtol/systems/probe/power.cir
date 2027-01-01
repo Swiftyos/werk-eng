@@ -1,0 +1,37 @@
+Kestrel DC distribution
+.options reltol=1e-8
+Vpack pack 0 44.4
+Rpack pack bus 0.025
+Vcmd cmd 0 0
+Vbuck ideal 0 5
+Rout ideal rail .04
+Binput bus 0 I=.005-5*i(Vbuck)/(.9*max(v(bus),1))
+R1 bus esc1 .012
+B1 esc1 0 I=v(cmd)
+R2 bus esc2 .012
+B2 esc2 0 I=v(cmd)
+R3 bus esc3 .012
+B3 esc3 0 I=v(cmd)
+R4 bus esc4 .012
+B4 esc4 0 I=v(cmd)
+R5 bus esc5 .012
+B5 esc5 0 I=v(cmd)
+Rautopilot rail autopilot .08
+Iautopilot autopilot 0 0.6
+Rgnss rail gnss .08
+Ignss gnss 0 0.12
+Rrx rail rx .08
+Irx rx 0 0.1
+Rcamera rail camera .08
+Icamera camera 0 0.8
+.control
+set wr_singlescale
+set wr_vecnames
+set numdgt=14
+dc Vcmd 2 25 1
+wrdata sweep.dat i(Vpack) v(bus) v(esc1) v(esc2) v(esc3) v(esc4) v(esc5) v(rail) v(autopilot) v(gnss) v(rx) v(camera)
+dc Vcmd 10 10 1
+wrdata selected.dat i(Vpack) v(bus) v(esc1) v(esc2) v(esc3) v(esc4) v(esc5) v(rail) v(autopilot) v(gnss) v(rx) v(camera)
+quit
+.endc
+.end

@@ -6,6 +6,18 @@ Unified n8n Werk mod combining:
 - **Engineering Toolkit workbench** (`src/ui/panel.html`): Full-page rail view, Project Pulse sidebar panel, read-only agent tools (`mod:3d-build`), and a bundled `eng-bench` backend (`backend/`).
 - **In-Werk Settings & Adapter Setup**: A dedicated **Settings** tab inside the workbench to install JS/Python backend dependencies (`pnpm install`, `uv sync --all-packages`), install pinned engineering adapters (`dfm`, `solvers`, or `all`), probe all 22 adapters, and configure project roots directly from n8n Werk.
 
+## Try it
+
+**Mine · mapping network** is an original 96 × 144 m tunnel layout inspired by subterranean mapping challenges. In Simulation → Survey progress, explore three ground loops, five blind headings, six junctions and four excavated halls. From junction 02, rise to 18 m and fly east through the cyan-marked upper passage to the 42 m shaft at 03. Survey history is separate for each altitude band. The 18 m horizontal scan uses ideal pose and box intersections, not SLAM or the Gazebo simulator. Reset clears the trail. **Inspection drone course** has six over/under targets in two directions from the launch apron. Centre-height proximity counts a visit, not proof of obstacle clearance.
+
+Open a model and choose **Try it**. **Simulation** opens the environment, motion and sensor settings. **Use suggested setup** restores the recommendation. Selection uses keywords in the task, model and project names, Kestrel rotor groups and model span, not an analysis of physical capabilities. W/S drive, A/D turn, Q/E strafe, R/F climb or descend. The movement button opens touch controls.
+
+Agents can call the 3D Build mod RPC `open.viewer` with a payload like `{"filePath":"/absolute/path/to/model.glb","mode":"try","tryTask":"inspect an industrial site"}`. Optional `tryEnvironment` and `tryProfile` override the suggestion (IDs in `src/ui/try-world.ts` and `src/ui/try-motion.ts`). The user can still switch manually. These are interactive estimates: room details and distant scenery are not all collision or sensor geometry. Rotor animation is visual, not measured RPM or a thrust solver.
+
+**Forces & mass** configures an assisted point-mass flight preview. **Move objects** switches control to loose crates or added cubes. Rigid contacts use box proxies, a shared friction setting and a 120 Hz step. The harbour trolley and hoist drive a kinematic spreader. Other scenery is fixed or decorative. Servo hinges use estimated inertia and user-entered limits; overload does not predict fracture. Surface wakes and waves are visual, not hull hydrodynamics. Default mass, thrust, drag, friction, material properties and sensor coefficients are not calibrated to the loaded model.
+
+The outdoor renderer incorporates Aura-Lab code under `vendor/aura/LICENSE`. See `vendor/aura/rebuild.mjs` and `vendor/try-maps/CREDITS.md` for provenance.
+
 ## Physical wiring
 
 Open [the bench demo](projects/wiring_demo/bench.gltf) in the built mod, then choose **Wiring harness**. The demo is an illustrative envelope study, not production hardware. With Node dependencies installed, run `npm run build` and `cd backend && uv sync --all-packages`. Install the updated mod to use it in Werk; an existing custom backend override must also point to updated code. No WireViz dependency is required for 3D routing.

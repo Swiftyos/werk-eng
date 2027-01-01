@@ -2,6 +2,8 @@ export type Vec = [number, number, number];
 export type ModelPart = {id: string; label?: string; material?: string; center: Vec; size: Vec};
 export type BuildPart = ModelPart & {
   label: string; process: string; material?: string; quantity: number; notes?: string;
+  category: 'electronics' | 'hardware' | 'fabricated' | 'printable' | 'purchased' | 'unclassified';
+  group: string;
   trayOffset: Vec;
 };
 export type BuildTrack = {

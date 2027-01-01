@@ -1,0 +1,5 @@
+phase,revision,scope,status,evidence,next
+8,A,solver and display benchmarks,REVIEW,simulation.md,review numerical assumptions
+8,A,flight readiness,BLOCKED,simulation.md,establish mass properties propulsion data thermal loads and flight envelope
+8,A,whole aircraft CFD,BLOCKED,aero/tunnel.md,refine the mesh and compare powered rotor wake before using forces
+8,A,Metal executor,PASS,aero/tunnel.md,CPU parity only; mesh convergence remains blocked

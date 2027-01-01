@@ -1,0 +1,23 @@
+FoamFile
+{ version 2.0; format ascii; class dictionary; object snappyHexMeshDict; }
+
+castellatedMesh true;
+snap false;
+addLayers false;
+geometry {
+ airframe.stl {type triSurfaceMesh; name airframe;}
+ wake {type searchableBox; min (-1.65 -0.85 -0.1); max (1.65 2.25 0.95);}
+}
+castellatedMeshControls {
+ maxLocalCells 1500000; maxGlobalCells 2000000; minRefinementCells 0;
+ nCellsBetweenLevels 3; maxLoadUnbalance 0.1; features ();
+ refinementSurfaces {airframe {level (4 4); patchInfo {type wall;}}}
+ resolveFeatureAngle 30;
+ refinementRegions {wake {mode inside; levels ((1e15 2));}}
+ locationInMesh (2.91 -2.91 1.01); allowFreeStandingZoneFaces true;
+}
+snapControls {}
+addLayersControls {}
+meshQualityControls {}
+mergeTolerance 1e-6;
+

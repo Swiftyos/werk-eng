@@ -1,3 +1,5 @@
+import {solverRequest} from './solver-runner.ts';
+import {loadSolverStudies} from './solver-studies.ts';
 import {registerBuildRequests} from './build-requests.ts';
 import {loadGuide} from './build-it/load.js';
 import type {ModelPart} from './ui/build-plan.d.ts';
@@ -172,6 +174,7 @@ function resolveMaterialFromCatalog(query: string): ResolvedMaterial | null {
 }
 
 interface CachedBuffer {
+  cacheKey: string;
   token: string;
   gltfPath: string;
   mtimeMs: number;
@@ -191,6 +194,26 @@ const SKIP_DIRS = new Set([
   'e2e-smoke',
   'e2e-smoke-2',
 ]);
+
+// Compare declared inputs, not export timestamps (rebuilding a GLB need not change the design).
+function runInputChecker(project: string) {
+  const hashes = new Map<string, string>();
+  function changed(file: string, expected: unknown): boolean {
+    if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/i.test(expected)) return false;
+    const full = path.resolve(project, file);
+    if (!full.startsWith(project + path.sep)) return false;
+    if (!hashes.has(full)) {
+      try {
+        if (!fs.realpathSync(full).startsWith(fs.realpathSync(project) + path.sep) || !fs.statSync(full).isFile()) return true;
+        hashes.set(full, crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex'));
+      } catch { return true; }
+    }
+    return hashes.get(full) !== expected.toLowerCase();
+  }
+  return (spine: unknown, sources: unknown) =>
+    (fs.existsSync(path.join(project, 'spine.yaml')) && changed('spine.yaml', spine)) ||
+    (!!sources && typeof sources === 'object' && Object.entries(sources).some(([file, hash]) => changed(file, hash)));
+}
 
 function findNearestSpine(startDir: string, stopRoot?: string): string | null {
   let cur = path.resolve(startDir);
@@ -333,12 +356,14 @@ function discoverModels(inputPath: string): {rootPath: string; models: Discovere
  * Lightweight parser for SolidCraft spine.yaml extracting project info and per-part
  * material, color, part_number, and description without external YAML dependencies.
  */
-function parseSpineSqlite(dbPath: string): ParsedSpine {
+function parseSpineSqlite(dbPath: string, revisionId?: string): ParsedSpine {
   const result: ParsedSpine = {parts: {}, joints: []};
   let db: DatabaseSync | undefined;
   try {
     db = new DatabaseSync(dbPath, {readOnly: true});
-    const rev = (db
+    const rev = revisionId
+      ? db.prepare('SELECT revision_id, project_json FROM revisions WHERE revision_id = ?').get(revisionId) as {revision_id: string; project_json: string} | undefined
+      : (db
       .prepare(
         `SELECT r.revision_id, r.project_json
          FROM refs f
@@ -355,7 +380,10 @@ function parseSpineSqlite(dbPath: string): ParsedSpine {
            LIMIT 1`,
         )
         .get() as {revision_id?: string; project_json?: string} | undefined);
-    if (!rev?.revision_id) return result;
+    if (!rev?.revision_id) {
+      if (revisionId) throw new Error('Revision not found');
+      return result;
+    }
     if (rev.project_json) {
       const proj = JSON.parse(rev.project_json) as {name?: unknown; description?: unknown};
       if (typeof proj.name === 'string' && proj.name.trim()) result.projectName = proj.name.trim();
@@ -443,7 +471,8 @@ function parseSpineSqlite(dbPath: string): ParsedSpine {
       }
     }
     return result;
-  } catch {
+  } catch (err) {
+    if (revisionId) throw err;
     return result;
   } finally {
     try {
@@ -451,6 +480,24 @@ function parseSpineSqlite(dbPath: string): ParsedSpine {
     } catch {
       // ignore
     }
+  }
+}
+
+function archivedModel(dbPath: string, revisionId: string, model: string): string | undefined {
+  const db = new DatabaseSync(dbPath, {readOnly: true});
+  try {
+    const relative = path.relative(path.dirname(path.dirname(dbPath)), model).split(path.sep).join('/');
+    const name = path.basename(model);
+    const row = db.prepare(
+      `SELECT a.blob_sha256 AS hash FROM run_artifacts a JOIN runs r USING(run_id)
+       WHERE r.revision_id = ? AND a.logical_path IN (?, ?, ?)
+       ORDER BY a.logical_path = ? DESC, a.direction = 'output' DESC, r.created_at DESC LIMIT 1`,
+    ).get(revisionId, relative, relative.replace(/^artifacts\/latest\//, ''), name, relative) as {hash: string} | undefined;
+    if (!row || !/^[a-f0-9]{64}$/.test(row.hash)) return;
+    const file = path.join(path.dirname(dbPath), 'blobs', row.hash.slice(0, 2), row.hash);
+    return fs.existsSync(file) ? file : undefined;
+  } finally {
+    db.close();
   }
 }
 
@@ -1026,6 +1073,15 @@ export function resolveReviewRef(ctx: HostModContext, workspaceId: string, id: u
     {error: '3D reference not found in this workspace.'};
 }
 
+function simulationPrompt(data: {model?: string; references: {adapter: string; label: string; reason: string}[]}, text: string, id: string) {
+  const {adapter, label, reason} = data.references[0];
+  const clean = (value: string) => value.replace(/[^\p{L}\p{N} ._()+-]/gu, ' ').trim().slice(0, 96);
+  const name = clean(path.parse(data.model || '').name.replace(/[_-]+/g, ' ')) || 'the selected model';
+  const study = adapter === 'electromagnetics' ? 'EM field simulation' : clean(label) || 'simulation';
+  const action = reason === 'Results out of date' ? 'Rerun' : 'Run';
+  return `@Werk ${action} the **${study}** for **${name}**. ${text.trim()}\n\n3D ref ${id}`;
+}
+
 function reviewSummary(data: {references?: unknown}) {
   if (!Array.isArray(data?.references) || !data.references.length) throw Error('Missing 3D references.');
   const labels = new Set<string>();
@@ -1058,7 +1114,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
     if (!oldestKey) return;
     const entry = bufferCache.get(oldestKey);
     bufferCache.delete(oldestKey);
-    if (entry) cacheByPath.delete(entry.gltfPath);
+    if (entry) cacheByPath.delete(entry.cacheKey);
   };
 
   ctx.ui.registerArtifact({
@@ -1105,7 +1161,9 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       const data = JSON.parse(references);
       const summary = reviewSummary(data);
       const id = crypto.createHash('sha256').update(references).digest('hex').slice(0, 12);
-      const prompt = '@Werk ' + text.trim() + '\n\n' + summary + '  ·  3D ref ' + id;
+      const prompt = data.kind === 'simulation'
+        ? simulationPrompt(data, text, id)
+        : '@Werk ' + text.trim() + '\n\n' + summary + '  ·  3D ref ' + id;
       const save = (workspaceId: string) => ctx.storage.forWorkspace(workspaceId).set('review:' + id, data);
       // An unsent Chat tab is a composer, not a thread that can receive delivery.
       if (!target && draftChat === true && workspace) {
@@ -1163,6 +1221,10 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       workspacePath?: string;
       title?: string;
       split?: boolean;
+      mode?: string;
+      tryTask?: string;
+      tryEnvironment?: string;
+      tryProfile?: string;
     };
     const target = (input.filePath || input.path || '').trim();
     const workspaceId = typeof input.workspaceId === 'string' ? input.workspaceId.trim() : '';
@@ -1172,13 +1234,19 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       (target ? `3D Build — ${path.basename(target)}` : '3D Build');
     const params: Record<string, string> = {};
     if (target) params.filePath = target;
+    if (input.mode==='try') {
+      params.mode='try';
+      for (const key of ['tryTask','tryEnvironment','tryProfile'] as const) {
+        if (typeof input[key]==='string') params[key]=input[key].trim().slice(0,240);
+      }
+    }
     if (typeof input.sourceThreadId === 'string') params.sourceThreadId = input.sourceThreadId;
     if (workspaceId) params.workspaceId = workspaceId;
     if (workspacePath) params.workspacePath = workspacePath;
     await ctx.ui.openArtifact('viewer', {
       title,
       split: input.split !== false,
-      ...(target ? {instanceKey: target} : {}),
+      ...(target ? {instanceKey: params.mode==='try' ? JSON.stringify([target,params.tryTask,params.tryEnvironment,params.tryProfile]) : target} : {}),
       ...(Object.keys(params).length ? {params} : {}),
     });
     return {ok: true};
@@ -1323,6 +1391,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       spinePath?: string | null;
       rootPath?: string;
       modelId?: string;
+      revisionId?: string;
       workspaceId?: string;
     };
     if (!input.gltfPath || typeof input.gltfPath !== 'string') {
@@ -1337,12 +1406,20 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       wsStorage.set(`lastModel:${input.rootPath}`, input.modelId);
     }
 
-    const stat = fs.statSync(gltfPath);
+    const spinePath = input.spinePath || findNearestSpine(path.dirname(gltfPath));
+    const revisionId = input.revisionId;
+    if (revisionId && !spinePath?.endsWith('.db')) throw new Error('Missing revision database');
+    const spine: ParsedSpine = revisionId && spinePath ? parseSpineSqlite(spinePath, revisionId)
+      : spinePath ? parseSpineYaml(spinePath) : {parts: {}};
+    const archive = revisionId && spinePath ? archivedModel(spinePath, revisionId, gltfPath) : undefined;
+    const source = archive ?? gltfPath;
+    const cacheKey = archive ? gltfPath + ':' + archive : gltfPath;
+    const stat = fs.statSync(source);
     const built = /\.sc$/i.test(gltfPath) ? await builds.prepare(gltfPath) : undefined;
     const native = built?.native;
-    let cached = cacheByPath.get(gltfPath);
+    let cached = cacheByPath.get(cacheKey);
     if (!cached || cached.mtimeMs !== stat.mtimeMs || (built && built.buffer !== cached.buffer)) {
-      const rawBytes = built?.buffer ?? fs.readFileSync(gltfPath);
+      const rawBytes = built?.buffer ?? fs.readFileSync(source);
       const baseName = path.basename(gltfPath);
       let parsedPcb: ParsedKicadPcb | undefined;
       let converted: {buffer: Buffer; mimeType: string; fileName: string};
@@ -1364,6 +1441,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       const token = crypto.randomBytes(12).toString('hex');
       if (cached) bufferCache.delete(cached.token);
       cached = {
+        cacheKey,
         token,
         gltfPath,
         mtimeMs: stat.mtimeMs,
@@ -1373,12 +1451,10 @@ export function registerViewerHost(ctx: HostModContext): () => void {
         parsedPcb,
       };
       bufferCache.set(token, cached);
-      cacheByPath.set(gltfPath, cached);
+      cacheByPath.set(cacheKey, cached);
       evictIfNeeded();
     }
 
-    const spinePath = input.spinePath || findNearestSpine(path.dirname(gltfPath));
-    const spine: ParsedSpine = spinePath ? parseSpineYaml(spinePath) : {parts: {}};
     const matCatalogMap: Record<string, ResolvedMaterial> = {};
     for (const m of loadMaterialsCatalog()) {
       matCatalogMap[m.id.toLowerCase()] = {id: m.id, label: m.name, densityGCm3: m.densityGCm3 ?? 1.0};
@@ -1476,6 +1552,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
 
     // Read revisions & recent studies directly from .engbench/project.db if available
     let revisionCount = 1;
+    let headRevisionId: string | undefined;
     let revisions: Array<{id: string; message: string; author: string; createdAt: string}> = [];
     let studies: Array<{
       id: string;
@@ -1483,6 +1560,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       label: string;
       status: string;
       verificationStatus: string;
+      stale: boolean;
       createdAt: string;
       metrics: Record<string, unknown>;
     }> = [];
@@ -1490,11 +1568,12 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       let db: DatabaseSync | undefined;
       try {
         db = new DatabaseSync(spinePath, {readOnly: true});
-        const countRow = db.prepare('SELECT COUNT(*) as n FROM revisions').get() as {n?: number} | undefined;
-        if (typeof countRow?.n === 'number' && countRow.n > 0) revisionCount = countRow.n;
+        const head = db.prepare("SELECT revision_id FROM refs WHERE name = 'refs/heads/main'").get() as {revision_id: string} | undefined;
+        headRevisionId = head?.revision_id;
         const revRows = db
-          .prepare('SELECT revision_id, message, author, created_at FROM revisions ORDER BY created_at DESC LIMIT 12')
+          .prepare('SELECT revision_id, message, author, created_at FROM revisions ORDER BY created_at DESC, revision_id DESC')
           .all() as Array<{revision_id: string; message: string; author: string; created_at: string}>;
+        revisionCount = revRows.length || 1;
         revisions = revRows.map(r => ({
           id: r.revision_id,
           message: r.message,
@@ -1503,7 +1582,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
         }));
         const runRows = db
           .prepare(
-            `SELECT run_id, adapter, run_type, status, verification_status, metrics_json, created_at
+            `SELECT run_id, adapter, run_type, status, verification_status, metrics_json, created_at, revision_id, spine_sha256, source_hashes_json
              FROM runs
              WHERE run_type = 'solver'
              ORDER BY created_at DESC
@@ -1511,6 +1590,9 @@ export function registerViewerHost(ctx: HostModContext): () => void {
           )
           .all() as Array<{
             run_id: string;
+            revision_id: string | null;
+            spine_sha256: string;
+            source_hashes_json: string;
             adapter: string;
             run_type: string;
             status: string;
@@ -1535,6 +1617,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
           antenna_analysis: 'Antenna sim',
           electromagnetics: 'EM field sim',
         };
+        const inputsChanged = runInputChecker(path.dirname(path.dirname(spinePath)));
         for (const r of runRows) {
           if (seenAdapters.has(r.adapter)) continue;
           seenAdapters.add(r.adapter);
@@ -1544,7 +1627,11 @@ export function registerViewerHost(ctx: HostModContext): () => void {
           } catch {
             // ignore
           }
+          let sources: unknown;
+          try { sources = JSON.parse(r.source_hashes_json); } catch { /* legacy run */ }
+          const revision = revisionId || headRevisionId;
           studies.push({
+            stale: !!(revision && r.revision_id && revision !== r.revision_id) || inputsChanged(r.spine_sha256, sources),
             id: r.run_id,
             adapter: r.adapter,
             label: labelMap[r.adapter] || r.adapter.replace(/[_-]+/g, ' '),
@@ -1565,6 +1652,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       }
     }
 
+    if (!native && !revisionId) studies.push(...loadSolverStudies(gltfPath, simProjectRoot));
     return {
       native,
       token: cached.token,
@@ -1576,6 +1664,8 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       spine,
       revisionCount,
       revisions,
+      headRevisionId,
+      currentGeometry: Boolean(revisionId && !archive),
       studies: native ? [] : studies,
       wiringProjectPath,
       wiringFrame: {
@@ -1590,6 +1680,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
   });
 
   registerBuildRequests(ctx, token => bufferCache.get(token)?.gltfPath);
+  ctx.rpc.handle('viewer.solverRun', payload => solverRequest(payload, token => bufferCache.get(token)?.gltfPath));
 
   ctx.rpc.handle('viewer.buildGuide', payload => {
     const {token, parts} = payload as {token: string; parts: ModelPart[]};
@@ -1652,8 +1743,10 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       maxDisplacementMm: number | null;
       createdAt: string;
       fieldPath: string;
+      stale: boolean;
     }
 
+    const inputsChanged = runInputChecker(resolvedProject);
     const simulations: SimulationRunSummary[] = [];
     let entries: fs.Dirent[] = [];
     try {
@@ -1683,11 +1776,14 @@ export function registerViewerHost(ctx: HostModContext): () => void {
       }
 
       const summary = parsed && typeof parsed.summary === 'object' && parsed.summary ? parsed.summary : {};
+      let stale = parsed.stale === true || summary.stale === true;
       let createdAt = fieldStat.mtime.toISOString();
       const runJsonPath = path.join(runDir, 'run.json');
       if (fs.existsSync(runJsonPath)) {
         try {
           const runMeta = JSON.parse(fs.readFileSync(runJsonPath, 'utf8')) as Record<string, unknown>;
+          stale ||= runMeta.stale === true || runMeta.verification_status === 'stale' || runMeta.status === 'stale' ||
+            inputsChanged(runMeta.spine_sha256, runMeta.source_hashes);
           const ts = runMeta.created_at ?? runMeta.createdAt ?? runMeta.finished_at ?? runMeta.started_at;
           if (typeof ts === 'string' && ts.trim()) {
             createdAt = ts.trim();
@@ -1716,6 +1812,7 @@ export function registerViewerHost(ctx: HostModContext): () => void {
 
       simulations.push({
         runId: entry.name,
+        stale,
         caseLabel,
         caseKey,
         featured,

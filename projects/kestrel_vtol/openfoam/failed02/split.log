@@ -1,0 +1,48 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : OPENFOAM=1912 patch=200626
+Arch   : "LSB;label=32;scalar=64"
+Exec   : decomposePar
+Date   : Jan 01 2027
+Time   : 18:21:22
+Host   : a664d076b50e
+PID    : 834
+I/O    : uncollated
+Case   : /work
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+
+
+Decomposing mesh region0
+
+Create mesh
+
+Calculating distribution of cells
+Selecting decompositionMethod scotch [6]
+
+
+--> FOAM FATAL ERROR: 
+Attempted to use <scotch> without the scotchDecomp library loaded.
+This message is from the dummy scotchDecomp stub library instead.
+
+Please install <scotch> and ensure libscotch.so is in LD_LIBRARY_PATH.
+The scotchDecomp library can then be built from src/parallel/decompose/scotchDecomp.
+Dynamically loading or linking this library will add <scotch> as a decomposition method.
+
+
+    From function virtual Foam::labelList Foam::scotchDecomp::decompose(const Foam::polyMesh&, const Foam::pointField&, const Foam::scalarField&) const
+    in file dummyScotchDecomp.C at line 112.
+
+FOAM exiting
+

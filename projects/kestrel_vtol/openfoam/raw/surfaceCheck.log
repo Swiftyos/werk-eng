@@ -1,0 +1,175 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : OPENFOAM=1912 patch=200626
+Arch   : "LSB;label=32;scalar=64"
+Exec   : surfaceCheck constant/triSurface/airframe.stl
+Date   : Jan 01 2027
+Time   : 18:20:31
+Host   : a664d076b50e
+PID    : 794
+I/O    : uncollated
+Case   : /work
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Reading surface from "constant/triSurface/airframe.stl" ...
+
+Statistics:
+Triangles    : 334230 in 1 region(s)
+Vertices     : 166613
+Bounding Box : (-1.49984 -0.690228 -1.30873e-18) (1.49984 1.072 0.723)
+
+Region	Size
+------	----
+patch0	334230
+
+
+Surface has 459 illegal triangles.
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 2516 uses non-unique vertices ((21834 21697 21697) 0) coords:3((-0.0401095 -0.559109 0.0760649) (-0.039 -0.558 0.076) (-0.039 -0.558 0.076))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 3262 uses non-unique vertices ((24200 23818 23818) 0) coords:3((-0.0401095 -0.559109 0.161935) (-0.039 -0.558 0.162) (-0.039 -0.558 0.162))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 4012 uses non-unique vertices ((18288 18465 18465) 0) coords:3((-0.0401095 -0.512891 0.0760649) (-0.039 -0.514 0.076) (-0.039 -0.514 0.076))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 4760 uses non-unique vertices ((17820 17755 17755) 0) coords:3((-0.0401095 -0.495065 0.144109) (-0.039 -0.495 0.143) (-0.039 -0.495 0.143))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 5939 uses non-unique vertices ((21835 21698 21698) 0) coords:3((0.0401095 -0.559109 0.0760649) (0.039 -0.558 0.076) (0.039 -0.558 0.076))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 6688 uses non-unique vertices ((24201 23819 23819) 0) coords:3((0.0401095 -0.559109 0.161935) (0.039 -0.558 0.162) (0.039 -0.558 0.162))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 7434 uses non-unique vertices ((18289 18466 18466) 0) coords:3((0.0401095 -0.512891 0.0760649) (0.039 -0.514 0.076) (0.039 -0.514 0.076))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 8180 uses non-unique vertices ((17821 17756 17756) 0) coords:3((0.0401095 -0.495065 0.144109) (0.039 -0.495 0.143) (0.039 -0.495 0.143))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 47272 uses non-unique vertices ((28161 28091 28091) 0) coords:3((-0.0171752 -0.472175 0.36351) (-0.017 -0.472 0.3635) (-0.017 -0.472 0.3635))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 48018 uses non-unique vertices ((29449 29363 29363) 0) coords:3((-0.0171752 -0.472175 0.37049) (-0.017 -0.472 0.3705) (-0.017 -0.472 0.3705))
+--> FOAM Warning : 
+    From function static bool Foam::triSurfaceTools::validTri(const Foam::triSurface&, Foam::label, bool)
+    in file triSurface/triSurfaceTools/triSurfaceTools.C at line 2728
+    triangle 48768 uses non-unique vertices ((26405 26496 26496) 0) coords:3((-0.0171752 -0.465825 0.36351) (-0.017 -0.466 0.3635) (-0.017 -0.466 0.3635))
+Suppressing further warning messages. Use -outputThreshold to increase number of warnings.
+Dumping conflicting face labels to "illegalFaces"
+Paste this into the input for surfaceSubset
+
+Triangle quality (equilateral=1, collapsed=0):
+    0 .. 0.05  : 0.229803
+    0.05 .. 0.1  : 0.0704156
+    0.1 .. 0.15  : 0.0370284
+    0.15 .. 0.2  : 0.0302666
+    0.2 .. 0.25  : 0.0285672
+    0.25 .. 0.3  : 0.0290459
+    0.3 .. 0.35  : 0.0270472
+    0.35 .. 0.4  : 0.0343865
+    0.4 .. 0.45  : 0.0282769
+    0.45 .. 0.5  : 0.036041
+    0.5 .. 0.55  : 0.0263232
+    0.55 .. 0.6  : 0.0406187
+    0.6 .. 0.65  : 0.0309876
+    0.65 .. 0.7  : 0.0388864
+    0.7 .. 0.75  : 0.042393
+    0.75 .. 0.8  : 0.041256
+    0.8 .. 0.85  : 0.0431559
+    0.85 .. 0.9  : 0.0436167
+    0.9 .. 0.95  : 0.0558687
+    0.95 .. 1  : 0.0860156
+
+    min 0 for triangle 2516
+    max 1 for triangle 61370
+
+--> FOAM Warning : 
+    From function int main(int, char**)
+    in file surfaceCheck.C at line 593
+    Minimum triangle quality is 0. This might give problems in self-intersection testing later on.
+Dumping bad quality faces to "badFaces"
+Paste this into the input for surfaceSubset
+
+
+Edges:
+    min 0 for edge 500156 points (-0.039 -0.558 0.076)(-0.039 -0.558 0.076)
+    max 1.55 for edge 272449 points (0.522857 1.06 0.347743)(0.52191 -0.49 0.347886)
+
+Checking for points less than 1e-6 of bounding box ((2.99969 1.76223 0.723) metre) apart.
+    small edge between points 6182 (0.16827 0.367573 0.173084) and 6181 (0.168269 0.367572 0.173083) distance:2.04075e-06
+    small edge between points 6188 (0.168285 0.367591 0.173107) and 6187 (0.168284 0.36759 0.173106) distance:1.80033e-06
+    small edge between points 6198 (0.16831 0.367624 0.173143) and 6197 (0.168309 0.367622 0.173142) distance:1.7124e-06
+    small edge between points 6204 (0.168322 0.367642 0.173161) and 6203 (0.16832 0.36764 0.173159) distance:3.15912e-06
+    small edge between points 6209 (0.168331 0.367658 0.173174) and 6208 (0.16833 0.367657 0.173174) distance:1.51267e-06
+    small edge between points 6210 (0.168331 0.367659 0.173175) and 6209 (0.168331 0.367658 0.173174) distance:1.5011e-06
+    small edge between points 6214 (0.168339 0.367674 0.173187) and 6213 (0.168338 0.367672 0.173186) distance:3.01062e-06
+    small edge between points 6231 (0.168363 0.36773 0.173222) and 6230 (0.168363 0.367729 0.173222) distance:1.41624e-06
+    small edge between points 6232 (0.168363 0.367731 0.173223) and 6231 (0.168363 0.36773 0.173222) distance:1.10801e-06
+    small edge between points 6237 (0.16837 0.367749 0.173232) and 6236 (0.168369 0.367747 0.173231) distance:2.86676e-06
+Suppressing further warning messages. Use -outputThreshold to increase number of warnings.
+Found 2197 nearby points.
+
+Surface is not closed since not all edges (500244) connected to two faces:
+    connected to one face : 88
+    connected to >2 faces : 1239
+Conflicting face labels:4990
+
+Number of unconnected parts : 101
+Splitting surface into parts ...
+
+Wrote zoning to "constant/triSurface/airframe.vtp"
+
+Limiting number of files to 10
+writing part 0 size 416 to "constant/triSurface/airframe_0.obj"
+writing part 1 size 416 to "constant/triSurface/airframe_1.obj"
+writing part 2 size 416 to "constant/triSurface/airframe_2.obj"
+writing part 3 size 416 to "constant/triSurface/airframe_3.obj"
+writing part 4 size 416 to "constant/triSurface/airframe_4.obj"
+writing part 5 size 6628 to "constant/triSurface/airframe_5.obj"
+writing part 6 size 416 to "constant/triSurface/airframe_6.obj"
+writing part 7 size 734 to "constant/triSurface/airframe_7.obj"
+writing part 8 size 416 to "constant/triSurface/airframe_8.obj"
+writing part 9 size 3414 to "constant/triSurface/airframe_9.obj"
+
+Number of zones (connected area with consistent normal) : 1195
+More than one normal orientation.
+Wrote zoning to "constant/triSurface/airframe.vtp"
+
+Limiting number of files to 10
+writing part 0 size 416 to "constant/triSurface/airframe_normal_0.obj"
+writing part 1 size 416 to "constant/triSurface/airframe_normal_1.obj"
+writing part 2 size 416 to "constant/triSurface/airframe_normal_2.obj"
+writing part 3 size 416 to "constant/triSurface/airframe_normal_3.obj"
+writing part 4 size 416 to "constant/triSurface/airframe_normal_4.obj"
+writing part 5 size 6620 to "constant/triSurface/airframe_normal_5.obj"
+writing part 6 size 1 to "constant/triSurface/airframe_normal_6.obj"
+writing part 7 size 1 to "constant/triSurface/airframe_normal_7.obj"
+writing part 8 size 1 to "constant/triSurface/airframe_normal_8.obj"
+writing part 9 size 1 to "constant/triSurface/airframe_normal_9.obj"
+
+
+End
+

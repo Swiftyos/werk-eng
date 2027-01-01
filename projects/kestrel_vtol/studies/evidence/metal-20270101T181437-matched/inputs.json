@@ -1,0 +1,15 @@
+{
+  "backend/rust/crates/engbench-gpu/src/chip.rs": "3eb7e618f029c7bb9e63940cffac913a7b27d56ab2dea498e077b522613fe021",
+  "backend/rust/crates/engbench-lbm/src/fluid.rs": "6e47a3a80c28e9a53fbde4858df054264e166c5d6fef0a6c7d18e14bed5b4bf3",
+  "backend/rust/crates/engbench-numerics/src/cx.rs": "9a616b81336b0b9d0ab676218a6ff27466745ef65b8b59e1874732f5e42aa45f",
+  "backend/rust/crates/engbench-numerics/src/lib.rs": "1eb0e497a0e782622fa275ab298bb534b114379fdfcab38efff7fa4ec76ed383",
+  "backend/rust/crates/engbench-numerics/src/math.rs": "e3cfe4da03d2690be59280920bf1a393847265d42a9cb5f5ebfe31adc055d4b7",
+  "backend/rust/crates/engbench-numerics/src/sym.rs": "e83bce21a0c8c61da892b722f2f0b7fd7782a339429b97426380bab20bc7015c",
+  "projects/kestrel_vtol/artifacts/latest/kestrel_vtol.glb": "9ecb025b2f071bdce3329434e9e3332323d6b58baa31564367eece896827c1f9",
+  "projects/kestrel_vtol/studies/aero/aircraft.py": "35c664c82bcef48cc000a9bbe9cf6d7f5018817c74b5c633dad6cabe9204e858",
+  "projects/kestrel_vtol/studies/aero/gpu.md": "68fd33645285003c871b237a7e2e7ef2346e1955b2e507a068f2bd1f8bf96c62",
+  "projects/kestrel_vtol/studies/aero/gpu.rs": "4abae25e37d6b8b89b4b361f0dea153d82469971c8c95f6ca199bb6cfc171986",
+  "projects/kestrel_vtol/studies/aero/metal.m": "16e0532e1c750ccce7e5112bafeb30c17643c7a528a441df22336eca1990aeed",
+  "projects/kestrel_vtol/studies/aero/tunnel.rs": "92f48850bee91b5965abd10379414349209ec5d86b5ddb5119295ec2ed00c64b",
+  "projects/kestrel_vtol/studies/evidence/metal-20270101T181437-matched/tools": "ecfd719ccefd3996bc3296e1a93bbad20888e42b6237c5277909f84fe65672a4"
+}

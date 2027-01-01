@@ -1,0 +1,57 @@
+{
+  "heat": [
+    {
+      "label": "Sink (\u00b0C)",
+      "value": 35,
+      "min": 0,
+      "max": 60,
+      "step": 1
+    },
+    {
+      "label": "Cooling (W/m\u00b2K)",
+      "value": 40,
+      "min": 20,
+      "max": 100,
+      "step": 1
+    }
+  ],
+  "aero": [
+    {
+      "label": "Airspeed (m/s)",
+      "value": 20,
+      "min": 5,
+      "max": 50,
+      "step": 1
+    },
+    {
+      "label": "Density (kg/m\u00b3)",
+      "value": 1.225,
+      "min": 0.5,
+      "max": 1.5,
+      "step": 0.001
+    },
+    {
+      "label": "Incidence (\u00b0)",
+      "value": 4,
+      "min": -8,
+      "max": 12,
+      "step": 1
+    }
+  ],
+  "control": [
+    {
+      "label": "Initial roll (\u00b0)",
+      "value": 10,
+      "min": 1,
+      "max": 15,
+      "step": 1
+    },
+    {
+      "label": "Motor lag (ms)",
+      "value": 45,
+      "min": 10,
+      "max": 70,
+      "step": 1
+    }
+  ]
+}

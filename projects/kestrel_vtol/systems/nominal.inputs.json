@@ -1,0 +1,8 @@
+{
+  "projects/kestrel_vtol/systems/nominal/band.nec": "21da01db93a66e27941eab1d9562c82f4bbdf8f5a2662198f1c08ce5294d98bd",
+  "projects/kestrel_vtol/systems/nominal/case.txt": "aa37a11c1c1172c68017744013e920df994daf99f31546ef2c941c82a44006b8",
+  "projects/kestrel_vtol/systems/nominal/coarse.nec": "2b269b82eab067d7ab6720fca0d76840f15726485ee510fb1c1348df52393be1",
+  "projects/kestrel_vtol/systems/nominal/fine.nec": "c79415b08c7231783dd3f87c3e695b75ea1c842a44bf797d9dc72cb41fea9a60",
+  "projects/kestrel_vtol/systems/nominal/power.cir": "8eab1e2c5ae904cc22b6f4771c62085ca5275134d2288ad2e7947221bf79f589",
+  "projects/kestrel_vtol/systems/run.py": "a18584bd45dccaec095551f7b90af45bbbb648224ed2aae14430b180d4efccfe"
+}

@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import {renderSolverStudy, bindSolverPlots} from './solver-plots.ts';
+import {openField} from './solver-field.ts';
+import {openTry} from './try-mode.ts';
 import {createCadWiring} from './cad-wiring.ts';
 import {mountWiring, type WiringReply} from './wiring.ts';
 import {CadViewport, type ViewportPart} from '../../vendor/viewport/viewport.js';
@@ -138,6 +141,7 @@ interface StudyMeta {
   label: string;
   status: string;
   verificationStatus: string;
+  stale?: boolean;
   createdAt: string;
   metrics: Record<string, unknown>;
 }
@@ -151,6 +155,9 @@ interface RevisionMeta {
 
 let activeMode: 'editor' | 'simulation' | 'try' | 'build' | string = 'editor';
 let projectRevisionCount = 1;
+let headRevisionId: string | undefined;
+let selectedRevision: string | undefined;
+let currentGeometry = false;
 let projectRevisions: RevisionMeta[] = [];
 let projectStudies: StudyMeta[] = [];
 
@@ -323,7 +330,9 @@ let reviewThreadId: string | undefined;
 const review = createReviewTools(viewport, id => {
   const part = state.parts.find(p => p.id === id);
   return part ? formatPartLabel(part) : id;
-}, async payload => {
+}, sendViewerMessage);
+
+async function sendViewerMessage(payload: {text: string; references: string}) {
   const result = await mod.rpc('viewer.sendComment', {
     ...payload,
     threadId: mod.context?.threadId,
@@ -337,7 +346,7 @@ const review = createReviewTools(viewport, id => {
   if (!result?.queued) throw new Error(result?.error || 'Werk could not accept this comment.');
   reviewThreadId = result.threadId;
   return {status: result.status, sent: true};
-});
+}
 
 const buildMode = createBuildMode(viewport, mod);
 let buildToken = '';
@@ -512,6 +521,7 @@ let livePollInFlight = false;
 let livePollTimer: number | null = null;
 
 interface LoadModelOptions {
+  revisionId?: string;
   preserveCamera?: boolean;
   silent?: boolean;
   toastMessage?: string;
@@ -519,7 +529,13 @@ interface LoadModelOptions {
 }
 
 async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Promise<void> {
+  if (options?.silent && selectedRevision) return;
   const seq = ++state.loadSeq;
+  if (currentGeometry && el.modeToast) el.modeToast.hidden = true;
+  closeField?.();
+  closeField = undefined;
+  selectedRevision = options?.revisionId;
+  currentGeometry = false;
   cadWiring?.reset();
   liveWiring = undefined;
   activeElectronics = null;
@@ -571,6 +587,7 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
       spinePath: model.spinePath,
       rootPath: state.rootPath,
       modelId: model.id,
+      revisionId: options?.revisionId,
       workspaceId: state.workspaceId || undefined,
     });
     if (seq !== state.loadSeq) return;
@@ -581,7 +598,9 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
     if (native && !prep.native) throw new Error('Missing SolidCraft document metadata.');
     state.spine = prep.spine || {parts: {}};
     projectRevisionCount = typeof prep.revisionCount === 'number' ? prep.revisionCount : 1;
+    currentGeometry = Boolean(prep.currentGeometry);
     projectRevisions = Array.isArray(prep.revisions) ? prep.revisions : [];
+    headRevisionId = prep.headRevisionId ?? projectRevisions[0]?.id;
     projectStudies = Array.isArray(prep.studies) ? prep.studies : [];
     renderModeBar();
     el.projectTitle.textContent = state.spine.projectName || '3D Build';
@@ -669,7 +688,9 @@ async function loadModel(model: DiscoveredModel, options?: LoadModelOptions): Pr
     if (!silent) {
       hideLoading();
     }
-    if (options?.toastMessage) {
+    if (currentGeometry) {
+      showModeToast('No saved model for this revision. Showing its part data on current geometry.');
+    } else if (options?.toastMessage) {
       showModeToast(options.toastMessage);
     }
   } catch (err) {
@@ -866,9 +887,58 @@ function closeModePopover() {
   }
 }
 
-let closeWiring: (() => void) | undefined;
+function simulationAction(root: Element, reason: string, adapter: string, label: string, runId?: string) {
+  root.querySelector('.sc-sim-request')?.remove();
+  if (!reason) return;
+  const row = document.createElement('div');
+  row.className = 'sc-sim-request';
+  const note = document.createElement('span');
+  note.textContent = reason;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'werk-btn werk-btn-primary werk-btn-sm';
+  button.textContent = 'Ask Werk to run simulation';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    const model = state.activeModel?.gltfPath;
+    const context = {project: getActiveProjectPath(), model, revision: selectedRevision || headRevisionId,
+      adapter, label, runId, reason};
+    try {
+      const result = await sendViewerMessage({
+        text: 'Use the existing settings, save the results in 3D Build and flag any blockers.',
+        references: JSON.stringify({kind: 'simulation', model, references: [{id: adapter, ...context}]}),
+      });
+      button.textContent = result.sent ? 'Request sent' : 'Draft opened';
+      showModeToast(result.status);
+    } catch (error) {
+      button.disabled = false;
+      showModeToast(error instanceof Error ? error.message : 'Could not request simulation');
+    }
+  });
+  row.append(note, button);
+  const header = root.querySelector(':scope > .sc-mv-head');
+  if (header) header.after(row);
+  else if (root.classList.contains('sc-sim-empty-card')) root.append(row);
+  else root.prepend(row);
+}
 
+function studyIssue(study: StudyMeta): string {
+  if (study.stale || study.status === 'stale' || study.verificationStatus === 'stale') return 'Results out of date';
+  if (['running', 'queued', 'pending'].includes(study.status)) return '';
+  if (['failed', 'error', 'missing', 'cancelled'].includes(study.status)) return 'No completed run';
+  if (study.adapter === 'electromagnetics') return activeElectronics?.farfield ? '' : 'No field data';
+  if (study.adapter === 'circuit_sim' && activeElectronics?.spice) return '';
+  return Object.keys(study.metrics || {}).length ? '' : 'No saved results';
+}
+
+let closeTry: (() => void) | undefined;
+let closeField: (() => void) | undefined;
+let closeWiring: (() => void) | undefined;
 function renderModeView() {
+  closeField?.();
+  closeField = undefined;
+  closeTry?.();
+  closeTry = undefined;
   cadWiring?.editor(activeMode === 'editor');
   closeWiring?.();
   closeWiring = undefined;
@@ -894,35 +964,21 @@ function renderModeView() {
   el.modeView.replaceChildren();
 
   if (activeMode === 'try') {
-    const joints: Array<{id: string; name: string; value: number; unit: string}> =
-      Array.isArray((state.spine as any)?.joints) ? (state.spine as any).joints : [];
-    el.modeView.innerHTML = `
-      <div class="sc-mv-head">
-        <span class="sc-mv-title">Try it</span>
-        <span class="sc-mv-badge">Interactive</span>
-      </div>
-      <div class="sc-mv-section">
-        <div class="sc-mv-section-title">Quick inspection</div>
-        <div class="sc-mv-row">
-          <span class="sc-mv-label">Explode assembly</span>
-          <input type="range" min="0" max="100" value="0" class="sc-mv-slider" id="mv-explode-slider" />
-        </div>
-        <div class="sc-mv-row">
-          <span class="sc-mv-label">X-Ray transparency</span>
-          <input type="checkbox" id="mv-xray-toggle" />
-        </div>
-      </div>
-      <div class="sc-mv-section">
-        <div class="sc-mv-section-title">Joints (${joints.length})</div>
-        ${joints.length
-          ? joints.map(j => `<div class="sc-mv-row"><span class="sc-mv-label">${j.name}</span><span class="sc-mv-val">${j.value} ${j.unit || '°'}</span></div>`).join('')
-          : '<div class="sc-mv-row"><span class="sc-mv-label">No articulated joints defined</span></div>'}
-      </div>
-    `;
-    const slider = el.modeView.querySelector<HTMLInputElement>('#mv-explode-slider');
-    slider?.addEventListener('input', () => viewport?.setExplode(Number(slider.value) / 100));
-    const xray = el.modeView.querySelector<HTMLInputElement>('#mv-xray-toggle');
-    xray?.addEventListener('change', () => viewport?.setStyle({translucent: xray.checked}));
+    exitRf3dMode();
+    el.modeView.classList.remove('is-fullstage');
+    el.viewbar.hidden = true;
+    try {
+      if (!viewport) throw new Error('Load a model to start Try it.');
+      const args=mod?.context?.params;
+      closeTry = openTry(el.modeView, viewport, {
+        model:[state.activeModel?.label,state.spine?.projectName].filter(Boolean).join(' '),
+        task:typeof args?.tryTask==='string'?args.tryTask:undefined,
+        environment:typeof args?.tryEnvironment==='string'?args.tryEnvironment:undefined,
+        profile:typeof args?.tryProfile==='string'?args.tryProfile:undefined,
+      });
+    } catch (error) {
+      el.modeView.textContent = error instanceof Error ? error.message : 'Could not open simulation.';
+    }
     return;
   }
 
@@ -946,13 +1002,37 @@ function renderModeView() {
   }
   exitRf3dMode();
 
+  if (study.adapter === 'solver_plot' && !study.stale) {
+    el.modeView.classList.remove('is-fullstage');
+    closeField = openField(el.modeView, viewport, study.metrics.result, study.createdAt, escHtml, () => {
+      activeMode = 'editor';
+      renderModeBar();
+      renderModeView();
+    }, async values=>{
+      const token = buildToken, seq = state.loadSeq;
+      let run = await mod.rpc('viewer.solverRun',{token,id:study.id,date:study.createdAt,values});
+      while (run.pending) {
+        await new Promise(resolve=>setTimeout(resolve,800));
+        if (seq!==state.loadSeq) return;
+        run = await mod.rpc('viewer.solverRun',{token,poll:run.id});
+      }
+      if (run.error) throw Error(run.error);
+      if (token!==buildToken || seq!==state.loadSeq) return;
+      projectStudies = [...projectStudies.filter(s=>s.adapter!=='solver_plot'),...run.studies];
+      renderModeBar();
+      if (el.modeView?.classList.contains('field-mode')) renderModeView();
+    });
+    if (closeField) { el.viewbar.hidden = true; return; }
+  }
   const isCircuit = study.adapter === 'circuit_view';
   el.modeView.classList.add('is-fullstage');
   el.viewbar.hidden = true;
 
   const badgeClass = study.verificationStatus === 'pass' ? 'is-pass' : study.verificationStatus === 'fail' ? 'is-fail' : '';
   const badgeText = study.badgeLabel || study.verificationStatus || study.status || 'ready';
-  const bodyHtml = renderStudyBodyHtml(study);
+  const bodyHtml = study.adapter === 'solver_plot'
+    ? renderSolverStudy(study.metrics.result, study.createdAt, !!study.stale, escHtml)
+    : renderStudyBodyHtml(study);
 
   el.modeView.innerHTML = `
     <div class="sc-mv-head">
@@ -964,6 +1044,10 @@ function renderModeView() {
     </div>
     ${bodyHtml}
   `;
+  if (study.adapter === 'solver_plot') {
+    el.modeView.scrollTop = 0;
+    bindSolverPlots(el.modeView, study.metrics.result);
+  }
 
   el.modeView.querySelector('#mv-close-btn')?.addEventListener('click', () => {
     activeMode = 'editor';
@@ -1010,6 +1094,11 @@ function renderModeView() {
   }
   if (isCircuit) {
     wireCircuitViewport(el.modeView);
+    const spice = projectStudies.find(st => st.adapter === 'circuit_sim');
+    const results = el.modeView.querySelector('.sc-spice-results');
+    if (results && spice) simulationAction(results, studyIssue(spice), spice.adapter, spice.label, spice.id);
+  } else if (study.adapter !== 'wiring_harness' && study.adapter !== 'solver_plot') {
+    simulationAction(el.modeView, studyIssue(study), study.adapter, study.label, study.id);
   }
   el.modeView.querySelectorAll<HTMLElement>('[data-ref]').forEach(node => {
     node.addEventListener('click', () => {
@@ -1042,7 +1131,9 @@ function renderModeBar() {
     }
   }
   if (el.revPill) {
-    el.revPill.textContent = `v${projectRevisionCount}`;
+    const index = projectRevisions.findIndex(r => r.id === (selectedRevision ?? headRevisionId));
+    el.revPill.textContent = `v${projectRevisionCount - Math.max(0, index)}${currentGeometry ? ' · current geometry' : ''}`;
+    el.revPill.title = currentGeometry ? 'Historical part data on current geometry' : 'Switch revision';
   }
   el.modebar?.querySelectorAll<HTMLButtonElement>('.sc-mode-btn[data-mode]').forEach(btn => {
     const isDisabled = btn.classList.contains('is-disabled') || btn.getAttribute('aria-disabled') === 'true';
@@ -1097,7 +1188,7 @@ function renderModeBar() {
       btn.type = 'button';
       const isSelected = activeMode === 'simulation' && activeSimRunId === run.runId;
       btn.className = `sc-study-tab${isSelected ? ' is-active' : ''}`;
-      const dotTone = run.passedMargin === true ? 'is-pass' : run.passedMargin === false ? 'is-fail' : 'is-warn';
+      const dotTone = run.stale ? 'is-warn' : run.passedMargin === true ? 'is-pass' : run.passedMargin === false ? 'is-fail' : 'is-warn';
       const sfTip = typeof run.safetyFactor === 'number' ? ` · SF ${run.safetyFactor.toFixed(2)}` : '';
       btn.title = `${run.caseLabel}${sfTip} (${run.runId})`;
       btn.innerHTML = `<span>${escHtml(formatSimTabLabel(run.caseLabel))}</span><span class="sc-study-dot ${dotTone}"></span>`;
@@ -1130,6 +1221,7 @@ function renderModeBar() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `sc-study-tab${activeMode === st.id ? ' is-active' : ''}`;
+      btn.dataset.studyId = st.id;
       const dotTone = st.verificationStatus === 'pass' ? 'is-pass' : st.verificationStatus === 'fail' ? 'is-fail' : 'is-warn';
       btn.innerHTML = `<span>${escHtml(st.label)}</span><span class="sc-study-dot ${dotTone}"></span>`;
       btn.addEventListener('click', () => {
@@ -1252,11 +1344,23 @@ el.revPill?.addEventListener('click', ev => {
   }
   el.modebarPopover.dataset.kind = 'revs';
   el.modebarPopover.hidden = false;
-  el.modebarPopover.innerHTML = `<div class="sc-pop-title">Revisions (SQLite)</div>${
+  el.modebarPopover.innerHTML = `<div class="sc-pop-title">Revisions</div>${
     projectRevisions.length
-      ? projectRevisions.map((r, i) => `<div class="sc-pop-item"><span>${r.message}</span><span class="sc-pop-sub">v${projectRevisions.length - i}</span></div>`).join('')
+      ? projectRevisions.map((r, i) => {
+          const active = (selectedRevision ?? headRevisionId) === r.id;
+          return `<button type="button" class="sc-pop-item" data-revision="${i}" aria-pressed="${active}"><span>${escHtml(r.message || 'Untitled revision')}</span><span class="sc-pop-sub">${active ? '✓ ' : ''}v${projectRevisionCount - i}</span></button>`;
+        }).join('')
       : '<div class="sc-pop-item"><span class="sc-pop-sub">No revisions yet</span></div>'
   }`;
+  el.modebarPopover.querySelectorAll<HTMLButtonElement>('[data-revision]').forEach((btn, i) => {
+    const revisionId = projectRevisions[i].id === headRevisionId ? undefined : projectRevisions[i].id;
+    btn.addEventListener('click', () => {
+      closeModePopover();
+      if (state.activeModel && revisionId !== selectedRevision) {
+        void loadModel(state.activeModel, {revisionId, preserveCamera: true});
+      }
+    });
+  });
 });
 
 el.shareBtn?.addEventListener('click', ev => {
@@ -1404,7 +1508,7 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
     if (st.adapter === 'rf_network' && projectStudies.some(x => x.adapter === 'electromagnetics')) continue;
     seenAdapters.add(st.adapter);
     let verificationStatus = st.verificationStatus;
-    let badgeLabel: string | undefined;
+    let badgeLabel: string | undefined = st.adapter === 'solver_plot' ? 'Simulation only' : undefined;
     let label = st.label;
     if (st.adapter === 'wiring_harness') {
       verificationStatus = wiringStatus;
@@ -1413,6 +1517,11 @@ function getVisibleStudyTabs(): StudyTabEntry[] {
       label = data?.farfield ? 'RF field' : st.label;
       verificationStatus = st.status === 'succeeded' ? 'pass' : verificationStatus;
       badgeLabel = st.status === 'succeeded' ? 'PASS' : undefined;
+    }
+    const issue = st.adapter === 'wiring_harness' ? '' : studyIssue(st);
+    if (issue) {
+      verificationStatus = 'unverified';
+      badgeLabel = 'Review';
     }
     tabs.push({...st, label, verificationStatus, badgeLabel});
   }
@@ -2046,6 +2155,7 @@ function enterRf3dMode(study: StudyTabEntry): void {
   const originalZoom = vp.camera.zoom;
   const originalInset = vp.inset;
   const body = hud.querySelector<HTMLElement>('#rf-body')!;
+  simulationAction(body, studyIssue(study), study.adapter, study.label, study.id);
   const fold = hud.querySelector<HTMLButtonElement>('#rf-hud-fold')!;
   const stage = hud.parentElement!;
   const layout = () => {
@@ -2151,6 +2261,7 @@ interface SimulationRunSummary {
   maxDisplacementMm: number | null;
   createdAt: string;
   fieldPath: string;
+  stale?: boolean;
 }
 
 function normalizeSimCaseLabel(label: string): string {
@@ -3011,14 +3122,17 @@ function renderSimulationHud(field: FeaFieldData, runId: string): void {
   if (el.simSfSub) {
     el.simSfSub.textContent = isBuckling ? 'Would buckle before it breaks' : 'Breaking load ÷ applied load';
   }
+  const stale = simRuns.find(run => run.runId === runId)?.stale;
   const headEl = document.getElementById('sim-card-head');
   if (headEl) {
-    headEl.classList.toggle('is-pass', s.passed_margin === true);
+    headEl.classList.toggle('is-pass', !stale && s.passed_margin === true);
     headEl.classList.toggle('is-fail', s.passed_margin === false);
   }
   if (el.simStatusBadge) {
     el.simStatusBadge.classList.remove('is-pass', 'is-fail');
-    if (s.passed_margin === true) {
+    if (stale) {
+      el.simStatusBadge.textContent = 'Out of date';
+    } else if (s.passed_margin === true) {
       el.simStatusBadge.textContent = 'Estimated pass';
       el.simStatusBadge.classList.add('is-pass');
     } else if (s.passed_margin === false) {
@@ -3204,7 +3318,19 @@ async function refreshSimulationList(options?: {preferNewerForActiveCase?: boole
 }
 
 function showSimulationEmpty(isEmpty: boolean): void {
-  if (el.simEmpty) el.simEmpty.hidden = !isEmpty;
+  const run = simRuns.find(r => r.runId === activeSimRunId);
+  if (el.simEmpty) {
+    el.simEmpty.hidden = !isEmpty;
+    const card = el.simEmpty.querySelector('.sc-sim-empty-card');
+    if (isEmpty && card) {
+      const study = projectStudies.find(st => st.adapter === 'structural_analysis');
+      card.querySelector('.sc-sim-empty-title')!.textContent = run ? 'FEA result unavailable' : 'No FEA results available';
+      simulationAction(card, run?.caseLabel || 'Structural FEA', 'structural_analysis', run?.caseLabel || 'Structural FEA', run?.runId || study?.id);
+    }
+  }
+  if (!isEmpty && el.simHudWrap && run) {
+    simulationAction(el.simHudWrap, run.stale ? 'Results out of date' : '', 'structural_analysis', run.caseLabel, run.runId);
+  }
   if (el.simHudWrap) el.simHudWrap.hidden = isEmpty;
   if (el.simCallouts) el.simCallouts.hidden = isEmpty;
 }
@@ -3227,7 +3353,10 @@ async function selectSimulationRun(runId: string): Promise<void> {
     renderSimulationHud(field, runId);
     buildSimulationScene(field);
   } catch (err) {
-    if (seq !== simLoadSeq) return;
+    if (seq !== simLoadSeq || activeMode !== 'simulation') return;
+    activeSimField = null;
+    clearSimulationThreeScene();
+    showSimulationEmpty(true);
     showModeToast(err instanceof Error ? err.message : 'Could not load simulation field');
   }
 }
@@ -3434,5 +3563,8 @@ function startLiveUpdatePoller(): void {
     '';
   const paramPath = rawParamPath || undefined;
   await discoverAndLoad(paramPath);
+  if (mod.context?.params?.mode==='try' && state.parts.length && !isNative()) {
+    activeMode='try';renderModeBar();renderModeView();
+  }
   startLiveUpdatePoller();
 })();

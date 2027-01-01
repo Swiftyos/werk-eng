@@ -1,0 +1,11 @@
+FoamFile
+{ version 2.0; format ascii; class dictionary; object controlDict; }
+
+application simpleFoam;
+startFrom startTime; startTime 0; stopAt endTime; endTime 120; deltaT 1;
+writeControl timeStep; writeInterval 120; writeFormat binary; runTimeModifiable false;
+functions {
+ loads {type forces; libs ("libforces.so"); patches (airframe); rho rhoInf; rhoInf 1.225; CofR (0 0 0.38); writeControl timeStep; writeInterval 1;}
+ outflow {type surfaceFieldValue; libs ("libfieldFunctionObjects.so"); regionType patch; name outlet; operation sum; fields (phi); writeFields false; writeControl timeStep; writeInterval 1;}
+}
+

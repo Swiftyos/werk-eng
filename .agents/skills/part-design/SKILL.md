@@ -9,6 +9,8 @@ Build parametric mechanical parts and multi-part assemblies so every component i
 
 Before detailing the lid, section each fastening stack. Measure head bearing overlap, continuous clamp path, usable thread engagement excluding lead-in, tip clearance and tool access at tolerance extremes. Sweep plug shoulders as well as metal shells before freezing the bezel.
 
+For aircraft or VTOL assemblies, use `aircraft-design` before freezing geometry. Record whether the requested output is a visual envelope or an integrated assembly. For the latter, section the structure around planned installations and check their shared coordinate frame, moving clearances and service paths. Assign manufacturing categories and stable IDs before splitting cosmetic geometry. Valid solids and matching export bounds do not prove mutual fit.
+
 ## Project Layout
 
 Every mechanical project lives under `projects/<project_name>/`:

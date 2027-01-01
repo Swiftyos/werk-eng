@@ -1,0 +1,2 @@
+python3 projects/kestrel_vtol/studies/aero/run.py
+Numerical sanity checks passed: [('Projected area', 0.7915090000000001, 'm²'), ('Aspect ratio', 10.581352833638025, '1'), ('Lift slope', 5.003980627935789, 'rad⁻¹'), ('Lift at +4°', 67.65280588335884, 'N'), ('Induced drag at +4°', 0.7230531370658757, 'N'), ('Max slope or k change', 0.009868701663995338, '%')]

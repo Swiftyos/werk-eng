@@ -1,0 +1,284 @@
+{
+  "title": "Kestrel \u00b7 Power distribution",
+  "solver": "ngspice \u00b7 DC operating points",
+  "summary": "12S at 44.4 V open circuit, five simultaneous 10 A ESCs. Assumed 25 m\u03a9 pack and trunk, 12 m\u03a9 per branch. 5 V buck supplies 1.62 A at assumed 90% conversion efficiency plus 5 mA bias.",
+  "limitations": "Steady loads only. Ideal regulated source with 40 m\u03a9 output and 80 m\u03a9 per device. No switching, dropout, thermal limits, SOC or surge model. Verify wiring, load steps and brownout limits on hardware.",
+  "metrics": [
+    {
+      "label": "Source current",
+      "value": 50.213601,
+      "unit": "A"
+    },
+    {
+      "label": "Source power",
+      "value": 2229.483865,
+      "unit": "W"
+    },
+    {
+      "label": "Bus",
+      "value": 43.14466,
+      "unit": "V"
+    },
+    {
+      "label": "Each ESC",
+      "value": 43.02466,
+      "unit": "V"
+    },
+    {
+      "label": "Pack + trunk loss",
+      "value": 63.035142,
+      "unit": "W"
+    },
+    {
+      "label": "Five branch losses",
+      "value": 6.0,
+      "unit": "W"
+    },
+    {
+      "label": "Buck rail",
+      "value": 4.9352,
+      "unit": "V"
+    },
+    {
+      "label": "AUTOPILOT",
+      "value": 4.8872,
+      "unit": "V"
+    },
+    {
+      "label": "GNSS",
+      "value": 4.9256,
+      "unit": "V"
+    },
+    {
+      "label": "RX",
+      "value": 4.9272,
+      "unit": "V"
+    },
+    {
+      "label": "CAMERA",
+      "value": 4.8712,
+      "unit": "V"
+    },
+    {
+      "label": "Headroom over assumed 4.75 V",
+      "value": 0.1212,
+      "unit": "V"
+    },
+    {
+      "label": "Worst power residual",
+      "value": 0.0,
+      "unit": "mW"
+    }
+  ],
+  "plots": [
+    {
+      "title": "ESC supply",
+      "x": "Per ESC (A)",
+      "y": "Voltage (V)",
+      "points": [
+        [
+          2.0,
+          44.120778
+        ],
+        [
+          3.0,
+          43.983764
+        ],
+        [
+          4.0,
+          43.846749
+        ],
+        [
+          5.0,
+          43.709734
+        ],
+        [
+          6.0,
+          43.57272
+        ],
+        [
+          7.0,
+          43.435705
+        ],
+        [
+          8.0,
+          43.29869
+        ],
+        [
+          9.0,
+          43.161675
+        ],
+        [
+          10.0,
+          43.02466
+        ],
+        [
+          11.0,
+          42.887645
+        ],
+        [
+          12.0,
+          42.75063
+        ],
+        [
+          13.0,
+          42.613614
+        ],
+        [
+          14.0,
+          42.476599
+        ],
+        [
+          15.0,
+          42.339583
+        ],
+        [
+          16.0,
+          42.202568
+        ],
+        [
+          17.0,
+          42.065552
+        ],
+        [
+          18.0,
+          41.928536
+        ],
+        [
+          19.0,
+          41.79152
+        ],
+        [
+          20.0,
+          41.654504
+        ],
+        [
+          21.0,
+          41.517488
+        ],
+        [
+          22.0,
+          41.380472
+        ],
+        [
+          23.0,
+          41.243456
+        ],
+        [
+          24.0,
+          41.106439
+        ],
+        [
+          25.0,
+          40.969423
+        ]
+      ]
+    },
+    {
+      "title": "Distribution losses including pack",
+      "x": "Per ESC (A)",
+      "y": "Loss (W)",
+      "points": [
+        [
+          2.0,
+          2.845528
+        ],
+        [
+          3.0,
+          6.323187
+        ],
+        [
+          4.0,
+          11.171139
+        ],
+        [
+          5.0,
+          17.389386
+        ],
+        [
+          6.0,
+          24.977931
+        ],
+        [
+          7.0,
+          33.936777
+        ],
+        [
+          8.0,
+          44.265925
+        ],
+        [
+          9.0,
+          55.965379
+        ],
+        [
+          10.0,
+          69.035142
+        ],
+        [
+          11.0,
+          83.475216
+        ],
+        [
+          12.0,
+          99.285603
+        ],
+        [
+          13.0,
+          116.466307
+        ],
+        [
+          14.0,
+          135.01733
+        ],
+        [
+          15.0,
+          154.938676
+        ],
+        [
+          16.0,
+          176.230346
+        ],
+        [
+          17.0,
+          198.892344
+        ],
+        [
+          18.0,
+          222.924673
+        ],
+        [
+          19.0,
+          248.327335
+        ],
+        [
+          20.0,
+          275.100335
+        ],
+        [
+          21.0,
+          303.243674
+        ],
+        [
+          22.0,
+          332.757355
+        ],
+        [
+          23.0,
+          363.641383
+        ],
+        [
+          24.0,
+          395.89576
+        ],
+        [
+          25.0,
+          429.520489
+        ]
+      ]
+    }
+  ],
+  "inputs": [
+    "projects/kestrel_vtol/systems/run.py"
+  ]
+}

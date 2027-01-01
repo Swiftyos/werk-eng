@@ -34,7 +34,7 @@ execFileSync(tscBin, ['-p', 'tsconfig.build-it.json'], {cwd: repoRoot, stdio: 'i
 execFileSync(tscBin, ['-p', 'tsconfig.json'], {cwd: repoRoot, stdio: 'inherit'});
 execFileSync(tscBin, ['-p', 'tsconfig.ui.json'], {cwd: repoRoot, stdio: 'inherit'});
 
-for (const asset of ['panel.html', 'viewer.html', 'toolkit.css', 'viewer.css', 'build-player.css', 'build-transport.css']) {
+for (const asset of ['panel.html', 'viewer.html', 'toolkit.css', 'viewer.css', 'try-panel.css', 'build-player.css', 'build-transport.css']) {
   const raw = fs.readFileSync(path.join(srcUiDir, asset), 'utf8');
   fs.writeFileSync(
     path.join(distUiDir, asset),
@@ -49,6 +49,13 @@ fs.copyFileSync(path.join(archiveDir, 'esm/browser.js'), path.join(distUiDir, 'b
 fs.copyFileSync(path.join(archiveDir, 'LICENSE'), path.join(distUiDir, 'build-zip.LICENSE'));
 const formats = path.join(distUiDir, 'build-formats.js');
 fs.writeFileSync(formats, fs.readFileSync(formats, 'utf8').replace('../../node_modules/fflate/esm/browser.js', './build-zip.js'));
+
+// Keep the rigid-body solver local to Try it, including its MIT notice.
+const cannon = path.join(repoRoot, 'node_modules/cannon-es');
+fs.copyFileSync(path.join(cannon, 'dist/cannon-es.js'), path.join(distUiDir, 'try-cannon.js'));
+fs.copyFileSync(path.join(cannon, 'LICENSE'), path.join(distUiDir, 'try-cannon.LICENSE'));
+const physics = path.join(distUiDir, 'try-physics.js');
+fs.writeFileSync(physics, fs.readFileSync(physics, 'utf8').replace("'cannon-es'", "'./try-cannon.js'"));
 
 // Rewrite relative vendor imports in compiled UI modules so dist/ui/ is self-contained
 for (const entry of fs.readdirSync(distUiDir)) {

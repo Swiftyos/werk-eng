@@ -279,8 +279,8 @@ export function createBuildScene(view: CadViewport, labels: Map<string, string>)
       p.pivot.position.add(delta);
       // Preserve the authored board surfaces when inspecting selected parts.
       const box = p.box.clone().translate(delta);
-      const tray = trays.get(part.process) ?? new THREE.Box3();
-      trays.set(part.process, tray.union(box));
+      const tray = trays.get(part.group) ?? new THREE.Box3();
+      trays.set(part.group, tray.union(box));
       if (selected) focus.union(box.clone().expandByScalar(p.size.length() * .07));
     }
     const anchors = new Map<string, THREE.Vector3>();

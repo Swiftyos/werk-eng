@@ -7,6 +7,8 @@ description: Shared acceptance gate for engineering design, CAD, electronics, so
 
 Apply this gate to the revision being delivered, not just the last successful build. Start by identifying the requested scope, source revision (including local edits), interfaces affected, requirements, tolerances and intended process. Set acceptance limits before testing. If a limit is unknown, record the measurement and leave acceptance open. Use the relevant specialist skill for the detailed procedure.
 
+For aircraft, drone or VTOL work, start with `aircraft-design` for integration, `aircraft-aerodynamics` for CFD or GPU refinement, or `aircraft-flight-dynamics` for trim and control. On a scope change from appearance to function, reopen requirements and integration checks. A previously successful preview does not qualify as an installed system.
+
 ## Shortest path to a working design
 
 1. Trace one complete use case from input to output using real part data. Check frequency, conversion stages, bandwidth, power, clocks, firmware and host support before layout. Identify placeholders and missing service, environment or process decisions together. Ask once for consequential choices; continue independent checks.
@@ -36,6 +38,12 @@ python3 "$checker" check "$manifest"
 ```
 
 Run `check` after solving, after edits and before reusing results. Exit 0 means recorded file bytes match, not that the model is valid. Exit 1 means changed or missing inputs; exit 2 means unverifiable evidence. Treat a changed dependency set, missing baseline, mismatched result/run ID or unknown tool version as unverified even if files match. Mark affected results **stale** or **unverified** in the review, preserve prior evidence and rerun affected cases with new manifests before claiming current performance. The helper is invoked by the agent, not a viewer background service.
+
+## Solver results in 3D Build
+
+- Check what each solver actually consumes. Trace one edited input from the side panel through validation, command and raw output to the archived result, plot and model. Verify the run ID changes, unrelated settings survive, and a failed run cannot relabel old data. Test stale or tampered evidence. A changed label or animation is not a rerun.
+- Use saved backend data only. Check units, coordinates, sample identity and masks against raw values. Show unsupported regions as missing. Distinguish measured, computed and assumed data, and separate isolated component results from installed behavior. Keep plots, editable inputs and rerun state in the results panel for this viewer. Do not synthesize whole-model fields from lumped outputs.
+- Check the installed viewer, not only compiled assets. Confirm the correct project, guide, study tabs, plot cursors and error behavior. Separate command success, numerical agreement, physical validation and performance timing. When adding a study, inspect the study registry, expected counts, runner registration and tests together; do not bypass source validation.
 
 ## Decision and evidence
 

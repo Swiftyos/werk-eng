@@ -1,6 +1,6 @@
 import type {BuildPart, BuildPlan, BuildStep, ModelPart} from '../../src/ui/build-plan.d.ts';
 import {action, toolNames} from './actions.js';
-import {billOfMaterials, inventory, layoutTrays, shopping} from './inventory.js';
+import {billOfMaterials, groupParts, inventory, layoutTrays, shopping} from './inventory.js';
 import {fail, fields, list, number, optional, strings, text} from './validate.js';
 
 // A screw tip sits below the lid it secures, so height alone reverses the
@@ -99,8 +99,7 @@ export function compileGuide(parts: ModelPart[], source?: unknown): BuildPlan {
   if (guide.prep !== undefined) list(guide.prep, 'prep').forEach((s, i) => append(s, `prep[${i}]`, 'Preparation'));
   const main = generated ? illustrative(items) : list(guide.steps, 'steps', 1);
   main.forEach((s, i) => append(s, `steps[${i}]`, 'Assembly'));
-  for (const item of items) item.process ||= 'Buy';
+  groupParts(items);
   layoutTrays(items);
-  items.sort((a,b) => Number(b.process === 'Filament print') - Number(a.process === 'Filament print') || a.process.localeCompare(b.process));
   return {generated, parts: items, bom: billOfMaterials(items), steps, tools: [...tools], shopping: shopping(items, supplies, [...tools])};
 }

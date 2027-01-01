@@ -1,0 +1,76 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : OPENFOAM=1912 patch=200626
+Arch   : "LSB;label=32;scalar=64"
+Exec   : snappyHexMesh -overwrite
+Date   : Jan 01 2027
+Time   : 18:20:54
+Host   : a664d076b50e
+PID    : 819
+I/O    : uncollated
+Case   : /work
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Create mesh for time = 0
+
+Read mesh in = 0.01 s
+
+Overall mesh bounding box  : (-4 -4 -3.5) (4 8 4.5)
+Relative tolerance         : 1e-06
+Absolute matching distance : 1.64924e-05
+
+Reading refinement surfaces.
+Read refinement surfaces in = 0.06 s
+
+Reading refinement shells.
+Refinement level 2 for all cells inside wake
+Read refinement shells in = 0 s
+
+Setting refinement level of surface to be consistent with shells.
+For geometry airframe.stl detected 0 uncached triangles out of 333354
+Checked shell refinement in = 2.27 s
+
+Reading features.
+Read features in = 0 s
+
+
+Determining initial surface intersections
+-----------------------------------------
+
+Edge intersection testing:
+    Number of edges             : 294400
+    Number of edges to retest   : 0
+    Number of intersected edges : 0
+Edge intersection testing:
+    Number of edges             : 294400
+    Number of edges to retest   : 294400
+    Number of intersected edges : 57
+Calculated surface intersections in = 0.15 s
+
+Initial mesh : cells:96000  faces:294400  points:102541
+Cells per refinement level:
+    0	96000
+
+
+--> FOAM FATAL IO ERROR: 
+Entry 'nSmoothPatch' not found in dictionary "/work/system/snappyHexMeshDict.snapControls"
+
+
+file: /work/system/snappyHexMeshDict.snapControls
+
+    From function bool Foam::dictionary::readEntry(const Foam::word&, T&, Foam::keyType::option, bool) const [with T = int]
+    in file /build/reproducible-path/openfoam-1912.200626/src/OpenFOAM/lnInclude/dictionaryTemplates.C at line 334.
+
+FOAM exiting
+

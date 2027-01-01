@@ -117,10 +117,11 @@ export class CadViewport {
             uLine: { value: 0.1 },
             uReach: { value: 260 },
             uHub: { value: new THREE.Vector2(0, 0) },
-            uGround: { value: new THREE.Color("#191c22") },
-            uMinor: { value: new THREE.Color("#6c788e") },
-            uMajor: { value: new THREE.Color("#98a7bf") },
-            uAlpha: { value: 0.95 },
+            uGround: { value: new THREE.Color("#100f11") },
+            uMinor: { value: new THREE.Color("#242225") },
+            uMajor: { value: new THREE.Color("#393438") },
+            uAxis: { value: new THREE.Color("#ea4b71") },
+            uPixelRatio: { value: this.renderer.getPixelRatio() },
         };
         const floorMat = new THREE.ShaderMaterial({
             uniforms: this.floorUniforms,
@@ -142,38 +143,42 @@ export class CadViewport {
         uniform vec3 uGround;
         uniform vec3 uMinor;
         uniform vec3 uMajor;
-        uniform float uAlpha;
+        uniform vec3 uAxis;
+        uniform float uPixelRatio;
         varying vec3 vWorldPos;
 
-        float pool(float r, float reach) {
-          return mix(1.0, 0.32, smoothstep(0.04, 0.55, r / reach));
+        // Distances in CSS pixels keep each direction crisp at oblique angles.
+        vec2 stroke(vec2 distancePx, float width) {
+          return 1.0 - smoothstep(vec2(width - 0.5), vec2(width + 0.5), distancePx);
         }
 
         void main() {
-          vec2 p = vWorldPos.xy;
-          float r = length(p - uHub);
-          float fade = 1.0 - smoothstep(uReach * 0.36, uReach, r);
-          if (fade <= 0.002) discard;
+          vec2 p = vWorldPos.xy / uLine;
+          vec2 dx = dFdx(p), dy = dFdy(p);
+          vec2 px = max(sqrt(dx * dx + dy * dy) * uPixelRatio, vec2(1e-7));
+          vec2 minorDist = abs(fract(p + 0.5) - 0.5) / px;
+          vec2 majorDist = abs(fract(p * 0.1 + 0.5) - 0.5) * 10.0 / px;
+          vec2 axisDist = abs(p) / px;
 
-          float px = max(max(length(dFdx(p)), length(dFdy(p))), 1e-5);
-          float line = max(uLine, 1e-4);
-          float major = line * 10.0;
-          vec2 q = abs(fract(p / line + 0.5) - 0.5) * line;
-          vec2 m = abs(fract(p / major + 0.5) - 0.5) * major;
+          // Fade each level independently before its lines become too dense.
+          vec2 visible = smoothstep(vec2(4.0), vec2(14.0), 1.0 / px);
+          vec2 minorLine = stroke(minorDist, 0.5) * visible;
+          vec2 majorLine = stroke(majorDist, 0.55) * smoothstep(vec2(4.0), vec2(14.0), 10.0 / px);
+          vec2 ticks = stroke(minorDist, 0.75) * visible * stroke(axisDist.yx, 5.0);
+          vec2 axis = max(stroke(axisDist, 0.85), ticks);
 
-          float w = max(line * 0.01, px * 1.05);
-          float a = 1.0 - smoothstep(w * 0.35, w * 1.35, min(q.x, q.y));
-          float b = 1.0 - smoothstep(w * 0.7, w * 2.1, min(m.x, m.y));
-          float thin = clamp((line * 0.16) / px, 0.0, 1.0);
-
-          float sPool = pool(r, uReach);
-          vec3 col = mix(uGround, uMinor, a * 0.85 * thin);
-          col = mix(col, uMajor, b * 1.0 * thin);
-
-          // Subtle center ground pool + crisp ruled lines
-          float lineWeight = max(a * 0.78, b * 0.96) * thin;
-          float alpha = fade * mix(0.26 * sPool, uAlpha, lineWeight);
+          vec3 col = mix(uGround, uMinor, max(minorLine.x, minorLine.y));
+          col = mix(col, uMajor, max(majorLine.x, majorLine.y));
+          col = mix(col, uAxis, 0.36 * max(axis.x, axis.y));
+          float r = length(vWorldPos.xy - uHub) / uReach;
+          float alpha = 1.0 - smoothstep(0.36, 1.0, r);
+          // From underneath, leave the model visible between the grid strokes.
+          if (!gl_FrontFacing) {
+            vec2 lines = max(minorLine * 0.16, max(majorLine * 0.28, axis * 0.55));
+            alpha *= max(lines.x, lines.y);
+          }
           gl_FragColor = vec4(col, alpha);
+          #include <colorspace_fragment>
         }
       `,
         });
@@ -204,16 +209,14 @@ export class CadViewport {
     /** Switch floor grid tone to match light or dark studio themes. */
     setTheme(theme) {
         if (theme === "light") {
-            this.floorUniforms.uGround.value.set("#eef1f6");
-            this.floorUniforms.uMinor.value.set("#c2ccd9");
-            this.floorUniforms.uMajor.value.set("#8d9bb0");
-            this.floorUniforms.uAlpha.value = 0.9;
+            this.floorUniforms.uGround.value.set("#f8f7f8");
+            this.floorUniforms.uMinor.value.set("#e3dfe2");
+            this.floorUniforms.uMajor.value.set("#cec7cc");
         }
         else {
-            this.floorUniforms.uGround.value.set("#191c22");
-            this.floorUniforms.uMinor.value.set("#6c788e");
-            this.floorUniforms.uMajor.value.set("#98a7bf");
-            this.floorUniforms.uAlpha.value = 0.95;
+            this.floorUniforms.uGround.value.set("#100f11");
+            this.floorUniforms.uMinor.value.set("#242225");
+            this.floorUniforms.uMajor.value.set("#393438");
         }
         this.dirty = true;
     }

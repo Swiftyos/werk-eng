@@ -1,0 +1,62 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      binary;
+    class       volScalarField;
+    arch        "LSB;label=32;scalar=64";
+    location    "0";
+    object      omega;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 0 -1 0 0 0 0];
+
+
+internalField   uniform 15;
+
+boundaryField
+{
+    inlet
+    {
+        type            fixedValue;
+        value           uniform 15;
+    }
+    outlet
+    {
+        type            zeroGradient;
+    }
+    sides
+    {
+        type            symmetry;
+    }
+    airframe
+    {
+        type            omegaWallFunction;
+        value           uniform 15;
+    }
+    procBoundary2to1
+    {
+        type            processor;
+        value           uniform 15;
+    }
+    procBoundary2to4
+    {
+        type            processor;
+        value           uniform 15;
+    }
+    procBoundary2to5
+    {
+        type            processor;
+        value           uniform 15;
+    }
+}
+
+
+// ************************************************************************* //

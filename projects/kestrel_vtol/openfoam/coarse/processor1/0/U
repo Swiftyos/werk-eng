@@ -1,0 +1,66 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      binary;
+    class       volVectorField;
+    arch        "LSB;label=32;scalar=64";
+    location    "0";
+    object      U;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 1 -1 0 0 0 0];
+
+
+internalField   uniform (0 19.951281 1.395129);
+
+boundaryField
+{
+    inlet
+    {
+        type            fixedValue;
+        value           uniform (0 19.951281 1.395129);
+    }
+    outlet
+    {
+        type            zeroGradient;
+    }
+    sides
+    {
+        type            symmetry;
+    }
+    airframe
+    {
+        type            noSlip;
+    }
+    procBoundary1to0
+    {
+        type            processor;
+        value           uniform (0 19.951281 1.395129);
+    }
+    procBoundary1to2
+    {
+        type            processor;
+        value           uniform (0 19.951281 1.395129);
+    }
+    procBoundary1to3
+    {
+        type            processor;
+        value           uniform (0 19.951281 1.395129);
+    }
+    procBoundary1to4
+    {
+        type            processor;
+        value           uniform (0 19.951281 1.395129);
+    }
+}
+
+
+// ************************************************************************* //

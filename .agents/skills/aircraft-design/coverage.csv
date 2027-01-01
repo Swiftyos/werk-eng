@@ -1,0 +1,16 @@
+area,decision_or_quantity,acceptance_rule,revision,status,evidence,next_check
+mission,payload and segment envelope,,,unverified,,Confirm requirements and hazards
+geometry,units axes and configuration,,,unverified,,Reimport and test landmarks
+packaging,integrated fit and moving clearances,,,unverified,,Section cavities and sweep motion
+mass,mass CG and inertia bounds,,,unverified,,Reconcile part ledger and measured properties
+propulsion,thrust torque energy and reserve,,,unverified,,Obtain operating maps at sagged voltage
+structure,load paths joints and vibration,,,unverified,,Bound loads and verify critical interfaces
+electrical,peak power rail limits and protection,,,unverified,,Trace all branches and returns
+harness,pin mapping ratings and routing,,,unverified,,Compare schedule CAD and schematic
+thermal,losses and temperature limits,,,unverified,,Check worst cooling case against measurements
+rf,installed link margin and interference,,,unverified,,Verify pattern and link across attitudes
+aero,forces moments and uncertainties,,,unverified,,Compare like quantities and convergence
+flight,trim authority stability and transition,,,unverified,,Check full envelope and failure responses
+manufacture,BOM process and print jobs,,,unverified,,Compile guide and qualify first article
+viewer,result provenance and input reruns,,,unverified,,Change one input and verify a new backend run
+validation,bench correlation and residual hazards,,,unverified,,Review physical evidence and release authority

@@ -1,0 +1,5 @@
+{
+  "backend/python/eng_core/src/eng_core/adapters/calculix_adapter.py": "5d294129e1f52398e1e1434e429773cd9696d01313d752f3e56a1c1228cdc244",
+  "projects/kestrel_vtol/scripts/kestrel.py": "e63741ecb9846beabc1c81b6925c147c401b3f079f05559377deec6f3099d261",
+  "projects/kestrel_vtol/studies/heat/run.py": "c214aa30016a4f9ca0764b8d59fc80b33adb4e11246b1914d8db899eb3a4c856"
+}

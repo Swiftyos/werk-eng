@@ -1,0 +1,786 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : OPENFOAM=1912 patch=200626
+Arch   : "LSB;label=32;scalar=64"
+Exec   : snappyHexMesh -overwrite
+Date   : Jan 01 2027
+Time   : 18:21:05
+Host   : a664d076b50e
+PID    : 829
+I/O    : uncollated
+Case   : /work
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Create mesh for time = 0
+
+Read mesh in = 0.01 s
+
+Overall mesh bounding box  : (-4 -4 -3.5) (4 8 4.5)
+Relative tolerance         : 1e-06
+Absolute matching distance : 1.64924e-05
+
+Reading refinement surfaces.
+Read refinement surfaces in = 0.06 s
+
+Reading refinement shells.
+Refinement level 2 for all cells inside wake
+Read refinement shells in = 0 s
+
+Setting refinement level of surface to be consistent with shells.
+For geometry airframe.stl detected 0 uncached triangles out of 333354
+Checked shell refinement in = 2.23 s
+
+Reading features.
+Read features in = 0 s
+
+
+Determining initial surface intersections
+-----------------------------------------
+
+Edge intersection testing:
+    Number of edges             : 294400
+    Number of edges to retest   : 0
+    Number of intersected edges : 0
+Edge intersection testing:
+    Number of edges             : 294400
+    Number of edges to retest   : 294400
+    Number of intersected edges : 57
+Calculated surface intersections in = 0.16 s
+
+Initial mesh : cells:96000  faces:294400  points:102541
+Cells per refinement level:
+    0	96000
+
+Adding patches for surface regions
+----------------------------------
+
+Patch Type                Region                        
+----- ----                ------                        
+airframe:
+
+3     wall                airframe                      
+
+Added patches in = 0 s
+
+Edge intersection testing:
+    Number of edges             : 294400
+    Number of edges to retest   : 0
+    Number of intersected edges : 57
+Selecting decompositionMethod none [1]
+
+Refinement phase
+----------------
+
+Found point (2.91 -2.91 1.01) in cell 53034 on processor 0
+
+Surface refinement iteration 0
+------------------------------
+
+Marked for refinement due to surface intersection          : 80 cells.
+Determined cells to refine in = 0.03 s
+Selected for refinement : 80 cells (out of 96000)
+Edge intersection testing:
+    Number of edges             : 296416
+    Number of edges to retest   : 3047
+    Number of intersected edges : 169
+Refined mesh in = 0.11 s
+After refinement surface refinement iteration 0 : cells:96560  faces:296416  points:103483
+Cells per refinement level:
+    0	95920
+    1	640
+
+Surface refinement iteration 1
+------------------------------
+
+Marked for refinement due to surface intersection          : 248 cells.
+Determined cells to refine in = 0 s
+Selected for refinement : 320 cells (out of 96560)
+Edge intersection testing:
+    Number of edges             : 304075
+    Number of edges to retest   : 10821
+    Number of intersected edges : 1168
+Refined mesh in = 0.12 s
+After refinement surface refinement iteration 1 : cells:98800  faces:304075  points:106741
+Cells per refinement level:
+    0	95828
+    1	1148
+    2	1824
+
+Surface refinement iteration 2
+------------------------------
+
+Marked for refinement due to surface intersection          : 1257 cells.
+Determined cells to refine in = 0 s
+Selected for refinement : 1487 cells (out of 98800)
+Edge intersection testing:
+    Number of edges             : 338596
+    Number of edges to retest   : 45023
+    Number of intersected edges : 4813
+Refined mesh in = 0.14 s
+After refinement surface refinement iteration 2 : cells:109209  faces:338596  points:120622
+Cells per refinement level:
+    0	95738
+    1	1584
+    2	2983
+    3	8904
+
+Surface refinement iteration 3
+------------------------------
+
+Marked for refinement due to surface intersection          : 5627 cells.
+Determined cells to refine in = 0.01 s
+Selected for refinement : 6133 cells (out of 109209)
+Edge intersection testing:
+    Number of edges             : 478072
+    Number of edges to retest   : 179246
+    Number of intersected edges : 19716
+Refined mesh in = 0.25 s
+After refinement surface refinement iteration 3 : cells:152140  faces:478072  points:174565
+Cells per refinement level:
+    0	95693
+    1	1728
+    2	3871
+    3	10592
+    4	40256
+
+Surface refinement iteration 4
+------------------------------
+
+Marked for refinement due to surface intersection          : 2269 cells.
+Determined cells to refine in = 0.02 s
+Selected for refinement : 2753 cells (out of 152140)
+Edge intersection testing:
+    Number of edges             : 541132
+    Number of edges to retest   : 111837
+    Number of intersected edges : 25913
+Refined mesh in = 0.27 s
+After refinement surface refinement iteration 4 : cells:171411  faces:541132  points:199153
+Cells per refinement level:
+    0	95634
+    1	2044
+    2	4672
+    3	12077
+    4	56984
+
+Surface refinement iteration 5
+------------------------------
+
+Marked for refinement due to surface intersection          : 715 cells.
+Determined cells to refine in = 0.02 s
+Selected for refinement : 945 cells (out of 171411)
+Edge intersection testing:
+    Number of edges             : 562660
+    Number of edges to retest   : 50680
+    Number of intersected edges : 27156
+Refined mesh in = 0.24 s
+After refinement surface refinement iteration 5 : cells:178026  faces:562660  points:207493
+Cells per refinement level:
+    0	95623
+    1	2070
+    2	4964
+    3	13041
+    4	62328
+
+Surface refinement iteration 6
+------------------------------
+
+Marked for refinement due to surface intersection          : 180 cells.
+Determined cells to refine in = 0.02 s
+Selected for refinement : 287 cells (out of 178026)
+Edge intersection testing:
+    Number of edges             : 569368
+    Number of edges to retest   : 15076
+    Number of intersected edges : 27485
+Refined mesh in = 0.22 s
+After refinement surface refinement iteration 6 : cells:180035  faces:569368  points:210217
+Cells per refinement level:
+    0	95605
+    1	2183
+    2	5141
+    3	13442
+    4	63664
+
+Surface refinement iteration 7
+------------------------------
+
+Marked for refinement due to surface intersection          : 54 cells.
+Determined cells to refine in = 0.02 s
+Selected for refinement : 92 cells (out of 180035)
+Edge intersection testing:
+    Number of edges             : 571555
+    Number of edges to retest   : 6225
+    Number of intersected edges : 27512
+Refined mesh in = 0.23 s
+After refinement surface refinement iteration 7 : cells:180679  faces:571555  points:211130
+Cells per refinement level:
+    0	95602
+    1	2197
+    2	5191
+    3	13633
+    4	64056
+
+Surface refinement iteration 8
+------------------------------
+
+Marked for refinement due to surface intersection          : 15 cells.
+Determined cells to refine in = 0.02 s
+Selected for refinement : 27 cells (out of 180679)
+Edge intersection testing:
+    Number of edges             : 572212
+    Number of edges to retest   : 1777
+    Number of intersected edges : 27515
+Refined mesh in = 0.22 s
+After refinement surface refinement iteration 8 : cells:180868  faces:572212  points:211417
+Cells per refinement level:
+    0	95601
+    1	2202
+    2	5206
+    3	13691
+    4	64168
+
+Surface refinement iteration 9
+------------------------------
+
+Marked for refinement due to surface intersection          : 2 cells.
+Determined cells to refine in = 0.01 s
+Selected for refinement : 6 cells (out of 180868)
+Edge intersection testing:
+    Number of edges             : 572374
+    Number of edges to retest   : 430
+    Number of intersected edges : 27513
+Refined mesh in = 0.22 s
+After refinement surface refinement iteration 9 : cells:180910  faces:572374  points:211501
+Cells per refinement level:
+    0	95601
+    1	2200
+    2	5220
+    3	13705
+    4	64184
+
+Surface refinement iteration 10
+------------------------------
+
+Marked for refinement due to surface intersection          : 0 cells.
+Determined cells to refine in = 0.02 s
+Selected for refinement : 0 cells (out of 180910)
+Stopping refining since too few cells selected.
+
+
+Removing mesh beyond surface intersections
+------------------------------------------
+
+Setting cellZones according to locationsInMesh:
+Location : (2.91 -2.91 1.01)
+    cellZone : none
+
+For cellZone none found point (2.91 -2.91 1.01) in global region 0 out of 160 regions.
+Keeping all cells containing inside points
+Selected for keeping : 180910 cells.
+Edge intersection testing:
+    Number of edges             : 572374
+    Number of edges to retest   : 0
+    Number of intersected edges : 27513
+Setting cellZones according to locationsInMesh:
+Location : (2.91 -2.91 1.01)
+    cellZone : none
+
+For cellZone none found point (2.91 -2.91 1.01) in global region 0 out of 160 regions.
+Keeping all cells containing inside points
+Selected for keeping : 177147 cells.
+Edge intersection testing:
+    Number of edges             : 563469
+    Number of edges to retest   : 6517
+    Number of intersected edges : 27513
+
+Shell refinement iteration 0
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 2830 cells.
+Determined cells to refine in = 0.5 s
+Selected for internal refinement : 12201 cells (out of 177147)
+Edge intersection testing:
+    Number of edges             : 827304
+    Number of edges to retest   : 451972
+    Number of intersected edges : 27532
+Refined mesh in = 0.5 s
+After refinement shell refinement iteration 0 : cells:262554  faces:827304  points:302739
+Cells per refinement level:
+    0	94544
+    1	8633
+    2	19389
+    3	22274
+    4	117714
+
+Shell refinement iteration 1
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 6908 cells.
+Determined cells to refine in = 0.07 s
+Selected for internal refinement : 9829 cells (out of 262554)
+Edge intersection testing:
+    Number of edges             : 1037196
+    Number of edges to retest   : 353096
+    Number of intersected edges : 27532
+Refined mesh in = 0.48 s
+After refinement shell refinement iteration 1 : cells:331357  faces:1037196  points:375026
+Cells per refinement level:
+    0	93660
+    1	8778
+    2	73265
+    3	34116
+    4	121538
+
+Shell refinement iteration 2
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 963 cells.
+Determined cells to refine in = 0.08 s
+Selected for internal refinement : 1636 cells (out of 331357)
+Edge intersection testing:
+    Number of edges             : 1073928
+    Number of edges to retest   : 85280
+    Number of intersected edges : 27532
+Refined mesh in = 0.44 s
+After refinement shell refinement iteration 2 : cells:342809  faces:1073928  points:388851
+Cells per refinement level:
+    0	93078
+    1	12444
+    2	81121
+    3	34628
+    4	121538
+
+Shell refinement iteration 3
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 279 cells.
+Determined cells to refine in = 0.07 s
+Selected for internal refinement : 312 cells (out of 342809)
+Edge intersection testing:
+    Number of edges             : 1080381
+    Number of edges to retest   : 28978
+    Number of intersected edges : 27532
+Refined mesh in = 0.44 s
+After refinement shell refinement iteration 3 : cells:344993  faces:1080381  points:390884
+Cells per refinement level:
+    0	93047
+    1	12411
+    2	83369
+    3	34628
+    4	121538
+
+Shell refinement iteration 4
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 111 cells.
+Determined cells to refine in = 0.07 s
+Selected for internal refinement : 116 cells (out of 344993)
+Edge intersection testing:
+    Number of edges             : 1082706
+    Number of edges to retest   : 11594
+    Number of intersected edges : 27532
+Refined mesh in = 0.44 s
+After refinement shell refinement iteration 4 : cells:345805  faces:1082706  points:391556
+Cells per refinement level:
+    0	93042
+    1	12340
+    2	84257
+    3	34628
+    4	121538
+
+Shell refinement iteration 5
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 40 cells.
+Determined cells to refine in = 0.08 s
+Selected for internal refinement : 41 cells (out of 345805)
+Edge intersection testing:
+    Number of edges             : 1083489
+    Number of edges to retest   : 4419
+    Number of intersected edges : 27532
+Refined mesh in = 0.42 s
+After refinement shell refinement iteration 5 : cells:346092  faces:1083489  points:391762
+Cells per refinement level:
+    0	93041
+    1	12308
+    2	84577
+    3	34628
+    4	121538
+
+Shell refinement iteration 6
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 15 cells.
+Determined cells to refine in = 0.07 s
+Selected for internal refinement : 15 cells (out of 346092)
+Edge intersection testing:
+    Number of edges             : 1083771
+    Number of edges to retest   : 1677
+    Number of intersected edges : 27532
+Refined mesh in = 0.42 s
+After refinement shell refinement iteration 6 : cells:346197  faces:1083771  points:391834
+Cells per refinement level:
+    0	93041
+    1	12293
+    2	84697
+    3	34628
+    4	121538
+
+Shell refinement iteration 7
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 4 cells.
+Determined cells to refine in = 0.08 s
+Selected for internal refinement : 4 cells (out of 346197)
+Edge intersection testing:
+    Number of edges             : 1083846
+    Number of edges to retest   : 455
+    Number of intersected edges : 27532
+Refined mesh in = 0.42 s
+After refinement shell refinement iteration 7 : cells:346225  faces:1083846  points:391852
+Cells per refinement level:
+    0	93041
+    1	12289
+    2	84729
+    3	34628
+    4	121538
+
+Shell refinement iteration 8
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 1 cells.
+Determined cells to refine in = 0.07 s
+Selected for internal refinement : 1 cells (out of 346225)
+Edge intersection testing:
+    Number of edges             : 1083870
+    Number of edges to retest   : 106
+    Number of intersected edges : 27532
+Refined mesh in = 0.43 s
+After refinement shell refinement iteration 8 : cells:346232  faces:1083870  points:391861
+Cells per refinement level:
+    0	93041
+    1	12288
+    2	84737
+    3	34628
+    4	121538
+
+Shell refinement iteration 9
+----------------------------
+
+Marked for refinement due to distance to explicit features : 0 cells.
+Marked for refinement due to refinement shells             : 0 cells.
+Determined cells to refine in = 0.09 s
+Selected for internal refinement : 0 cells (out of 346232)
+Stopping refining since too few cells selected.
+
+
+Dangling coarse cells refinement iteration 0
+--------------------------------------------
+
+Determined cells to refine in = 0 s
+Selected for refinement : 63 cells (out of 346232)
+Edge intersection testing:
+    Number of edges             : 1084815
+    Number of edges to retest   : 7407
+    Number of intersected edges : 27532
+Refined mesh in = 0.43 s
+After refinement coarse cell refinement iteration 0 : cells:346673  faces:1084815  points:391987
+Cells per refinement level:
+    0	93041
+    1	12231
+    2	85192
+    3	34631
+    4	121578
+
+Dangling coarse cells refinement iteration 1
+--------------------------------------------
+
+Determined cells to refine in = 0 s
+Selected for refinement : 0 cells (out of 346673)
+Stopping refining since too few cells selected.
+
+
+Dangling coarse cells refinement iteration 0
+--------------------------------------------
+
+Determined cells to refine in = 0.01 s
+Selected for refinement : 0 cells (out of 346673)
+Stopping refining since too few cells selected.
+
+
+Refinement transition refinement iteration 0
+--------------------------------------------
+
+Determined cells to refine in = 0 s
+Selected for refinement : 0 cells (out of 346673)
+Stopping refining since too few cells selected.
+
+
+Splitting mesh at surface intersections
+---------------------------------------
+
+Introducing baffles for 27532 faces that are intersected by the surface.
+
+Setting cellZones according to locationsInMesh:
+Location : (2.91 -2.91 1.01)
+    cellZone : none
+
+For cellZone none found point (2.91 -2.91 1.01) in global region 0 out of 161 regions.
+Edge intersection testing:
+    Number of edges             : 1112347
+    Number of edges to retest   : 155790
+    Number of intersected edges : 55064
+Created baffles in = 0.46 s
+
+
+After introducing baffles : cells:346673  faces:1112347  points:391987
+Cells per refinement level:
+    0	93041
+    1	12231
+    2	85192
+    3	34631
+    4	121578
+
+Introducing baffles to block off problem cells
+----------------------------------------------
+
+markFacesOnProblemCells : marked 23936 additional internal faces to be converted into baffles.
+Analyzed problem cells in = 0.37 s
+
+
+Introducing baffles to delete problem cells.
+
+Edge intersection testing:
+    Number of edges             : 1136283
+    Number of edges to retest   : 83182
+    Number of intersected edges : 55064
+Created baffles in = 0.33 s
+
+
+After introducing baffles : cells:346673  faces:1136283  points:391987
+Cells per refinement level:
+    0	93041
+    1	12231
+    2	85192
+    3	34631
+    4	121578
+Setting cellZones according to locationsInMesh:
+Location : (2.91 -2.91 1.01)
+    cellZone : none
+
+For cellZone none found point (2.91 -2.91 1.01) in global region 0 out of 12633 regions.
+Edge intersection testing:
+    Number of edges             : 1136283
+    Number of edges to retest   : 176258
+    Number of intersected edges : 55064
+
+Remove unreachable sections of mesh
+-----------------------------------
+
+Keeping all cells containing points 1((2.91 -2.91 1.01))
+Selected for keeping : 328360 cells.
+Edge intersection testing:
+    Number of edges             : 1039117
+    Number of edges to retest   : 0
+    Number of intersected edges : 25179
+Split mesh in = 0.86 s
+
+
+After subsetting : cells:328360  faces:1039117  points:381250
+Cells per refinement level:
+    0	93041
+    1	12231
+    2	85192
+    3	34631
+    4	103265
+
+Introducing zones for interfaces
+--------------------------------
+
+Setting cellZones according to locationsInMesh:
+Location : (2.91 -2.91 1.01)
+    cellZone : none
+
+For cellZone none found point (2.91 -2.91 1.01) in global region 0 out of 1 regions.
+Setting faceZones according to neighbouring cellZones:
+
+Edge intersection testing:
+    Number of edges             : 1039117
+    Number of edges to retest   : 0
+    Number of intersected edges : 25179
+
+Handling cells with snap problems
+---------------------------------
+
+Introducing baffles for 25179 faces that are intersected by the surface.
+
+Setting cellZones according to locationsInMesh:
+Location : (2.91 -2.91 1.01)
+    cellZone : none
+
+For cellZone none found point (2.91 -2.91 1.01) in global region 0 out of 1 regions.
+Edge intersection testing:
+    Number of edges             : 1039117
+    Number of edges to retest   : 87261
+    Number of intersected edges : 25179
+Created baffles in = 0.75 s
+
+
+After introducing baffles : cells:328360  faces:1039117  points:381250
+Cells per refinement level:
+    0	93041
+    1	12231
+    2	85192
+    3	34631
+    4	103265
+
+Introducing baffles to block off problem cells
+----------------------------------------------
+
+markFacesOnProblemCells : marked 0 additional internal faces to be converted into baffles.
+Analyzed problem cells in = 0.35 s
+
+
+Introducing baffles to delete problem cells.
+
+Created baffles in = 0.05 s
+
+
+After introducing baffles : cells:328360  faces:1039117  points:381250
+Cells per refinement level:
+    0	93041
+    1	12231
+    2	85192
+    3	34631
+    4	103265
+Setting cellZones according to locationsInMesh:
+Location : (2.91 -2.91 1.01)
+    cellZone : none
+
+For cellZone none found point (2.91 -2.91 1.01) in global region 0 out of 1 regions.
+Edge intersection testing:
+    Number of edges             : 1039117
+    Number of edges to retest   : 87261
+    Number of intersected edges : 25179
+
+Remove unreachable sections of mesh
+-----------------------------------
+
+Split mesh in = 0.49 s
+
+
+After subsetting : cells:328360  faces:1039117  points:381250
+Cells per refinement level:
+    0	93041
+    1	12231
+    2	85192
+    3	34631
+    4	103265
+
+Merge free-standing baffles
+---------------------------
+
+freeStandingBaffles : detected 630 free-standing baffles out of 896
+
+freeStandingBaffles : detected 10 planar (within 30 degrees) free-standing baffles out of 630
+
+Detected free-standing baffles : 10
+Edge intersection testing:
+    Number of edges             : 1039107
+    Number of edges to retest   : 10
+    Number of intersected edges : 25169
+
+Introducing baffles to block off problem cells
+----------------------------------------------
+
+markFacesOnProblemCells : marked 0 additional internal faces to be converted into baffles.
+Analyzed problem cells in = 0.71 s
+
+
+Introducing baffles to delete problem cells.
+
+Created baffles in = 0.08 s
+
+
+After introducing baffles : cells:328360  faces:1039107  points:381250
+Cells per refinement level:
+    0	93041
+    1	12231
+    2	85192
+    3	34631
+    4	103265
+
+Remove unreachable sections of mesh
+-----------------------------------
+
+Merged free-standing baffles in = 0.18 s
+
+
+dupNonManifoldPoints : Found : 969 non-manifold points (out of 381250)
+Edge intersection testing:
+    Number of edges             : 1039107
+    Number of edges to retest   : 0
+    Number of intersected edges : 25169
+Detected unsplittable baffles : 28
+Edge intersection testing:
+    Number of edges             : 1039079
+    Number of edges to retest   : 28
+    Number of intersected edges : 25141
+Merged free-standing baffles in = 0.72 s.
+
+Merge refined boundary faces
+----------------------------
+
+Merging 0 sets of faces.
+
+No faces merged ...
+
+Merging all points on surface that
+- are used by only two boundary faces and
+- make an angle with a cosine of more than 0.707107.
+
+No straight edges simplified and no points removed ...
+Refined mesh : cells:328360  faces:1039079  points:382221
+Cells per refinement level:
+    0	93041
+    1	12231
+    2	85192
+    3	34631
+    4	103265
+Writing mesh to time constant
+Wrote mesh in = 0.21 s.
+Mesh refined in = 13.35 s.
+Checking final mesh ...
+Checking faces in error :
+    non-orthogonality > 65  degrees                        : 0
+    faces with face pyramid volume < 1e-13                 : 0
+    faces with face-decomposition tet quality < 1e-15      : 0
+    faces with concavity > 80  degrees                     : 0
+    faces with skewness > 4   (internal) or 20  (boundary) : 0
+    faces with interpolation weights (0..1)  < 0.05        : 0
+    faces with volume ratio of neighbour cells < 0.01      : 0
+    faces with face twist < 0.02                           : 0
+    faces on cells with determinant < 0.001                : 0
+Finished meshing without any errors
+Finished meshing in = 16.23 s.
+End
+

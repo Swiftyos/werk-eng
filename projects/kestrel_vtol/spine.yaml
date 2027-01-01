@@ -1,0 +1,32 @@
+schema_version: 1
+project:
+  name: kestrel_vtol
+  description: Kestrel lift and cruise, exterior concept only
+  default_length_unit: mm
+root:
+  id: kestrel
+  kind: assembly
+  ports: []
+  connections: []
+  requirements:
+    - id: overall_span
+      description: Nominal concept span including winglets
+      category: dimensional
+      metric: bounding_box.x
+      operator: "<="
+      target: {value: 3000, unit: mm}
+  children:
+    - id: exterior
+      kind: part
+      description: Mixed finish envelopes. Material reference applies to landing struts only.
+      metadata:
+        material: aluminum-6061-t6
+      source:
+        script: scripts/kestrel.py
+        entrypoint: build
+        length_unit: mm
+      parameters:
+        span: {value: 3000, unit: mm}
+        boom_offset: {value: 520, unit: mm}
+        rotor_radius: {value: 235, unit: mm}
+        tail_rise: {value: 365, unit: mm}

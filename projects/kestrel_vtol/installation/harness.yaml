@@ -1,0 +1,1798 @@
+name: Kestrel mockup
+connectors:
+  BAT:
+    type: Mock interface
+    pins:
+    - POS
+    - NEG
+  ISO:
+    type: Mock interface
+    pins:
+    - INPOS
+    - OUTPOS
+    - INNEG
+    - OUTNEG
+  BUS:
+    type: Mock interface
+    pins:
+    - INPOS
+    - REGPOS
+    - INNEG
+    - REGNEG
+    - 1POS
+    - 1NEG
+    - 2POS
+    - 2NEG
+    - 3POS
+    - 3NEG
+    - 4POS
+    - 4NEG
+    - 5POS
+    - 5NEG
+  BEC:
+    type: Mock interface
+    pins:
+    - INPOS
+    - OUTPOS
+    - INNEG
+    - OUTNEG
+  FC:
+    type: Mock interface
+    pins:
+    - POS
+    - NEG
+    - S10
+    - S11
+    - S20
+    - S21
+    - S30
+    - S31
+    - S40
+    - S41
+    - S50
+    - S51
+    - RCV5
+    - GPSV5
+    - CAMV5
+    - RCGND
+    - GPSGND
+    - CAMGND
+    - RCTX
+    - GPSTX
+    - CAMTX
+    - RCRX
+    - GPSRX
+    - CAMRX
+  ESC1:
+    type: Mock interface
+    pins:
+    - POS
+    - S0
+    - NEG
+    - S1
+    - U
+    - V
+    - W
+  M1:
+    type: Mock interface
+    pins:
+    - U
+    - V
+    - W
+  ESC2:
+    type: Mock interface
+    pins:
+    - POS
+    - S0
+    - NEG
+    - S1
+    - U
+    - V
+    - W
+  M2:
+    type: Mock interface
+    pins:
+    - U
+    - V
+    - W
+  ESC3:
+    type: Mock interface
+    pins:
+    - POS
+    - S0
+    - NEG
+    - S1
+    - U
+    - V
+    - W
+  M3:
+    type: Mock interface
+    pins:
+    - U
+    - V
+    - W
+  ESC4:
+    type: Mock interface
+    pins:
+    - POS
+    - S0
+    - NEG
+    - S1
+    - U
+    - V
+    - W
+  M4:
+    type: Mock interface
+    pins:
+    - U
+    - V
+    - W
+  ESC5:
+    type: Mock interface
+    pins:
+    - POS
+    - S0
+    - NEG
+    - S1
+    - U
+    - V
+    - W
+  M5:
+    type: Mock interface
+    pins:
+    - U
+    - V
+    - W
+  RC:
+    type: Mock interface
+    pins:
+    - V5
+    - GND
+    - RX
+    - TX
+    - RF
+  GPS:
+    type: Mock interface
+    pins:
+    - V5
+    - GND
+    - RX
+    - TX
+  CAM:
+    type: Mock interface
+    pins:
+    - V5
+    - GND
+    - RX
+    - TX
+  ANT:
+    type: Mock interface
+    pins:
+    - FEED
+wires:
+- id: W01_PACK_POS
+  from: BAT.POS
+  to: ISO.INPOS
+  type: main
+  net: PACK_POS
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via: []
+- id: W02_BUS_POS
+  from: ISO.OUTPOS
+  to: BUS.INPOS
+  type: main
+  net: BUS_POS
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via: []
+- id: W03_BUS_POS
+  from: BUS.REGPOS
+  to: BEC.INPOS
+  type: logic
+  net: BUS_POS
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via:
+    - - -41
+      - -32
+      - 270
+- id: W04_V5
+  from: BEC.OUTPOS
+  to: FC.POS
+  type: logic
+  net: V5
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via: []
+- id: W05_PACK_NEG
+  from: BAT.NEG
+  to: ISO.INNEG
+  type: main
+  net: PACK_NEG
+  color: '#121518'
+  route:
+    mode: explicit
+    via: []
+- id: W06_BUS_NEG
+  from: ISO.OUTNEG
+  to: BUS.INNEG
+  type: main
+  net: BUS_NEG
+  color: '#121518'
+  route:
+    mode: explicit
+    via: []
+- id: W07_BUS_NEG
+  from: BUS.REGNEG
+  to: BEC.INNEG
+  type: logic
+  net: BUS_NEG
+  color: '#121518'
+  route:
+    mode: explicit
+    via:
+    - - -45
+      - -28
+      - 270
+- id: W08_GND
+  from: BEC.OUTNEG
+  to: FC.NEG
+  type: logic
+  net: GND
+  color: '#121518'
+  route:
+    mode: explicit
+    via: []
+- id: W09_BUS_POS
+  from: BUS.1POS
+  to: ESC1.POS
+  type: drive
+  net: BUS_POS
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via:
+    - - -53
+      - -41.5
+      - 280
+    - - -53
+      - -41.5
+      - 381
+- id: W10_PWM1
+  from: FC.S10
+  to: ESC1.S0
+  type: logic
+  net: PWM1
+  color: '#72EC9A'
+  route:
+    mode: explicit
+    via:
+    - - -23
+      - -69
+      - 384
+    - - -23
+      - -36.3
+      - 384
+- id: W11_BUS_NEG
+  from: BUS.1NEG
+  to: ESC1.NEG
+  type: drive
+  net: BUS_NEG
+  color: '#121518'
+  route:
+    mode: explicit
+    via:
+    - - -53
+      - -28.5
+      - 280
+    - - -53
+      - -28.5
+      - 381
+- id: W12_REF1
+  from: FC.S11
+  to: ESC1.S1
+  type: logic
+  net: REF1
+  color: '#A7BBCE'
+  route:
+    mode: explicit
+    via:
+    - - -20
+      - -69
+      - 384
+    - - -20
+      - -33.7
+      - 384
+- id: W13_U1
+  from: ESC1.U
+  to: M1.U
+  type: drive
+  net: U1
+  color: '#FFBA36'
+  route:
+    mode: explicit
+    via:
+    - - -526
+      - -41
+      - 380
+    - - -526
+      - -41
+      - 332
+    - - -526
+      - -455
+      - 332
+- id: W14_V1
+  from: ESC1.V
+  to: M1.V
+  type: drive
+  net: V1
+  color: '#488EFF'
+  route:
+    mode: explicit
+    via:
+    - - -520
+      - -35
+      - 380
+    - - -520
+      - -35
+      - 332
+    - - -520
+      - -455
+      - 332
+- id: W15_W1
+  from: ESC1.W
+  to: M1.W
+  type: drive
+  net: W1
+  color: '#C74FE9'
+  route:
+    mode: explicit
+    via:
+    - - -514
+      - -29
+      - 380
+    - - -514
+      - -29
+      - 332
+    - - -514
+      - -455
+      - 332
+- id: W16_BUS_POS
+  from: BUS.2POS
+  to: ESC2.POS
+  type: drive
+  net: BUS_POS
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via:
+    - - -53
+      - 28.5
+      - 280
+    - - -53
+      - 28.5
+      - 381
+- id: W17_PWM2
+  from: FC.S20
+  to: ESC2.S0
+  type: logic
+  net: PWM2
+  color: '#72EC9A'
+  route:
+    mode: explicit
+    via:
+    - - -17
+      - -69
+      - 384
+    - - -17
+      - 33.7
+      - 384
+- id: W18_BUS_NEG
+  from: BUS.2NEG
+  to: ESC2.NEG
+  type: drive
+  net: BUS_NEG
+  color: '#121518'
+  route:
+    mode: explicit
+    via:
+    - - -53
+      - 41.5
+      - 280
+    - - -53
+      - 41.5
+      - 381
+- id: W19_REF2
+  from: FC.S21
+  to: ESC2.S1
+  type: logic
+  net: REF2
+  color: '#A7BBCE'
+  route:
+    mode: explicit
+    via:
+    - - -14
+      - -69
+      - 384
+    - - -14
+      - 36.3
+      - 384
+- id: W20_U2
+  from: ESC2.U
+  to: M2.U
+  type: drive
+  net: U2
+  color: '#FFBA36'
+  route:
+    mode: explicit
+    via:
+    - - -526
+      - 41
+      - 380
+    - - -526
+      - 41
+      - 332
+    - - -526
+      - 475
+      - 332
+- id: W21_V2
+  from: ESC2.V
+  to: M2.V
+  type: drive
+  net: V2
+  color: '#488EFF'
+  route:
+    mode: explicit
+    via:
+    - - -520
+      - 35
+      - 380
+    - - -520
+      - 35
+      - 332
+    - - -520
+      - 475
+      - 332
+- id: W22_W2
+  from: ESC2.W
+  to: M2.W
+  type: drive
+  net: W2
+  color: '#C74FE9'
+  route:
+    mode: explicit
+    via:
+    - - -514
+      - 29
+      - 380
+    - - -514
+      - 29
+      - 332
+    - - -514
+      - 475
+      - 332
+- id: W23_BUS_POS
+  from: BUS.3POS
+  to: ESC3.POS
+  type: drive
+  net: BUS_POS
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via:
+    - - 53
+      - -41.5
+      - 280
+    - - 53
+      - -41.5
+      - 381
+- id: W24_PWM3
+  from: FC.S30
+  to: ESC3.S0
+  type: logic
+  net: PWM3
+  color: '#72EC9A'
+  route:
+    mode: explicit
+    via:
+    - - 23
+      - -69
+      - 384
+    - - 23
+      - -36.3
+      - 384
+- id: W25_BUS_NEG
+  from: BUS.3NEG
+  to: ESC3.NEG
+  type: drive
+  net: BUS_NEG
+  color: '#121518'
+  route:
+    mode: explicit
+    via:
+    - - 53
+      - -28.5
+      - 280
+    - - 53
+      - -28.5
+      - 381
+- id: W26_REF3
+  from: FC.S31
+  to: ESC3.S1
+  type: logic
+  net: REF3
+  color: '#A7BBCE'
+  route:
+    mode: explicit
+    via:
+    - - 20
+      - -69
+      - 384
+    - - 20
+      - -33.7
+      - 384
+- id: W27_U3
+  from: ESC3.U
+  to: M3.U
+  type: drive
+  net: U3
+  color: '#FFBA36'
+  route:
+    mode: explicit
+    via:
+    - - 514
+      - -41
+      - 380
+    - - 514
+      - -41
+      - 332
+    - - 514
+      - -455
+      - 332
+- id: W28_V3
+  from: ESC3.V
+  to: M3.V
+  type: drive
+  net: V3
+  color: '#488EFF'
+  route:
+    mode: explicit
+    via:
+    - - 520
+      - -35
+      - 380
+    - - 520
+      - -35
+      - 332
+    - - 520
+      - -455
+      - 332
+- id: W29_W3
+  from: ESC3.W
+  to: M3.W
+  type: drive
+  net: W3
+  color: '#C74FE9'
+  route:
+    mode: explicit
+    via:
+    - - 526
+      - -29
+      - 380
+    - - 526
+      - -29
+      - 332
+    - - 526
+      - -455
+      - 332
+- id: W30_BUS_POS
+  from: BUS.4POS
+  to: ESC4.POS
+  type: drive
+  net: BUS_POS
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via:
+    - - 53
+      - 28.5
+      - 280
+    - - 53
+      - 28.5
+      - 381
+- id: W31_PWM4
+  from: FC.S40
+  to: ESC4.S0
+  type: logic
+  net: PWM4
+  color: '#72EC9A'
+  route:
+    mode: explicit
+    via:
+    - - 17
+      - -69
+      - 384
+    - - 17
+      - 33.7
+      - 384
+- id: W32_BUS_NEG
+  from: BUS.4NEG
+  to: ESC4.NEG
+  type: drive
+  net: BUS_NEG
+  color: '#121518'
+  route:
+    mode: explicit
+    via:
+    - - 53
+      - 41.5
+      - 280
+    - - 53
+      - 41.5
+      - 381
+- id: W33_REF4
+  from: FC.S41
+  to: ESC4.S1
+  type: logic
+  net: REF4
+  color: '#A7BBCE'
+  route:
+    mode: explicit
+    via:
+    - - 14
+      - -69
+      - 384
+    - - 14
+      - 36.3
+      - 384
+- id: W34_U4
+  from: ESC4.U
+  to: M4.U
+  type: drive
+  net: U4
+  color: '#FFBA36'
+  route:
+    mode: explicit
+    via:
+    - - 514
+      - 41
+      - 380
+    - - 514
+      - 41
+      - 332
+    - - 514
+      - 475
+      - 332
+- id: W35_V4
+  from: ESC4.V
+  to: M4.V
+  type: drive
+  net: V4
+  color: '#488EFF'
+  route:
+    mode: explicit
+    via:
+    - - 520
+      - 35
+      - 380
+    - - 520
+      - 35
+      - 332
+    - - 520
+      - 475
+      - 332
+- id: W36_W4
+  from: ESC4.W
+  to: M4.W
+  type: drive
+  net: W4
+  color: '#C74FE9'
+  route:
+    mode: explicit
+    via:
+    - - 526
+      - 29
+      - 380
+    - - 526
+      - 29
+      - 332
+    - - 526
+      - 475
+      - 332
+- id: W37_BUS_POS
+  from: BUS.5POS
+  to: ESC5.POS
+  type: drive
+  net: BUS_POS
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via:
+    - - -9
+      - 60
+      - 280
+    - - -9
+      - 107
+      - 300
+- id: W38_PWM5
+  from: FC.S50
+  to: ESC5.S0
+  type: logic
+  net: PWM5
+  color: '#72EC9A'
+  route:
+    mode: explicit
+    via:
+    - - -3
+      - -64
+      - 325
+    - - -3
+      - 70
+      - 325
+    - - -3
+      - 105
+      - 305
+- id: W39_BUS_NEG
+  from: BUS.5NEG
+  to: ESC5.NEG
+  type: drive
+  net: BUS_NEG
+  color: '#121518'
+  route:
+    mode: explicit
+    via:
+    - - 9
+      - 60
+      - 280
+    - - 9
+      - 107
+      - 300
+- id: W40_REF5
+  from: FC.S51
+  to: ESC5.S1
+  type: logic
+  net: REF5
+  color: '#A7BBCE'
+  route:
+    mode: explicit
+    via:
+    - - 3
+      - -64
+      - 325
+    - - 3
+      - 70
+      - 325
+    - - 3
+      - 105
+      - 305
+- id: W41_U5
+  from: ESC5.U
+  to: M5.U
+  type: drive
+  net: U5
+  color: '#FFBA36'
+  route:
+    mode: explicit
+    via: []
+- id: W42_V5
+  from: ESC5.V
+  to: M5.V
+  type: drive
+  net: V5
+  color: '#488EFF'
+  route:
+    mode: explicit
+    via: []
+- id: W43_W5
+  from: ESC5.W
+  to: M5.W
+  type: drive
+  net: W5
+  color: '#C74FE9'
+  route:
+    mode: explicit
+    via: []
+- id: W44_V5
+  from: FC.RCV5
+  to: RC.V5
+  type: logic
+  net: V5
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via: []
+- id: W45_V5
+  from: FC.GPSV5
+  to: GPS.V5
+  type: logic
+  net: V5
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via:
+    - - -23
+      - -119
+      - 276
+    - - -23
+      - -119
+      - 345
+    - - -23
+      - -190
+      - 345
+- id: W46_V5
+  from: FC.CAMV5
+  to: CAM.V5
+  type: logic
+  net: V5
+  color: '#EC3345'
+  route:
+    mode: explicit
+    via:
+    - - -5
+      - -124
+      - 266
+    - - -5
+      - -124
+      - 227
+    - - -5
+      - -532
+      - 227
+- id: W47_GND
+  from: FC.RCGND
+  to: RC.GND
+  type: logic
+  net: GND
+  color: '#121518'
+  route:
+    mode: explicit
+    via: []
+- id: W48_GND
+  from: FC.GPSGND
+  to: GPS.GND
+  type: logic
+  net: GND
+  color: '#121518'
+  route:
+    mode: explicit
+    via:
+    - - -20
+      - -119
+      - 276
+    - - -20
+      - -119
+      - 345
+    - - -20
+      - -190
+      - 345
+- id: W49_GND
+  from: FC.CAMGND
+  to: CAM.GND
+  type: logic
+  net: GND
+  color: '#121518'
+  route:
+    mode: explicit
+    via:
+    - - -2
+      - -124
+      - 266
+    - - -2
+      - -124
+      - 227
+    - - -2
+      - -532
+      - 227
+- id: W50_RC_FC_TX
+  from: FC.RCTX
+  to: RC.RX
+  type: logic
+  net: RC_FC_TX
+  color: '#72EC9A'
+  route:
+    mode: explicit
+    via: []
+- id: W51_GPS_FC_TX
+  from: FC.GPSTX
+  to: GPS.RX
+  type: logic
+  net: GPS_FC_TX
+  color: '#72EC9A'
+  route:
+    mode: explicit
+    via:
+    - - -17
+      - -119
+      - 276
+    - - -17
+      - -119
+      - 345
+    - - -17
+      - -190
+      - 345
+- id: W52_CAM_FC_TX
+  from: FC.CAMTX
+  to: CAM.RX
+  type: logic
+  net: CAM_FC_TX
+  color: '#72EC9A'
+  route:
+    mode: explicit
+    via:
+    - - 1
+      - -124
+      - 266
+    - - 1
+      - -124
+      - 227
+    - - 1
+      - -532
+      - 227
+- id: W53_RC_FC_RX
+  from: FC.RCRX
+  to: RC.TX
+  type: logic
+  net: RC_FC_RX
+  color: '#F7E99B'
+  route:
+    mode: explicit
+    via: []
+- id: W54_GPS_FC_RX
+  from: FC.GPSRX
+  to: GPS.TX
+  type: logic
+  net: GPS_FC_RX
+  color: '#F7E99B'
+  route:
+    mode: explicit
+    via:
+    - - -14
+      - -119
+      - 276
+    - - -14
+      - -119
+      - 345
+    - - -14
+      - -190
+      - 345
+- id: W55_CAM_FC_RX
+  from: FC.CAMRX
+  to: CAM.TX
+  type: logic
+  net: CAM_FC_RX
+  color: '#F7E99B'
+  route:
+    mode: explicit
+    via:
+    - - 4
+      - -124
+      - 266
+    - - 4
+      - -124
+      - 227
+    - - 4
+      - -532
+      - 227
+- id: W56_COAX
+  from: RC.RF
+  to: ANT.FEED
+  type: rf
+  net: COAX
+  color: '#F3EED1'
+  route:
+    mode: explicit
+    via:
+    - - 43
+      - -121
+      - 268
+    - - 61
+      - -121
+      - 268
+    - - 61
+      - -109
+      - 368
+physical:
+  cad_model: installation.glb
+  profiles:
+    main:
+      awg: 8
+      diameter_mm: 7
+      min_bend_radius_mm: 28
+      style: round
+      source: Provisional envelope, not vendor data
+    drive:
+      awg: 12
+      diameter_mm: 4.6
+      min_bend_radius_mm: 16
+      style: round
+      source: Provisional envelope, not vendor data
+    logic:
+      awg: 24
+      diameter_mm: 1.5
+      min_bend_radius_mm: 6
+      style: round
+      source: Provisional envelope, not vendor data
+    rf:
+      awg: 28
+      diameter_mm: 2
+      min_bend_radius_mm: 8
+      style: round
+      source: Provisional envelope, not vendor data
+  ports:
+    BAT.POS:
+      position_mm:
+      - -8.0
+      - -215.85
+      - 307.0
+      net: PACK_POS
+    ISO.INPOS:
+      position_mm:
+      - -8.0
+      - -197.15
+      - 307.0
+      net: PACK_POS
+    ISO.OUTPOS:
+      position_mm:
+      - -8.0
+      - -128.85
+      - 304.0
+      net: BUS_POS
+    BUS.INPOS:
+      position_mm:
+      - -8.0
+      - -49.15
+      - 304.0
+      net: BUS_POS
+    BUS.REGPOS:
+      position_mm:
+      - -33.4
+      - -32.0
+      - 270.0
+      net: BUS_POS
+    BEC.INPOS:
+      position_mm:
+      - -41.0
+      - -57.6
+      - 270.0
+      net: BUS_POS
+    BEC.OUTPOS:
+      position_mm:
+      - -29.65
+      - -84.0
+      - 269.0
+      net: V5
+    FC.POS:
+      position_mm:
+      - -29.35
+      - -84.0
+      - 269.0
+      net: V5
+    BAT.NEG:
+      position_mm:
+      - 8.0
+      - -215.85
+      - 307.0
+      net: PACK_NEG
+    ISO.INNEG:
+      position_mm:
+      - 8.0
+      - -197.15
+      - 307.0
+      net: PACK_NEG
+    ISO.OUTNEG:
+      position_mm:
+      - 8.0
+      - -128.85
+      - 304.0
+      net: BUS_NEG
+    BUS.INNEG:
+      position_mm:
+      - 8.0
+      - -49.15
+      - 304.0
+      net: BUS_NEG
+    BUS.REGNEG:
+      position_mm:
+      - -33.4
+      - -28.0
+      - 270.0
+      net: BUS_NEG
+    BEC.INNEG:
+      position_mm:
+      - -45.0
+      - -57.6
+      - 270.0
+      net: BUS_NEG
+    BEC.OUTNEG:
+      position_mm:
+      - -29.65
+      - -80.0
+      - 269.0
+      net: GND
+    FC.NEG:
+      position_mm:
+      - -29.35
+      - -80.0
+      - 269.0
+      net: GND
+    BUS.1POS:
+      position_mm:
+      - -34.95
+      - -41.5
+      - 280.0
+      net: BUS_POS
+    ESC1.POS:
+      position_mm:
+      - -399.05
+      - -41.5
+      - 381.0
+      net: BUS_POS
+    FC.S10:
+      position_mm:
+      - -23.0
+      - -69.0
+      - 284.4
+      net: PWM1
+    ESC1.S0:
+      position_mm:
+      - -400.6
+      - -36.3
+      - 384.0
+      net: PWM1
+    BUS.1NEG:
+      position_mm:
+      - -34.95
+      - -28.5
+      - 280.0
+      net: BUS_NEG
+    ESC1.NEG:
+      position_mm:
+      - -399.05
+      - -28.5
+      - 381.0
+      net: BUS_NEG
+    FC.S11:
+      position_mm:
+      - -20.0
+      - -69.0
+      - 284.4
+      net: REF1
+    ESC1.S1:
+      position_mm:
+      - -400.6
+      - -33.7
+      - 384.0
+      net: REF1
+    ESC1.U:
+      position_mm:
+      - -482.95
+      - -41.0
+      - 380.0
+      net: U1
+    M1.U:
+      position_mm:
+      - -526.0
+      - -455.0
+      - 355.05
+      net: U1
+    ESC1.V:
+      position_mm:
+      - -482.95
+      - -35.0
+      - 380.0
+      net: V1
+    M1.V:
+      position_mm:
+      - -520.0
+      - -455.0
+      - 355.05
+      net: V1
+    ESC1.W:
+      position_mm:
+      - -482.95
+      - -29.0
+      - 380.0
+      net: W1
+    M1.W:
+      position_mm:
+      - -514.0
+      - -455.0
+      - 355.05
+      net: W1
+    BUS.2POS:
+      position_mm:
+      - -34.95
+      - 28.5
+      - 280.0
+      net: BUS_POS
+    ESC2.POS:
+      position_mm:
+      - -399.05
+      - 28.5
+      - 381.0
+      net: BUS_POS
+    FC.S20:
+      position_mm:
+      - -17.0
+      - -69.0
+      - 284.4
+      net: PWM2
+    ESC2.S0:
+      position_mm:
+      - -400.6
+      - 33.7
+      - 384.0
+      net: PWM2
+    BUS.2NEG:
+      position_mm:
+      - -34.95
+      - 41.5
+      - 280.0
+      net: BUS_NEG
+    ESC2.NEG:
+      position_mm:
+      - -399.05
+      - 41.5
+      - 381.0
+      net: BUS_NEG
+    FC.S21:
+      position_mm:
+      - -14.0
+      - -69.0
+      - 284.4
+      net: REF2
+    ESC2.S1:
+      position_mm:
+      - -400.6
+      - 36.3
+      - 384.0
+      net: REF2
+    ESC2.U:
+      position_mm:
+      - -482.95
+      - 41.0
+      - 380.0
+      net: U2
+    M2.U:
+      position_mm:
+      - -526.0
+      - 475.0
+      - 355.05
+      net: U2
+    ESC2.V:
+      position_mm:
+      - -482.95
+      - 35.0
+      - 380.0
+      net: V2
+    M2.V:
+      position_mm:
+      - -520.0
+      - 475.0
+      - 355.05
+      net: V2
+    ESC2.W:
+      position_mm:
+      - -482.95
+      - 29.0
+      - 380.0
+      net: W2
+    M2.W:
+      position_mm:
+      - -514.0
+      - 475.0
+      - 355.05
+      net: W2
+    BUS.3POS:
+      position_mm:
+      - 34.95
+      - -41.5
+      - 280.0
+      net: BUS_POS
+    ESC3.POS:
+      position_mm:
+      - 399.05
+      - -41.5
+      - 381.0
+      net: BUS_POS
+    FC.S30:
+      position_mm:
+      - 23.0
+      - -69.0
+      - 284.4
+      net: PWM3
+    ESC3.S0:
+      position_mm:
+      - 400.6
+      - -36.3
+      - 384.0
+      net: PWM3
+    BUS.3NEG:
+      position_mm:
+      - 34.95
+      - -28.5
+      - 280.0
+      net: BUS_NEG
+    ESC3.NEG:
+      position_mm:
+      - 399.05
+      - -28.5
+      - 381.0
+      net: BUS_NEG
+    FC.S31:
+      position_mm:
+      - 20.0
+      - -69.0
+      - 284.4
+      net: REF3
+    ESC3.S1:
+      position_mm:
+      - 400.6
+      - -33.7
+      - 384.0
+      net: REF3
+    ESC3.U:
+      position_mm:
+      - 482.95
+      - -41.0
+      - 380.0
+      net: U3
+    M3.U:
+      position_mm:
+      - 514.0
+      - -455.0
+      - 355.05
+      net: U3
+    ESC3.V:
+      position_mm:
+      - 482.95
+      - -35.0
+      - 380.0
+      net: V3
+    M3.V:
+      position_mm:
+      - 520.0
+      - -455.0
+      - 355.05
+      net: V3
+    ESC3.W:
+      position_mm:
+      - 482.95
+      - -29.0
+      - 380.0
+      net: W3
+    M3.W:
+      position_mm:
+      - 526.0
+      - -455.0
+      - 355.05
+      net: W3
+    BUS.4POS:
+      position_mm:
+      - 34.95
+      - 28.5
+      - 280.0
+      net: BUS_POS
+    ESC4.POS:
+      position_mm:
+      - 399.05
+      - 28.5
+      - 381.0
+      net: BUS_POS
+    FC.S40:
+      position_mm:
+      - 17.0
+      - -69.0
+      - 284.4
+      net: PWM4
+    ESC4.S0:
+      position_mm:
+      - 400.6
+      - 33.7
+      - 384.0
+      net: PWM4
+    BUS.4NEG:
+      position_mm:
+      - 34.95
+      - 41.5
+      - 280.0
+      net: BUS_NEG
+    ESC4.NEG:
+      position_mm:
+      - 399.05
+      - 41.5
+      - 381.0
+      net: BUS_NEG
+    FC.S41:
+      position_mm:
+      - 14.0
+      - -69.0
+      - 284.4
+      net: REF4
+    ESC4.S1:
+      position_mm:
+      - 400.6
+      - 36.3
+      - 384.0
+      net: REF4
+    ESC4.U:
+      position_mm:
+      - 482.95
+      - 41.0
+      - 380.0
+      net: U4
+    M4.U:
+      position_mm:
+      - 514.0
+      - 475.0
+      - 355.05
+      net: U4
+    ESC4.V:
+      position_mm:
+      - 482.95
+      - 35.0
+      - 380.0
+      net: V4
+    M4.V:
+      position_mm:
+      - 520.0
+      - 475.0
+      - 355.05
+      net: V4
+    ESC4.W:
+      position_mm:
+      - 482.95
+      - 29.0
+      - 380.0
+      net: W4
+    M4.W:
+      position_mm:
+      - 526.0
+      - 475.0
+      - 355.05
+      net: W4
+    BUS.5POS:
+      position_mm:
+      - -9.0
+      - 47.95
+      - 280.0
+      net: BUS_POS
+    ESC5.POS:
+      position_mm:
+      - -9.0
+      - 119.05
+      - 300.0
+      net: BUS_POS
+    FC.S50:
+      position_mm:
+      - -3.0
+      - -64.0
+      - 284.4
+      net: PWM5
+    ESC5.S0:
+      position_mm:
+      - -3.0
+      - 120.6
+      - 305.0
+      net: PWM5
+    BUS.5NEG:
+      position_mm:
+      - 9.0
+      - 47.95
+      - 280.0
+      net: BUS_NEG
+    ESC5.NEG:
+      position_mm:
+      - 9.0
+      - 119.05
+      - 300.0
+      net: BUS_NEG
+    FC.S51:
+      position_mm:
+      - 3.0
+      - -64.0
+      - 284.4
+      net: REF5
+    ESC5.S1:
+      position_mm:
+      - 3.0
+      - 120.6
+      - 305.0
+      net: REF5
+    ESC5.U:
+      position_mm:
+      - -7.0
+      - 200.95
+      - 300.0
+      net: U5
+    M5.U:
+      position_mm:
+      - -7.0
+      - 309.05
+      - 300.0
+      net: U5
+    ESC5.V:
+      position_mm:
+      - 0.0
+      - 200.95
+      - 300.0
+      net: V5
+    M5.V:
+      position_mm:
+      - 0.0
+      - 309.05
+      - 300.0
+      net: V5
+    ESC5.W:
+      position_mm:
+      - 7.0
+      - 200.95
+      - 300.0
+      net: W5
+    M5.W:
+      position_mm:
+      - 7.0
+      - 309.05
+      - 300.0
+      net: W5
+    FC.RCV5:
+      position_mm:
+      - 29.35
+      - -93.0
+      - 268.0
+      net: V5
+    RC.V5:
+      position_mm:
+      - 29.65
+      - -93.0
+      - 268.0
+      net: V5
+    FC.GPSV5:
+      position_mm:
+      - -23.0
+      - -107.4
+      - 276.0
+      net: V5
+    GPS.V5:
+      position_mm:
+      - -23.0
+      - -190.0
+      - 355.6
+      net: V5
+    FC.CAMV5:
+      position_mm:
+      - -5.0
+      - -107.4
+      - 266.0
+      net: V5
+    CAM.V5:
+      position_mm:
+      - -5.0
+      - -532.0
+      - 218.4
+      net: V5
+    FC.RCGND:
+      position_mm:
+      - 29.35
+      - -89.0
+      - 268.0
+      net: GND
+    RC.GND:
+      position_mm:
+      - 29.65
+      - -89.0
+      - 268.0
+      net: GND
+    FC.GPSGND:
+      position_mm:
+      - -20.0
+      - -107.4
+      - 276.0
+      net: GND
+    GPS.GND:
+      position_mm:
+      - -20.0
+      - -190.0
+      - 355.6
+      net: GND
+    FC.CAMGND:
+      position_mm:
+      - -2.0
+      - -107.4
+      - 266.0
+      net: GND
+    CAM.GND:
+      position_mm:
+      - -2.0
+      - -532.0
+      - 218.4
+      net: GND
+    FC.RCTX:
+      position_mm:
+      - 29.35
+      - -85.0
+      - 268.0
+      net: RC_FC_TX
+    RC.RX:
+      position_mm:
+      - 29.65
+      - -85.0
+      - 268.0
+      net: RC_FC_TX
+    FC.GPSTX:
+      position_mm:
+      - -17.0
+      - -107.4
+      - 276.0
+      net: GPS_FC_TX
+    GPS.RX:
+      position_mm:
+      - -17.0
+      - -190.0
+      - 355.6
+      net: GPS_FC_TX
+    FC.CAMTX:
+      position_mm:
+      - 1.0
+      - -107.4
+      - 266.0
+      net: CAM_FC_TX
+    CAM.RX:
+      position_mm:
+      - 1.0
+      - -532.0
+      - 218.4
+      net: CAM_FC_TX
+    FC.RCRX:
+      position_mm:
+      - 29.35
+      - -81.0
+      - 268.0
+      net: RC_FC_RX
+    RC.TX:
+      position_mm:
+      - 29.65
+      - -81.0
+      - 268.0
+      net: RC_FC_RX
+    FC.GPSRX:
+      position_mm:
+      - -14.0
+      - -107.4
+      - 276.0
+      net: GPS_FC_RX
+    GPS.TX:
+      position_mm:
+      - -14.0
+      - -190.0
+      - 355.6
+      net: GPS_FC_RX
+    FC.CAMRX:
+      position_mm:
+      - 4.0
+      - -107.4
+      - 266.0
+      net: CAM_FC_RX
+    CAM.TX:
+      position_mm:
+      - 4.0
+      - -532.0
+      - 218.4
+      net: CAM_FC_RX
+    RC.RF:
+      position_mm:
+      - 43.0
+      - -102.65
+      - 268.0
+      net: COAX
+    ANT.FEED:
+      position_mm:
+      - 69.35
+      - -109.0
+      - 368.0
+      net: COAX
+  obstacles:
+  - id: Battery_12S_44V4
+    min:
+    - -47.0
+    - -460.0
+    - 237.5
+    max:
+    - 47.0
+    - -220.0
+    - 322.5
+  - id: Main_fuse_and_service_isolator
+    min:
+    - -29.0
+    - -193.0
+    - 294.5
+    max:
+    - 29.0
+    - -133.0
+    - 319.5
+  - id: Fused_distribution
+    min:
+    - -32.0
+    - -45.0
+    - 259.0
+    max:
+    - 32.0
+    - 45.0
+    - 289.0
+  - id: Autopilot_IMU
+    min:
+    - -28.0
+    - -106.0
+    - 259.0
+    max:
+    - 28.0
+    - -58.0
+    - 283.0
+  - id: Regulator_12S_to_5V
+    min:
+    - -51.0
+    - -101.0
+    - 259.0
+    max:
+    - -31.0
+    - -59.0
+    - 277.0
+  - id: Receiver_2GHz4
+    min:
+    - 31.0
+    - -101.0
+    - 259.0
+    max:
+    - 51.0
+    - -59.0
+    - 273.0
+  - id: ESC_1_port_front
+    min:
+    - -480.0
+    - -51.0
+    - 371.0
+    max:
+    - -410.0
+    - -19.0
+    - 389.0
+  - id: ESC_2_port_rear
+    min:
+    - -480.0
+    - 19.0
+    - 371.0
+    max:
+    - -410.0
+    - 51.0
+    - 389.0
+  - id: ESC_3_starboard_front
+    min:
+    - 410.0
+    - -51.0
+    - 371.0
+    max:
+    - 480.0
+    - -19.0
+    - 389.0
+  - id: ESC_4_starboard_rear
+    min:
+    - 410.0
+    - 19.0
+    - 371.0
+    max:
+    - 480.0
+    - 51.0
+    - 389.0
+  - id: ESC_5_cruise
+    min:
+    - -22.0
+    - 122.0
+    - 289.0
+    max:
+    - 22.0
+    - 198.0
+    - 311.0
+  clearance_mm: 0.4

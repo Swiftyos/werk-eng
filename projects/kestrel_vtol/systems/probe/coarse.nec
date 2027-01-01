@@ -1,0 +1,8 @@
+CM Kestrel S1 vertical PEC dipole, metres
+CE
+GW 1 21 0 0 -0.0295 0 0 0.0295 0.00015
+GE 0
+FR 0 1 0 0 2440 0
+EX 0 1 11 0 1 0
+RP 0 37 1 1000 0 0 5 0
+EN
