@@ -1,0 +1,3 @@
+warren-link-01 | original offline viewport demo only | Python 3.11.14, NumPy 2.4.6, SciPy 1.17.1
+From workspace root: media/studio/.venv/bin/python -B media/variety/fea/link.py
+Geometry, two mesh recipes, case, material and solve are embedded in link.py. Aluminum 6061-T6 E = 68,900 MPa per backend/python/eng_core/src/eng_core/data/materials.yaml:655; nu = 0.33 assumed. Two fixed root bores, illustrative 2250 N downward on right pin. 9 mm thickness normal to XZ. Reaction residual limits 1e-7 relative to load and load x 144 mm. Compare peak displacement and nodal p99 stress within 6% of finer result (demo check only). No physical rating or release.

@@ -1,0 +1,2 @@
+backend/.venv/bin/python -B projects/sat_rx_ku/scripts/track.py projects/sat_rx_ku/evidence/motion_D01
+3.12.9 (main, Feb 12 2025, 15:09:19) [Clang 19.1.6 ] 2.8.0 2.5.5

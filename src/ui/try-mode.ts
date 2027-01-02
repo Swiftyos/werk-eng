@@ -28,6 +28,40 @@ function dispose(group:T.Object3D) {
   group.removeFromParent();
 }
 
+function driveControls(stage:HTMLElement,signal:AbortSignal) {
+  const buttons=new Map<string,HTMLButtonElement>();
+  const keys=new Set<string>();
+  // A keyboard key and multiple pointers can hold the same control independently.
+  const held=new Map<string|number,string>();
+  function sync() {
+    keys.clear();
+    for (const key of held.values()) keys.add(key);
+    for (const [key,btn] of buttons) btn.classList.toggle('is-active',keys.has(key));
+  }
+  function clear() {held.clear();sync();}
+  function release(id:string|number) {if (held.delete(id)) sync();}
+  stage.querySelectorAll<HTMLButtonElement>('[data-drive]').forEach(btn=>{
+    const key=btn.dataset.drive!;
+    buttons.set(key,btn);
+    btn.onpointerdown=e=>{
+      btn.setPointerCapture(e.pointerId);
+      held.set(e.pointerId,key);sync();
+    };
+    btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=e=>release(e.pointerId);
+  });
+  window.addEventListener('keydown',e=>{
+    if (e.ctrlKey||e.metaKey||e.altKey||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||
+        e.target instanceof HTMLTextAreaElement||(e.target instanceof HTMLElement && e.target.isContentEditable)) return;
+    const key=e.key.toLowerCase();
+    if (!buttons.has(key)) return;
+    e.preventDefault();e.stopPropagation();
+    if (!held.has(key)) {held.set(key,key);sync();}
+  },{signal,capture:true});
+  window.addEventListener('keyup',e=>release(e.key.toLowerCase()),{signal,capture:true});
+  window.addEventListener('blur',clear,{signal});
+  return {keys,clear};
+}
+
 export function openTry(host:HTMLElement, viewport:CadViewport, request:TryRequest={}) {
   const ui = panel(host);
   const route=survey(host.querySelector<HTMLCanvasElement>('#try-map')!,ui.get('score'));
@@ -81,7 +115,8 @@ export function openTry(host:HTMLElement, viewport:CadViewport, request:TryReque
   resize.observe(stage);
   let world:ReturnType<typeof createWorld>, level=0, draft=0, p=initial();
   let inertial=imu(p,p,0), running=true, contact=false, gap=0, time=0;
-  const keys=new Set<string>();
+  const events=new AbortController();
+  const {keys,clear:clearKeys}=driveControls(stage,events.signal);
   const profile=()=>get('profile').value, env=()=>get('world').value;
   const marine=()=>['boat','sub'].includes(profile());
   const wet=()=>['ocean','lake'].includes(env());
@@ -139,7 +174,7 @@ export function openTry(host:HTMLElement, viewport:CadViewport, request:TryReque
   }
   function reset() {
     route.reset();
-    resetModel(); keys.clear(); time=0;
+    resetModel(); clearKeys(); time=0;
     const radius=Math.max(env()==='ocean'?98:env()==='lake'?46:5,size.length()*2.6);
     Object.assign(sun.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:.01,far:radius*6});
     sun.shadow.camera.updateProjectionMatrix();
@@ -216,22 +251,9 @@ export function openTry(host:HTMLElement, viewport:CadViewport, request:TryReque
     get('view').value='Orbit';resetCamera();quay=true;
     camera.position.set(-2,level+8,37);controls.target.set(38,level+15,4);controls.update();
   };
-  get('run').onclick=()=>{running=!running;keys.clear();get('run').textContent=running?'Pause':'Resume';};
+  get('run').onclick=()=>{running=!running;clearKeys();get('run').textContent=running?'Pause':'Resume';};
   suggested();
   host.querySelectorAll('select').forEach(el=>el.addEventListener('change',()=>el.blur()));
-  const events=new AbortController(), signal=events.signal;
-  window.addEventListener('keydown',e=>{
-    if (e.ctrlKey||e.metaKey||e.altKey||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement) return;
-    const k=e.key.toLowerCase();
-    if (/^[wasdqerf]$/.test(k)) {e.preventDefault(); e.stopPropagation();keys.add(k);}
-  },{signal,capture:true});
-  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal});
-  window.addEventListener('blur',()=>keys.clear(),{signal});
-  stage.querySelectorAll<HTMLButtonElement>('[data-drive]').forEach(btn=>{
-    const k=btn.dataset.drive!;
-    btn.onpointerdown=e=>{btn.setPointerCapture(e.pointerId);keys.add(k);};
-    btn.onlostpointercapture=()=>{keys.delete(k);};
-  });
   const axis=(a:string,b:string)=>Number(keys.has(a))-Number(keys.has(b));
   function tick() {
     const prev={...p},mass=total(),friction=num('friction');

@@ -1,0 +1,8 @@
+{
+  "projects/sat_rx_ku/artifacts/sat_rx_ku.step": "61c6892b637e599c3d2e21d735f17bec807be280199501371c9567c9118eb579",
+  "projects/sat_rx_ku/evidence/cad_D/inspection.json": "b5f23fd8a72a4099016312519812836f602f997652afa1c391df830999b7cc70",
+  "projects/sat_rx_ku/evidence/em_D01/command.txt": "4aa3ecf8a6d341053c1b3e63049911a92d585ef9bbc00269c2ed5d317e018454",
+  "projects/sat_rx_ku/evidence/em_D01/model.xml": "0cbe0d81c46064e68468f3f24cf31a3cf1584745457ddae9842a410d5c75dd65",
+  "projects/sat_rx_ku/scripts/reflector.py": "a7d72cebade5c1db35dda7aa530cf7fcfcd1b2934f16ce215f55d607232b1d9a",
+  "projects/sat_rx_ku/scripts/sat_rx_ku.py": "ac8b0456002d5140a18fb09946533b692f264f6ca9b31b94cca8967608bbae98"
+}

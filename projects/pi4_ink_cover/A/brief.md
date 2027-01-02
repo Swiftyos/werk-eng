@@ -1,4 +1,4 @@
-# brief — REVIEW
+# brief — DRAFT
 
 Project / revision: Raspberry Pi 4 e-ink top cover / A
 Date: 2027-01-01
@@ -8,23 +8,26 @@ Date: 2027-01-01
 Owner statements:
 - Wants a simple Raspberry Pi 4 cover with an ink screen.
 - Selected a top cover with the screen, rather than a full case or stand.
-- Intends a small batch; exact quantity is not yet defined.
+- Changed the quantity decision to **1 cover** and confirmed a **€35 total target** including display, printed cover, fasteners and shipping to Spain.
+- Confirmed the Waveshare 2.13inch e-Paper HAT+ SKU 27467 from BerryBase.
+- Confirmed Spain as the display delivery country.
+- On 2027-01-02 selected a **full ventilated box** with top, bottom and side walls plus port and microSD cutouts, superseding the open-side cover concept.
 
 Assumptions, not verified facts:
 - Indoor desktop use with a Raspberry Pi 4 Model B.
-- An off-the-shelf e-ink HAT will be used. A generic 2.13-inch class display frames this concept only; it is not a dimensional basis for CAD.
+- The selected off-the-shelf display is the Waveshare 2.13inch e-Paper HAT+ SKU 27467; see display-research.md. Its actual unit dimensions and revision are not yet verified for CAD.
 - FDM 3D printing is available for the small batch.
 - No custom PCB, driver software or display-content software is included in this revision.
 
 ## Mission and boundaries
 
-Provide a removable open-side cover that holds an e-ink screen above a Raspberry Pi 4 while retaining access to the SD card, connectors and cooling airflow. The owner can lift the cover off for board service.
+Provide a full ventilated enclosure with a bottom tray, side walls and a removable top cover that holds an e-ink screen above a Raspberry Pi 4. Port and microSD cutouts preserve access, and top/wall openings provide a proposed ≥3000 mm² non-display open-area budget. The owner can remove four fasteners and lift the top cover for service.
 
 Exclusions: a sealed enclosure, custom electronics, software development, production certification and release for manufacture.
 
 ## Normal use and foreseeable misuse
 
-Normal use: connect the Pi on a desktop, fit the cover over its supports, view the upward-facing screen, and remove the cover when board or SD-card access is needed.
+Normal use: connect the Pi through the enclosure cutouts on a stable non-conductive desktop, view the upward-facing screen through the top window, and remove four fasteners plus the top cover when board or SD-card access is needed.
 
 Foreseeable misuse: operate the Pi with airflow obstructed, drop tools or conductive debris onto the exposed board, or lift the cover by its display cable. These are hazards to evaluate, not tested events.
 
@@ -32,26 +35,26 @@ Foreseeable misuse: operate the Pi with airflow obstructed, drop tools or conduc
 
 | Option | Relative cost | Mass | Fabrication access | Service | Hazards and fit |
 |---|---|---|---|---|---|
-| A. Raised open-side printed top cover on corner supports | Low | Low | Straightforward FDM parts | Excellent access | Exposed board and cable strain need controls; display fit unknown |
-| B. Full vented printed case with screen lid | Medium | Higher | More material and print time | Slower disassembly | Better board protection; more ventilation and connector-opening constraints |
+| A. Full ventilated printed enclosure with base, walls and top cover | Higher than open cover | Higher | Straightforward FDM parts | Four-fastener top-cover removal | Port openings and cable strain need controls; display mounting and thermal performance unverified |
+| B. Mostly closed printed case with screen lid | Medium | Higher | More material and print time | Slower disassembly | Better board protection; higher thermal and connector-access constraints |
 | C. Buy or reuse a Pi case and add a separate screen bracket | Variable | Variable | Least new fabrication | Depends on donor case | Donor-case warranty, stability, cable routing and display compatibility are uncertain |
 
 Any option that cannot fit the selected display without cable strain, forced board loading or blocked required access is a hard failure. No option has passed physical fit review.
 
 ## Decision and reversal
 
-Select option A for the concept because the owner chose a top cover and a small batch. Reverse this choice if the exact display cannot fit safely, or if option C meets the need with lower total cost and effort.
+Select option A because the owner explicitly chose a full ventilated box with port cutouts on 2027-01-02. Reverse this choice if the display cannot be mounted safely, thermal performance fails, or option C meets the need with lower total cost and effort.
 
-## Largest unknown and cheapest safe experiment
+## Selected display and cheapest safe experiment
 
-The largest unknown is the exact display's mechanical envelope and cable/interface arrangement. The owner chooses the display model and revision because preference, price and availability are owner decisions. Engineering chooses an unpowered fit mock-up because it tests the largest unknown before committing to a full printed cover. No purchase is committed here.
+The owner confirmed the Waveshare 2.13inch e-Paper HAT+ SKU 27467 from BerryBase at €19.90 plus shipping, with 81 pieces listed available when checked. BerryBase published a €9.90 EU DHL rate for orders under €250, giving €29.80 delivered for one display to Spain before any checkout adjustments. See display-research.md for sources and alternatives. No purchase is committed here.
 
-After the display is selected, obtain its vendor dimension drawing and make a cardboard or minimal printed fit gauge for the HAT, header, cable and proposed cover envelope. Pass criterion: record all critical dimensions in millimetres and demonstrate positive clearance without forcing the Pi board, straining the cable or obstructing the SD card and connectors. Save the drawing source and mock-up measurements as evidence.
+The largest remaining mechanical unknown is the actual HAT+ envelope, mounting pattern and connector keepouts. Engineering chooses an unpowered fit mock-up because it tests that unknown before committing to a full printed cover. After confirmation, obtain the controlled vendor drawing or actual unit and make a cardboard or minimal printed fit gauge. Pass criterion: record all critical dimensions in millimetres and demonstrate positive clearance without forcing the Pi board, straining the cable or obstructing the SD card and connectors. Save the drawing source and mock-up measurements as evidence.
 
 ## Open questions and review
 
-Blocking decision: exact e-ink display manufacturer, model, revision or product link.
+No display-selection, quantity or requirements-target blocker remains. Formal engineering review is still REVIEW.
 
-Later inputs: Pi board revision, batch quantity, material and printer, screen orientation, and required port/SD access.
+Later inputs: Pi board revision, material and printer, screen orientation, required port/SD access, and actual display dimensions/revision before CAD.
 
-The owner selected the top-cover direction. This is REVIEW, not engineering acceptance or physical validation. Next skill: engineering-requirements after the display decision.
+The owner selected the display and, on 2027-01-02, the full ventilated-box direction. This is DRAFT after a scope change, not engineering acceptance or physical validation. Next skill: engineering-requirements and architecture revalidation.

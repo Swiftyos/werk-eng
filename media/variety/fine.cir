@@ -1,0 +1,13 @@
+Thermal RC demo. 1 V = 1 K above 25 C, 1 A = 1 W, assumed parameters, no product ratings
+Ipower 0 junction PWL(0 0 0.01 5 150 5 150.01 0 300 0)
+Rcontact junction sink 1.8
+Csilicon junction 0 1.5
+Rcool sink 0 6
+Cbody sink 0 12
+.control
+set wr_singlescale
+tran 0.25 300
+wrdata fine.dat v(junction) v(sink)
+quit
+.endc
+.end

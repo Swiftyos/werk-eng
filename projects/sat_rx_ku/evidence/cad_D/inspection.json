@@ -1,0 +1,832 @@
+{
+  "solids": 69,
+  "step_mm": [
+    [
+      -820.0,
+      -1134.8877799687937,
+      0.0
+    ],
+    [
+      897.0,
+      365.0,
+      2417.7803806151055
+    ]
+  ],
+  "glb_bound_error_mm": 0.0973313763324768,
+  "nominal_common_checks": 130,
+  "overlaps_mm3": {},
+  "contacts": {
+    "az_base_0_M12": [
+      "az_base_0_washer",
+      "anchor_pedestal"
+    ],
+    "az_base_0_washer": [
+      "az_base_0_M12",
+      "az_servo_brake_stator"
+    ],
+    "az_rotor_0_M12": [
+      "az_rotor_0_washer",
+      "welded_az_fork"
+    ],
+    "az_rotor_0_washer": [
+      "az_rotor_0_M12",
+      "az_output_bearing"
+    ],
+    "az_base_1_M12": [
+      "az_base_1_washer",
+      "anchor_pedestal"
+    ],
+    "az_base_1_washer": [
+      "az_base_1_M12",
+      "az_servo_brake_stator"
+    ],
+    "az_rotor_1_M12": [
+      "az_rotor_1_washer",
+      "welded_az_fork"
+    ],
+    "az_rotor_1_washer": [
+      "az_rotor_1_M12",
+      "az_output_bearing"
+    ],
+    "az_base_2_M12": [
+      "az_base_2_washer",
+      "anchor_pedestal"
+    ],
+    "az_base_2_washer": [
+      "az_base_2_M12",
+      "az_servo_brake_stator"
+    ],
+    "az_rotor_2_M12": [
+      "az_rotor_2_washer",
+      "welded_az_fork"
+    ],
+    "az_rotor_2_washer": [
+      "az_rotor_2_M12",
+      "az_output_bearing"
+    ],
+    "az_base_3_M12": [
+      "az_base_3_washer",
+      "anchor_pedestal"
+    ],
+    "az_base_3_washer": [
+      "az_base_3_M12",
+      "az_servo_brake_stator"
+    ],
+    "az_rotor_3_M12": [
+      "az_rotor_3_washer",
+      "welded_az_fork"
+    ],
+    "az_rotor_3_washer": [
+      "az_rotor_3_M12",
+      "az_output_bearing"
+    ],
+    "az_base_4_M12": [
+      "az_base_4_washer",
+      "anchor_pedestal"
+    ],
+    "az_base_4_washer": [
+      "az_base_4_M12",
+      "az_servo_brake_stator"
+    ],
+    "az_rotor_4_M12": [
+      "az_rotor_4_washer",
+      "welded_az_fork"
+    ],
+    "az_rotor_4_washer": [
+      "az_rotor_4_M12",
+      "az_output_bearing"
+    ],
+    "az_base_5_M12": [
+      "az_base_5_washer",
+      "anchor_pedestal"
+    ],
+    "az_base_5_washer": [
+      "az_base_5_M12",
+      "az_servo_brake_stator"
+    ],
+    "az_rotor_5_M12": [
+      "az_rotor_5_washer",
+      "welded_az_fork"
+    ],
+    "az_rotor_5_washer": [
+      "az_rotor_5_M12",
+      "az_output_bearing"
+    ],
+    "az_base_6_M12": [
+      "az_base_6_washer",
+      "anchor_pedestal"
+    ],
+    "az_base_6_washer": [
+      "az_base_6_M12",
+      "az_servo_brake_stator"
+    ],
+    "az_rotor_6_M12": [
+      "az_rotor_6_washer",
+      "welded_az_fork"
+    ],
+    "az_rotor_6_washer": [
+      "az_rotor_6_M12",
+      "az_output_bearing"
+    ],
+    "az_base_7_M12": [
+      "az_base_7_washer",
+      "anchor_pedestal"
+    ],
+    "az_base_7_washer": [
+      "az_base_7_M12",
+      "az_servo_brake_stator"
+    ],
+    "az_rotor_7_M12": [
+      "az_rotor_7_washer",
+      "welded_az_fork"
+    ],
+    "az_rotor_7_washer": [
+      "az_rotor_7_M12",
+      "az_output_bearing"
+    ],
+    "anchor_pedestal": [
+      "az_base_0_M12",
+      "az_base_1_M12",
+      "az_base_2_M12",
+      "az_base_3_M12",
+      "az_base_4_M12",
+      "az_base_5_M12",
+      "az_base_6_M12",
+      "az_base_7_M12",
+      "az_servo_brake_stator"
+    ],
+    "az_servo_brake_stator": [
+      "az_base_0_washer",
+      "az_base_1_washer",
+      "az_base_2_washer",
+      "az_base_3_washer",
+      "az_base_4_washer",
+      "az_base_5_washer",
+      "az_base_6_washer",
+      "az_base_7_washer",
+      "anchor_pedestal",
+      "az_output_bearing"
+    ],
+    "az_output_bearing": [
+      "az_rotor_0_washer",
+      "az_rotor_1_washer",
+      "az_rotor_2_washer",
+      "az_rotor_3_washer",
+      "az_rotor_4_washer",
+      "az_rotor_5_washer",
+      "az_rotor_6_washer",
+      "az_rotor_7_washer",
+      "az_servo_brake_stator",
+      "welded_az_fork"
+    ],
+    "west_0_M12": [
+      "west_0_washer",
+      "west_idler"
+    ],
+    "west_0_washer": [
+      "west_0_M12",
+      "welded_az_fork"
+    ],
+    "west_1_M12": [
+      "west_1_washer",
+      "west_idler"
+    ],
+    "west_1_washer": [
+      "west_1_M12",
+      "welded_az_fork"
+    ],
+    "west_2_M12": [
+      "west_2_washer",
+      "west_idler"
+    ],
+    "west_2_washer": [
+      "west_2_M12",
+      "welded_az_fork"
+    ],
+    "west_3_M12": [
+      "west_3_washer",
+      "west_idler"
+    ],
+    "west_3_washer": [
+      "west_3_M12",
+      "welded_az_fork"
+    ],
+    "west_4_M12": [
+      "west_4_washer",
+      "west_idler"
+    ],
+    "west_4_washer": [
+      "west_4_M12",
+      "welded_az_fork"
+    ],
+    "west_5_M12": [
+      "west_5_washer",
+      "west_idler"
+    ],
+    "west_5_washer": [
+      "west_5_M12",
+      "welded_az_fork"
+    ],
+    "west_idler": [
+      "west_0_M12",
+      "west_1_M12",
+      "west_2_M12",
+      "west_3_M12",
+      "west_4_M12",
+      "west_5_M12",
+      "welded_az_fork",
+      "west_removable_trunnion"
+    ],
+    "east_0_M12": [
+      "east_0_washer",
+      "east_elevation_servo_brake"
+    ],
+    "east_0_washer": [
+      "east_0_M12",
+      "welded_az_fork"
+    ],
+    "east_1_M12": [
+      "east_1_washer",
+      "east_elevation_servo_brake"
+    ],
+    "east_1_washer": [
+      "east_1_M12",
+      "welded_az_fork"
+    ],
+    "east_2_M12": [
+      "east_2_washer",
+      "east_elevation_servo_brake"
+    ],
+    "east_2_washer": [
+      "east_2_M12",
+      "welded_az_fork"
+    ],
+    "east_3_M12": [
+      "east_3_washer",
+      "east_elevation_servo_brake"
+    ],
+    "east_3_washer": [
+      "east_3_M12",
+      "welded_az_fork"
+    ],
+    "east_4_M12": [
+      "east_4_washer",
+      "east_elevation_servo_brake"
+    ],
+    "east_4_washer": [
+      "east_4_M12",
+      "welded_az_fork"
+    ],
+    "east_5_M12": [
+      "east_5_washer",
+      "east_elevation_servo_brake"
+    ],
+    "east_5_washer": [
+      "east_5_M12",
+      "welded_az_fork"
+    ],
+    "east_elevation_servo_brake": [
+      "east_0_M12",
+      "east_1_M12",
+      "east_2_M12",
+      "east_3_M12",
+      "east_4_M12",
+      "east_5_M12",
+      "welded_az_fork",
+      "east_removable_trunnion"
+    ],
+    "welded_az_fork": [
+      "az_rotor_0_M12",
+      "az_rotor_1_M12",
+      "az_rotor_2_M12",
+      "az_rotor_3_M12",
+      "az_rotor_4_M12",
+      "az_rotor_5_M12",
+      "az_rotor_6_M12",
+      "az_rotor_7_M12",
+      "az_output_bearing",
+      "west_0_washer",
+      "west_1_washer",
+      "west_2_washer",
+      "west_3_washer",
+      "west_4_washer",
+      "west_5_washer",
+      "west_idler",
+      "east_0_washer",
+      "east_1_washer",
+      "east_2_washer",
+      "east_3_washer",
+      "east_4_washer",
+      "east_5_washer",
+      "east_elevation_servo_brake"
+    ],
+    "offset_reflector": [
+      "elevation_saddle_and_feed_arm"
+    ],
+    "west_removable_trunnion": [
+      "west_idler",
+      "elevation_saddle_and_feed_arm"
+    ],
+    "east_removable_trunnion": [
+      "east_elevation_servo_brake",
+      "elevation_saddle_and_feed_arm"
+    ],
+    "elevation_saddle_and_feed_arm": [
+      "offset_reflector",
+      "west_removable_trunnion",
+      "east_removable_trunnion",
+      "PLL_LNB"
+    ],
+    "horn_flare": [
+      "PLL_LNB"
+    ],
+    "PLL_LNB": [
+      "elevation_saddle_and_feed_arm",
+      "horn_flare",
+      "F_jack_envelope"
+    ],
+    "F_jack_envelope": [
+      "PLL_LNB"
+    ]
+  },
+  "interface_mm": {
+    "f": 850,
+    "offset": 660,
+    "radius": 600,
+    "thick": 6,
+    "pivot": 100,
+    "horn_r": 25,
+    "pivot_world": [
+      0,
+      0,
+      1800
+    ],
+    "pivot_local": [
+      0,
+      660,
+      100
+    ],
+    "focus_local": [
+      0,
+      0,
+      850
+    ]
+  },
+  "sweep": [
+    {
+      "el_deg": 30,
+      "above_bridge_mm": 230.4809471616711,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1254.6840816802219,
+      "top_mm": 2503.085830602343
+    },
+    {
+      "el_deg": 31,
+      "above_bridge_mm": 233.51538649500276,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1257.3325529652288,
+      "top_mm": 2503.2890576523046
+    },
+    {
+      "el_deg": 32,
+      "above_bridge_mm": 236.78330446671134,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1259.6990160233438,
+      "top_mm": 2503.278056042423
+    },
+    {
+      "el_deg": 33,
+      "above_bridge_mm": 240.2837056373255,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1261.7821818611972,
+      "top_mm": 2503.052829123894
+    },
+    {
+      "el_deg": 34,
+      "above_bridge_mm": 244.01552375073925,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1263.5809193167552,
+      "top_mm": 2502.6134455030183
+    },
+    {
+      "el_deg": 35,
+      "above_bridge_mm": 247.97762205900517,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1265.0942543039885,
+      "top_mm": 2501.960039020303
+    },
+    {
+      "el_deg": 36,
+      "above_bridge_mm": 252.16879366859575,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1266.3213691685644,
+      "top_mm": 2501.0928087096936
+    },
+    {
+      "el_deg": 37,
+      "above_bridge_mm": 256.5877619080386,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1267.2616021513802,
+      "top_mm": 2500.0120187379425
+    },
+    {
+      "el_deg": 38,
+      "above_bridge_mm": 261.2331807168007,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1267.9144469573075,
+      "top_mm": 2498.7179983241467
+    },
+    {
+      "el_deg": 39,
+      "above_bridge_mm": 266.10363505531086,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1268.2795524270168,
+      "top_mm": 2497.2111416394578
+    },
+    {
+      "el_deg": 40,
+      "above_bridge_mm": 271.1976413359969,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1268.3567223102568,
+      "top_mm": 2495.49190768702
+    },
+    {
+      "el_deg": 41,
+      "above_bridge_mm": 276.51364787519924,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1268.1459151394677,
+      "top_mm": 2493.56082016215
+    },
+    {
+      "el_deg": 42,
+      "above_bridge_mm": 282.05003536582853,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1267.6472442031068,
+      "top_mm": 2491.4184672928145
+    },
+    {
+      "el_deg": 43,
+      "above_bridge_mm": 287.8051173706226,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1267.3537761505477,
+      "top_mm": 2489.065501660451
+    },
+    {
+      "el_deg": 44,
+      "above_bridge_mm": 293.77714083585215,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1267.1536159640077,
+      "top_mm": 2486.5026400011843
+    },
+    {
+      "el_deg": 45,
+      "above_bridge_mm": 299.964286625318,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1266.665969374043,
+      "top_mm": 2483.7306629875043
+    },
+    {
+      "el_deg": 46,
+      "above_bridge_mm": 306.3646700744757,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1265.8910987444879,
+      "top_mm": 2480.7504149904603
+    },
+    {
+      "el_deg": 47,
+      "above_bridge_mm": 312.9763415645252,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1264.8294213325712,
+      "top_mm": 2477.562803822464
+    },
+    {
+      "el_deg": 48,
+      "above_bridge_mm": 319.7972871162817,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1263.4815095587396,
+      "top_mm": 2474.1688004607545
+    },
+    {
+      "el_deg": 49,
+      "above_bridge_mm": 326.8254290036541,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1261.848091378508,
+      "top_mm": 2470.5694387516364
+    },
+    {
+      "el_deg": 50,
+      "above_bridge_mm": 334.05862638654094,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1259.930050758173,
+      "top_mm": 2466.765815095552
+    },
+    {
+      "el_deg": 51,
+      "above_bridge_mm": 341.4946759629488,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1257.7284282567277,
+      "top_mm": 2462.7590881131155
+    },
+    {
+      "el_deg": 52,
+      "above_bridge_mm": 349.13131264014305,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1255.2444217168384,
+      "top_mm": 2458.5504782921776
+    },
+    {
+      "el_deg": 53,
+      "above_bridge_mm": 356.96621022461363,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1252.4793870682674,
+      "top_mm": 2454.1412676160617
+    },
+    {
+      "el_deg": 54,
+      "above_bridge_mm": 364.9969821306579,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1249.4348392476697,
+      "top_mm": 2449.532799173052
+    },
+    {
+      "el_deg": 55,
+      "above_bridge_mm": 373.22118210735744,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1246.1124532392344,
+      "top_mm": 2444.7264767472775
+    },
+    {
+      "el_deg": 56,
+      "above_bridge_mm": 381.63630498373004,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1242.5140652412204,
+      "top_mm": 2439.7237643911117
+    },
+    {
+      "el_deg": 57,
+      "above_bridge_mm": 390.23978743182806,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1238.6416739640156,
+      "top_mm": 2434.5261859791995
+    },
+    {
+      "el_deg": 58,
+      "above_bridge_mm": 399.0290087475539,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1234.497442065947,
+      "top_mm": 2429.135324744275
+    },
+    {
+      "el_deg": 59,
+      "above_bridge_mm": 408.0012916489525,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1230.0836977337,
+      "top_mm": 2423.5528227948935
+    },
+    {
+      "el_deg": 60,
+      "above_bridge_mm": 417.1539030917347,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1225.4029364148364,
+      "top_mm": 2417.780380615227
+    },
+    {
+      "el_deg": 61,
+      "above_bridge_mm": 426.48405510179236,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1220.4578227105753,
+      "top_mm": 2411.8197565470823
+    },
+    {
+      "el_deg": 62,
+      "above_bridge_mm": 435.9889056244392,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1215.2511924376738,
+      "top_mm": 2405.6727662542935
+    },
+    {
+      "el_deg": 63,
+      "above_bridge_mm": 445.66555939013165,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1209.7860548689546,
+      "top_mm": 2399.3412821696497
+    },
+    {
+      "el_deg": 64,
+      "above_bridge_mm": 455.511068796392,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1204.0655951627587,
+      "top_mm": 2392.8272329245387
+    },
+    {
+      "el_deg": 65,
+      "above_bridge_mm": 465.5224348056795,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1198.0931769923345,
+      "top_mm": 2386.1326027614627
+    },
+    {
+      "el_deg": 66,
+      "above_bridge_mm": 475.69660785892574,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1191.8723453869497,
+      "top_mm": 2379.259430929622
+    },
+    {
+      "el_deg": 67,
+      "above_bridge_mm": 486.0304888044591,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1185.406829797287,
+      "top_mm": 2372.2098110637385
+    },
+    {
+      "el_deg": 68,
+      "above_bridge_mm": 496.52092984203705,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1178.7005473984702,
+      "top_mm": 2364.9858905463143
+    },
+    {
+      "el_deg": 69,
+      "above_bridge_mm": 507.1647354816964,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1171.75760664487,
+      "top_mm": 2379.4882976399426
+    },
+    {
+      "el_deg": 70,
+      "above_bridge_mm": 517.9586635171304,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1164.5823110916288,
+      "top_mm": 2397.3653895261955
+    },
+    {
+      "el_deg": 71,
+      "above_bridge_mm": 528.8994260132963,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1157.1791634986282,
+      "top_mm": 2415.0605181279902
+    },
+    {
+      "el_deg": 72,
+      "above_bridge_mm": 539.9836903079527,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1149.552870233396,
+      "top_mm": 2432.5682933377384
+    },
+    {
+      "el_deg": 73,
+      "above_bridge_mm": 551.2080800268191,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1141.7083459901728,
+      "top_mm": 2449.883382117509
+    },
+    {
+      "el_deg": 74,
+      "above_bridge_mm": 562.569176112054,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1133.6507188430426,
+      "top_mm": 2467.0005101235247
+    },
+    {
+      "el_deg": 75,
+      "above_bridge_mm": 574.0635178637331,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1125.3853356516463,
+      "top_mm": 2483.914463312778
+    },
+    {
+      "el_deg": 76,
+      "above_bridge_mm": 585.68760399401,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1116.9177678385036,
+      "top_mm": 2500.620089531278
+    },
+    {
+      "el_deg": 77,
+      "above_bridge_mm": 597.4378936936448,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1108.2538175573643,
+      "top_mm": 2517.1123000834477
+    },
+    {
+      "el_deg": 78,
+      "above_bridge_mm": 609.3108077105671,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1099.3995242722344,
+      "top_mm": 2533.3860712821893
+    },
+    {
+      "el_deg": 79,
+      "above_bridge_mm": 621.3027294401522,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1090.3611717667404,
+      "top_mm": 2549.4364459791477
+    },
+    {
+      "el_deg": 80,
+      "above_bridge_mm": 633.4100060268722,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1081.1452956032656,
+      "top_mm": 2565.2585350747067
+    },
+    {
+      "el_deg": 81,
+      "above_bridge_mm": 645.628949476994,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1071.758691050729,
+      "top_mm": 2580.8475190072563
+    },
+    {
+      "el_deg": 82,
+      "above_bridge_mm": 657.9558377819742,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1062.2084214989443,
+      "top_mm": 2596.198649221277
+    },
+    {
+      "el_deg": 83,
+      "above_bridge_mm": 670.386916052222,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1052.5018273760616,
+      "top_mm": 2611.3072496137947
+    },
+    {
+      "el_deg": 84,
+      "above_bridge_mm": 682.9183976608742,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1042.6465355836149,
+      "top_mm": 2626.1687179587707
+    },
+    {
+      "el_deg": 85,
+      "above_bridge_mm": 695.5464653972374,
+      "low_part": "elevation_saddle_and_feed_arm",
+      "inboard_mm": 45.5,
+      "turn_radius_bound_mm": 1032.6504694610026,
+      "top_mm": 2640.7785273089803
+    }
+  ],
+  "cadquery": "2.8.0",
+  "sha256": {
+    "scripts/sat_rx_ku.py": "ac8b0456002d5140a18fb09946533b692f264f6ca9b31b94cca8967608bbae98",
+    "artifacts/sat_rx_ku.step": "61c6892b637e599c3d2e21d735f17bec807be280199501371c9567c9118eb579",
+    "artifacts/latest/sat_rx_ku.glb": "ecd015ccfd2abe3ca393fdc6245780191e67d30b043dc098ad39aa7e2f3067b9",
+    "evidence/cad_D/assembly.png": "34e9e71243098a37f17ae26c10c4398ffa9c3383451d8937325775e0770b2e19"
+  }
+}

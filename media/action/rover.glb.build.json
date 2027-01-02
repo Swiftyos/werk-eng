@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "id": "base_link",
+      "label": "base",
+      "category": "purchased"
+    },
+    {
+      "id": "front_left_wheel_link",
+      "label": "front left wheel",
+      "category": "purchased"
+    },
+    {
+      "id": "front_right_wheel_link",
+      "label": "front right wheel",
+      "category": "purchased"
+    },
+    {
+      "id": "rear_left_wheel_link",
+      "label": "rear left wheel",
+      "category": "purchased"
+    },
+    {
+      "id": "rear_right_wheel_link",
+      "label": "rear right wheel",
+      "category": "purchased"
+    },
+    {
+      "id": "top_plate_link",
+      "label": "top plate",
+      "category": "purchased"
+    },
+    {
+      "id": "user_rail_link",
+      "label": "user rail",
+      "category": "purchased"
+    },
+    {
+      "id": "front_bumper_link",
+      "label": "front bumper",
+      "category": "purchased"
+    },
+    {
+      "id": "rear_bumper_link",
+      "label": "rear bumper",
+      "category": "purchased"
+    }
+  ],
+  "initial": [
+    "base_link",
+    "top_plate_link",
+    "front_bumper_link",
+    "rear_bumper_link"
+  ],
+  "steps": [
+    {
+      "title": "Identify the axles",
+      "instruction": "Compare the front and rear axle centers."
+    },
+    {
+      "title": "Align all four wheels",
+      "instruction": "Bring each wheel in along its axle. Check the hub alignment on both sides.",
+      "actions": [
+        {
+          "part": "front_left_wheel_link",
+          "type": "insert",
+          "from": [
+            0,
+            0,
+            -0.308
+          ]
+        },
+        {
+          "part": "front_right_wheel_link",
+          "type": "insert",
+          "from": [
+            0,
+            0,
+            0.308
+          ]
+        },
+        {
+          "part": "rear_left_wheel_link",
+          "type": "insert",
+          "from": [
+            0,
+            0,
+            -0.308
+          ]
+        },
+        {
+          "part": "rear_right_wheel_link",
+          "type": "insert",
+          "from": [
+            0,
+            0,
+            0.308
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Place the top rail",
+      "instruction": "Lower the rail onto the two upper mounts.",
+      "actions": [
+        {
+          "part": "user_rail_link",
+          "type": "insert",
+          "from": [
+            0,
+            0.24,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Review the assembly",
+      "instruction": "Inspect both wheel rows and the rail. Placement preview only."
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+3D Build in Werk, 25 s at 24 fps, H.264/AAC. Python 3.11.5, Playwright with temporary Chrome profiles, FFmpeg 6.1.6. No live Werk connection: browser requests intercepted locally, dummy RPC, synthetic scene objects and illustrative RF values. No engineering results are claimed.
+
+0–5 s title and model cuts; 5–12 s explode, section and RF; 12–16.5 s illustrative assembly; 16.5–22.5 s simulator drives and lift-off; 22.5–25 s closing reassembly. Replay at 25 s, not a seamless loop.
+
+Source frames in dial/shots, shot plan in dial/edit.py. From workspace root: python3 media/dial/film.py dial fan sat drone rover rf build drive fly (uses compiled dist), python3 media/dial/score.py, python3 media/dial/edit.py encode (requires fresh output path). Checked full decode, streams, sample contact sheet and peak -4 dB. No real-time listening or playback review.

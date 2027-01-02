@@ -1,0 +1,170 @@
+{
+  "revision": "A",
+  "status": "DRAFT interference screen; not a tolerance or physical-fit validation",
+  "named_body_mapping": {
+    "P-120_spacer_1": {
+      "bbox_difference_mm": 0.00044786930084228516
+    },
+    "P-120_spacer_2": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-120_spacer_3": {
+      "bbox_difference_mm": 0.00044786930084272925
+    },
+    "P-120_spacer_4": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-120_spacer_5": {
+      "bbox_difference_mm": 0.00044786930084272925
+    },
+    "P-120_spacer_6": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-130_bolt_1": {
+      "bbox_difference_mm": 0.00044786930084228516
+    },
+    "P-130_bolt_2": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-130_bolt_3": {
+      "bbox_difference_mm": 0.00044786930084272925
+    },
+    "P-130_bolt_4": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-100_cover": {
+      "bbox_difference_mm": 4.81469729862738e-07
+    },
+    "P-003_fpc_envelope": {
+      "bbox_difference_mm": 0.00022365592549900004
+    },
+    "P-003_active_area": {
+      "bbox_difference_mm": 1.5258789076710855e-06
+    },
+    "P-002_component_keepout": {
+      "bbox_difference_mm": 3.8146972691777137e-07
+    },
+    "P-002_battery_header_keepout": {
+      "bbox_difference_mm": 3.8146972691777137e-07
+    },
+    "P-002_fpc_connector_keepout": {
+      "bbox_difference_mm": 3.8146972691777137e-07
+    },
+    "P-003_display_panel": {
+      "bbox_difference_mm": 1.5258789076710855e-06
+    },
+    "P-002_gpio_socket_keepout": {
+      "bbox_difference_mm": 1.5258789076710855e-06
+    },
+    "P-002_hat_board": {
+      "bbox_difference_mm": 3.8146972514141453e-07
+    },
+    "P-001_wireless_keepout": {
+      "bbox_difference_mm": 9.536743128535363e-08
+    },
+    "P-001_bottom_connector_keepout": {
+      "bbox_difference_mm": 1.9073486345888568e-07
+    },
+    "P-001_right_connector_keepout": {
+      "bbox_difference_mm": 9.536743128535363e-08
+    },
+    "P-001_gpio_header": {
+      "bbox_difference_mm": 1.5258789076710855e-06
+    },
+    "P-001_pi_board": {
+      "bbox_difference_mm": 9.536743217353205e-08
+    },
+    "P-000_desk": {
+      "bbox_difference_mm": 0.0
+    }
+  },
+  "pairs_with_overlapping_bounding_boxes": 32,
+  "intentional_mating_overlaps": [
+    {
+      "pair": [
+        "P-001_gpio_header",
+        "P-002_gpio_socket_keepout"
+      ],
+      "intersection_mm3": 645.1599999999997
+    },
+    {
+      "pair": [
+        "P-002_fpc_connector_keepout",
+        "P-003_fpc_envelope"
+      ],
+      "intersection_mm3": 2.907895080663977
+    }
+  ],
+  "unintended_collisions": [
+    {
+      "pair": [
+        "P-001_gpio_header",
+        "P-001_wireless_keepout"
+      ],
+      "intersection_mm3": 1.2383999999999737
+    },
+    {
+      "pair": [
+        "P-001_wireless_keepout",
+        "P-120_spacer_3"
+      ],
+      "intersection_mm3": 0.7672034933016203
+    },
+    {
+      "pair": [
+        "P-002_battery_header_keepout",
+        "P-002_component_keepout"
+      ],
+      "intersection_mm3": 24.0
+    },
+    {
+      "pair": [
+        "P-003_display_panel",
+        "P-120_spacer_5"
+      ],
+      "intersection_mm3": 11.848407067255783
+    },
+    {
+      "pair": [
+        "P-003_display_panel",
+        "P-120_spacer_6"
+      ],
+      "intersection_mm3": 11.848407067256154
+    },
+    {
+      "pair": [
+        "P-003_display_panel",
+        "P-130_bolt_3"
+      ],
+      "intersection_mm3": 3.8932737454907094
+    },
+    {
+      "pair": [
+        "P-003_display_panel",
+        "P-130_bolt_4"
+      ],
+      "intersection_mm3": 3.8932737454906086
+    },
+    {
+      "pair": [
+        "P-100_cover",
+        "P-120_spacer_5"
+      ],
+      "intersection_mm3": 33.51795259011227
+    },
+    {
+      "pair": [
+        "P-100_cover",
+        "P-120_spacer_6"
+      ],
+      "intersection_mm3": 33.51795260718311
+    }
+  ],
+  "intersection_errors": [],
+  "pass": false,
+  "notes": [
+    "Face-only contacts have zero intersection volume and are not collisions.",
+    "GPIO and FPC mating overlaps are intentional and listed separately.",
+    "Reference keepouts are approximate; a clear result does not verify supplier geometry."
+  ]
+}

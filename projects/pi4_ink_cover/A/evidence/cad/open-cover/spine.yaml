@@ -1,0 +1,157 @@
+schema_version: 1
+project:
+  name: pi4_ink_cover
+  description: Revision A offline DRAFT Raspberry Pi 4 e-ink cover; not fit-validated or released for fabrication.
+  default_length_unit: mm
+root:
+  id: pi4_ink_cover_assembly
+  kind: assembly
+  description: Open-side ventilated cover with integrated display retainer and four through-bolted support stacks. HAT+ mounting, stack height and RF keepout remain open.
+  source:
+    script: scripts/pi4_ink_cover.py
+    entrypoint: build
+    length_unit: mm
+    timeout_seconds: 180
+  parameters:
+    cover_width: { value: 100.0, unit: mm }
+    cover_depth: { value: 70.0, unit: mm }
+    cover_thickness: { value: 2.4, unit: mm }
+    cover_bottom_z: { value: 20.5, unit: mm }
+    cover_corner_radius: { value: 5.0, unit: mm }
+    cover_edge_fillet: { value: 0.6, unit: mm }
+    display_alignment_allowance: { value: 0.0, unit: mm }
+    display_clearance: { value: 1.0, unit: mm }
+    hat_bottom_z: { value: 11.0, unit: mm }
+    display_bottom_z: { value: 17.9, unit: mm }
+    fpc_bend_radius: { value: 2.0, unit: mm }
+    spacer_outer_diameter: { value: 6.0, unit: mm }
+    fastener_clearance_diameter: { value: 2.85, unit: mm }
+  ports: []
+  connections: []
+  requirements: []
+  children:
+    - id: P-000_desk
+      kind: part
+      description: "Non-conductive desk reference; top at Z = 0."
+      metadata: { material: abs, color: "#3b424d" }
+    - id: P-001_pi_board
+      kind: part
+      description: "Raspberry Pi 4 reference envelope from RP-008343-DS-1; metadata material is visual only."
+      metadata: { material: abs, color: "#147d73" }
+    - id: P-001_gpio_header
+      kind: part
+      description: "Pi 40-pin header reference envelope."
+      metadata: { material: abs, color: "#20252b" }
+    - id: P-001_right_connector_keepout
+      kind: part
+      description: "Approximate right connector keepout; physical verification required."
+      metadata: { material: abs, color: "#c0c5cc" }
+    - id: P-001_bottom_connector_keepout
+      kind: part
+      description: "Approximate bottom connector keepout; physical verification required."
+      metadata: { material: abs, color: "#c0c5cc" }
+    - id: P-001_wireless_keepout
+      kind: part
+      description: "Wireless module reference only; antenna keepout is not verified."
+      metadata: { material: abs, color: "#4f86c6" }
+    - id: P-002_hat_board
+      kind: part
+      description: "Waveshare HAT+ SKU 27467 reference envelope; mounting pattern provisional."
+      metadata: { material: abs, color: "#20252b" }
+    - id: P-002_gpio_socket_keepout
+      kind: part
+      description: "Intentional GPIO mating envelope; pin orientation unverified."
+      metadata: { material: abs, color: "#c0c5cc" }
+    - id: P-002_component_keepout
+      kind: part
+      description: "HAT+ component height envelope; assembled height unverified."
+      metadata: { material: abs, color: "#c0c5cc" }
+    - id: P-002_battery_header_keepout
+      kind: part
+      description: "Battery-header keepout; zero batteries permitted in revision A."
+      metadata: { material: abs, color: "#f2f0e9" }
+    - id: P-002_fpc_connector_keepout
+      kind: part
+      description: "FPC connector reference envelope."
+      metadata: { material: abs, color: "#f2f0e9" }
+    - id: P-003_display_panel
+      kind: part
+      description: "Raw EPD panel envelope from revision 4.0 specification."
+      metadata: { material: abs, color: "#d7d9dc" }
+    - id: P-003_active_area
+      kind: part
+      description: "Raw EPD active-area reference, 48.55 x 23.7046 mm."
+      metadata: { material: abs, color: "#f2f0e9" }
+    - id: P-003_fpc_envelope
+      kind: part
+      description: "Folded FPC visual envelope only; bend radius unverified."
+      metadata: { material: copper-c110, color: "#d8b78a" }
+    - id: P-100_cover
+      kind: part
+      description: "Ventilated cover with integrated display retainer; offline DRAFT, not released."
+      metadata: { material: petg, color: "#4f86c6" }
+      requirements:
+        - id: cover_plan_x
+          description: Cover X envelope must not exceed REQ-008.
+          category: dimensional
+          metric: bounding_box.x
+          operator: "<="
+          target: { value: 100, unit: mm }
+        - id: cover_plan_y
+          description: Cover Y envelope must not exceed REQ-008.
+          category: dimensional
+          metric: bounding_box.y
+          operator: "<="
+          target: { value: 70, unit: mm }
+        - id: cover_top
+          description: Cover top must remain 30 mm or less above the highest Pi component.
+          category: dimensional
+          metric: bounding_box.z
+          operator: "<="
+          target: { value: 48.5, unit: mm }
+        - id: cover_nonempty
+          description: Cover must be a non-empty solid.
+          category: performance
+          metric: volume
+          operator: ">="
+          target: { value: 1000, unit: mm^3 }
+    - id: P-120_spacer_1
+      kind: part
+      description: "Full-height printed spacer at bottom-left Pi mounting hole."
+      metadata: { material: petg, color: "#d9a441" }
+    - id: P-120_spacer_2
+      kind: part
+      description: "Full-height printed spacer at bottom-right Pi mounting hole."
+      metadata: { material: petg, color: "#d9a441" }
+    - id: P-120_spacer_3
+      kind: part
+      description: "Lower spacer at top-left Pi/HAT mounting hole."
+      metadata: { material: petg, color: "#d9a441" }
+    - id: P-120_spacer_4
+      kind: part
+      description: "Lower spacer at top-right Pi/HAT mounting hole."
+      metadata: { material: petg, color: "#d9a441" }
+    - id: P-120_spacer_5
+      kind: part
+      description: "Upper spacer at top-left Pi/HAT mounting hole."
+      metadata: { material: petg, color: "#d9a441" }
+    - id: P-120_spacer_6
+      kind: part
+      description: "Upper spacer at top-right Pi/HAT mounting hole."
+      metadata: { material: petg, color: "#d9a441" }
+    - id: P-130_bolt_1
+      kind: part
+      description: "M2.5 through-bolt, washers and nut at bottom-left mounting stack."
+      metadata: { material: stainless-304, color: "#c0c5cc" }
+    - id: P-130_bolt_2
+      kind: part
+      description: "M2.5 through-bolt, washers and nut at bottom-right mounting stack."
+      metadata: { material: stainless-304, color: "#c0c5cc" }
+    - id: P-130_bolt_3
+      kind: part
+      description: "M2.5 through-bolt, washers and nut at top-left mounting stack."
+      metadata: { material: stainless-304, color: "#c0c5cc" }
+    - id: P-130_bolt_4
+      kind: part
+      description: "M2.5 through-bolt, washers and nut at top-right mounting stack."
+      metadata: { material: stainless-304, color: "#c0c5cc" }

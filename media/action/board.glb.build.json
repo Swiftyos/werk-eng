@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "id": "Component_0",
+      "label": "Pico W",
+      "category": "electronics"
+    },
+    {
+      "id": "Component_1",
+      "label": "Near header",
+      "category": "electronics"
+    },
+    {
+      "id": "Component_2",
+      "label": "Far header",
+      "category": "electronics"
+    }
+  ],
+  "initial": [
+    "Component_1",
+    "Component_2"
+  ],
+  "steps": [
+    {
+      "title": "Align the headers",
+      "instruction": "Check both rows against the pad spacing.",
+      "focus": [
+        "Component_1",
+        "Component_2"
+      ]
+    },
+    {
+      "title": "Seat the board",
+      "instruction": "Lower the board squarely onto both header rows.",
+      "actions": [
+        {
+          "part": "Component_0",
+          "type": "insert",
+          "from": [
+            0,
+            0.018,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Check the pin rows",
+      "instruction": "Compare the pins on both edges before soldering."
+    }
+  ]
+}

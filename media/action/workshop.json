@@ -1,0 +1,89 @@
+{
+  "printer": "FDM printer",
+  "equipment": [
+    "Oscilloscope",
+    "Power supply",
+    "Soldering station",
+    "Multimeter"
+  ],
+  "drawers": [
+    {
+      "name": "Electronics",
+      "items": [
+        {
+          "name": "Pin headers"
+        },
+        {
+          "name": "Jumper wires"
+        },
+        {
+          "name": "Test leads"
+        },
+        {
+          "name": "Breadboard"
+        }
+      ]
+    },
+    {
+      "name": "Fasteners",
+      "items": [
+        {
+          "name": "M3 screws"
+        },
+        {
+          "name": "M3 nuts"
+        },
+        {
+          "name": "M3 washers"
+        }
+      ]
+    },
+    {
+      "name": "Hand tools",
+      "items": [
+        {
+          "name": "Hex keys"
+        },
+        {
+          "name": "Cable cutters"
+        },
+        {
+          "name": "Tweezers"
+        }
+      ]
+    },
+    {
+      "name": "Wiring",
+      "items": [
+        {
+          "name": "Crimp terminals"
+        },
+        {
+          "name": "Heat shrink"
+        }
+      ]
+    },
+    {
+      "name": "Adhesives",
+      "items": [
+        {
+          "name": "Mounting tape"
+        },
+        {
+          "name": "Epoxy"
+        }
+      ]
+    },
+    {
+      "name": "Measuring",
+      "items": [
+        {
+          "name": "Calipers"
+        },
+        {
+          "name": "Steel ruler"
+        }
+      ]
+    }
+  ]
+}

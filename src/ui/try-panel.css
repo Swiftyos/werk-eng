@@ -86,6 +86,7 @@
 .try-mode:not(.try-driving) .try-stage .try-pad {display:none;}
 .try-stage .try-pad {
   bottom: 66px;
+  width: max-content;
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
   height: auto;
@@ -102,7 +103,12 @@
   background: #ffffff21;
   box-shadow: inset 0 -1px #ffffff36;
 }
-.try-pad button:active,.try-pad button.is-active { background: var(--sc-blue); }
+.try-pad button.is-active {
+  background: var(--sc-blue-text);
+  color: var(--sc-card-bg);
+  transition: none;
+}
+.try-pad button.is-active kbd { background: var(--sc-card-bg); color: var(--sc-blue-text); box-shadow: none; }
 .try-tools.sc-sim-card {
   position: absolute;
   right: 14px;

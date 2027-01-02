@@ -1,0 +1,310 @@
+{
+  "source": "RP-008343-DS-1 Raspberry Pi 4 mechanical drawing",
+  "source_file": "RP-008343-DS-1-raspberry-pi-4-mechanical-drawing.pdf",
+  "method": "Raster contour digitization calibrated to board outline and four mounting holes",
+  "origin_pixel": [
+    310.0,
+    542.0
+  ],
+  "scale_px_per_mm": [
+    12.1,
+    12.16
+  ],
+  "board_mm": [
+    85.0,
+    56.0
+  ],
+  "mounting_hole_residuals": [
+    {
+      "model_hole_mm": [
+        3.5,
+        52.5
+      ],
+      "detected_pixel": [
+        354,
+        586
+      ],
+      "expected_pixel": [
+        352.35,
+        584.56
+      ],
+      "error_mm": [
+        0.1364,
+        0.1184
+      ]
+    },
+    {
+      "model_hole_mm": [
+        61.5,
+        52.5
+      ],
+      "detected_pixel": [
+        1055,
+        586
+      ],
+      "expected_pixel": [
+        1054.15,
+        584.56
+      ],
+      "error_mm": [
+        0.0702,
+        0.1184
+      ]
+    },
+    {
+      "model_hole_mm": [
+        3.5,
+        3.5
+      ],
+      "detected_pixel": [
+        354,
+        1179
+      ],
+      "expected_pixel": [
+        352.35,
+        1180.4
+      ],
+      "error_mm": [
+        0.1364,
+        -0.1151
+      ]
+    },
+    {
+      "model_hole_mm": [
+        61.5,
+        3.5
+      ],
+      "detected_pixel": [
+        1055,
+        1179
+      ],
+      "expected_pixel": [
+        1054.15,
+        1180.4
+      ],
+      "error_mm": [
+        0.0702,
+        -0.1151
+      ]
+    }
+  ],
+  "max_mounting_hole_error_mm": 0.1364,
+  "estimated_raster_uncertainty_mm": 0.2,
+  "limitations": [
+    "Digitized envelopes are not a new controlled supplier drawing and not a full detailed Pi CAD model.",
+    "The October 2026 product brief calls its physical dimensions approximate/reference only.",
+    "Unlabeled package heights are explicit assumptions, not supplier ratings.",
+    "Connector cable bend radii, antenna keepouts and manufacturing tolerances remain unverified."
+  ],
+  "bodies": [
+    {
+      "id": "P-001_gpio_header",
+      "pixel_bbox": [
+        396,
+        554,
+        1013,
+        617
+      ],
+      "mm_bbox": [
+        7.1074,
+        49.8322,
+        58.0992,
+        55.0132
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 8.5,
+      "z_basis": "drawing label Z=8.5",
+      "note": "40-pin GPIO header"
+    },
+    {
+      "id": "P-001_right_connector_keepout",
+      "pixel_bbox": [
+        1164,
+        815,
+        1341,
+        975
+      ],
+      "mm_bbox": [
+        70.5785,
+        20.3914,
+        85.2066,
+        33.5493
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 16.0,
+      "z_basis": "drawing label Z=16.0",
+      "note": "upper right connector stack"
+    },
+    {
+      "id": "P-001_right_lower_connector",
+      "pixel_bbox": [
+        1162,
+        1032,
+        1341,
+        1192
+      ],
+      "mm_bbox": [
+        70.4132,
+        2.5461,
+        85.2066,
+        15.7039
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 16.0,
+      "z_basis": "drawing label Z=16.0",
+      "note": "lower right connector stack"
+    },
+    {
+      "id": "P-001_bottom_connector_keepout",
+      "pixel_bbox": [
+        394,
+        1142,
+        828,
+        1222
+      ],
+      "mm_bbox": [
+        6.9421,
+        0.0789,
+        42.8099,
+        6.6579
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 3.2,
+      "z_basis": "maximum label in grouped front-left contours",
+      "note": "grouped microSD/USB/HDMI front-left envelopes"
+    },
+    {
+      "id": "P-001_av_connector_keepout",
+      "pixel_bbox": [
+        874,
+        1070,
+        1008,
+        1222
+      ],
+      "mm_bbox": [
+        46.6116,
+        0.0789,
+        57.686,
+        12.5789
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 6.0,
+      "z_basis": "drawing label Z=6.0",
+      "note": "front-right AV connector envelope"
+    },
+    {
+      "id": "P-001_wireless_keepout",
+      "pixel_bbox": [
+        393,
+        679,
+        520,
+        783
+      ],
+      "mm_bbox": [
+        6.8595,
+        36.1809,
+        17.3554,
+        44.7336
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 4.0,
+      "z_basis": "ASSUMED: no module-height label",
+      "note": "wireless module outline; height is not controlled"
+    },
+    {
+      "id": "P-001_soc_keepout",
+      "pixel_bbox": [
+        574,
+        737,
+        757,
+        919
+      ],
+      "mm_bbox": [
+        21.8182,
+        24.9967,
+        36.9421,
+        39.9638
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 2.4,
+      "z_basis": "drawing label Z=2.4",
+      "note": "processor package outline"
+    },
+    {
+      "id": "P-001_ram_keepout",
+      "pixel_bbox": [
+        783,
+        737,
+        924,
+        919
+      ],
+      "mm_bbox": [
+        39.0909,
+        24.9967,
+        50.7438,
+        39.9638
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 2.4,
+      "z_basis": "ASSUMED: same package height as SoC; no label",
+      "note": "memory package outline"
+    },
+    {
+      "id": "P-001_controller_keepout",
+      "pixel_bbox": [
+        983,
+        882,
+        1081,
+        980
+      ],
+      "mm_bbox": [
+        55.6198,
+        19.9803,
+        63.719,
+        28.0395
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 3.0,
+      "z_basis": "ASSUMED: no package-height label",
+      "note": "controller package outline"
+    },
+    {
+      "id": "P-001_left_upper_connector",
+      "pixel_bbox": [
+        329,
+        746,
+        378,
+        919
+      ],
+      "mm_bbox": [
+        1.5702,
+        24.9967,
+        5.6198,
+        39.2237
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 5.5,
+      "z_basis": "drawing label Z=5.5",
+      "note": "upper left display/camera connector"
+    },
+    {
+      "id": "P-001_left_lower_connector",
+      "pixel_bbox": [
+        329,
+        950,
+        383,
+        1100
+      ],
+      "mm_bbox": [
+        1.5702,
+        10.1118,
+        6.0331,
+        22.4474
+      ],
+      "z_bottom_drawing": 1.6,
+      "z_top_drawing": 5.5,
+      "z_basis": "drawing label Z=5.5; lower contour manually read",
+      "note": "lower left display/camera connector"
+    }
+  ]
+}

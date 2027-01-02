@@ -1,0 +1,80 @@
+{
+  "revision": "A",
+  "status": "offline DRAFT; independent export checks only, not fit validation",
+  "glb": {
+    "mesh_body_count": 37,
+    "body_names_match": true,
+    "fastener_assembly_count": 4,
+    "spacer_count": 6,
+    "insert_count": 4,
+    "cover_bbox_mm": {
+      "min": [
+        -7.5,
+        -7.0,
+        18.899999618530273
+      ],
+      "max": [
+        92.5,
+        63.0,
+        22.899999618530273
+      ],
+      "size": [
+        100.0,
+        70.0,
+        4.0
+      ]
+    },
+    "cover_measurements_pass": true
+  },
+  "step_original": {
+    "solid_count": 37,
+    "all_solids_valid": true,
+    "cover_bbox_mm": {
+      "min": [
+        -7.500000100000007,
+        -7.000000100000007,
+        18.899999899999997
+      ],
+      "max": [
+        92.5000001,
+        63.0000001,
+        22.900000100000003
+      ],
+      "size": [
+        100.0000002,
+        70.0000002,
+        4.000000200000006
+      ]
+    },
+    "cover_measurements_pass": true
+  },
+  "step_roundtrip": {
+    "solid_count": 37,
+    "all_solids_valid": true,
+    "cover_bbox_mm": {
+      "min": [
+        -7.5000001,
+        -7.0000001,
+        18.899999899999997
+      ],
+      "max": [
+        92.5000001,
+        63.0000001,
+        22.900000100000003
+      ],
+      "size": [
+        100.00000019999999,
+        70.0000002,
+        4.000000200000006
+      ]
+    },
+    "cover_measurements_pass": true
+  },
+  "open_exceptions": [
+    "Per-part STEP exports not run",
+    "HAT+ mounting and assembled stack unverified",
+    "FPC bend and alignment tolerance unverified",
+    "RF keepout and thermal performance unverified",
+    "No physical fit, load, electrical or environmental test run"
+  ]
+}

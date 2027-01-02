@@ -1,10 +1,10 @@
 phase,status,reviewer,date,evidence,notes
-engineering-concept,REVIEW,,2027-01-01,brief.md,Owner selected top cover; exact display model blocks requirements
-engineering-requirements,DRAFT,,,,
-engineering-standards,DRAFT,,,,
-engineering-architecture,DRAFT,,,,
-engineering-sizing,DRAFT,,,,
-engineering-cad,DRAFT,,,,
+engineering-concept,DRAFT,,2027-01-02,brief.md + display-research.md,Full ventilated box selected; open-side concept superseded
+engineering-requirements,DRAFT,,2027-01-02,requirements.csv + hazard-review.md,Full-box ventilation target and hazard controls proposed
+engineering-standards,REVIEW,,2027-01-02,standards.csv + hazards.csv + hazard-review.md,Scoped review updated for full box; qualified reviewer and thermal acceptance pending
+engineering-architecture,DRAFT,,2027-01-02,architecture.md + interfaces.csv,Full base wall and cover interfaces assigned; physical supplier inputs pending
+engineering-sizing,DRAFT,,2027-01-02,sizing.md,Ventilation 3840.5 mm2 and PETG 58.64 g estimates; ratings unknown
+engineering-cad,REVIEW,,2027-01-02,cad.md + evidence/cad/verification.json + evidence/cad/interferences.json + issues.csv,Exports and computational interference pass; physical fit HAT thermal and RF checks open
 engineering-electronics,DRAFT,,,,
 engineering-simulation,DRAFT,,,,
 engineering-drawings,DRAFT,,,,

@@ -1,0 +1,8 @@
+.venv/
+source/
+shots/
+*.png
+*.jpg
+*.glb
+shell/*-plate.png
+shell/*-full.png

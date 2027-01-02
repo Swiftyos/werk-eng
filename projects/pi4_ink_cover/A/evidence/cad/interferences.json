@@ -1,0 +1,186 @@
+{
+  "revision": "A",
+  "status": "DRAFT interference screen; not a tolerance or physical-fit validation",
+  "named_body_mapping": {
+    "P-100_cover": {
+      "bbox_difference_mm": 4.81469729862738e-07
+    },
+    "P-250_insert_pi_1": {
+      "bbox_difference_mm": 0.0002986192703251511
+    },
+    "P-250_insert_pi_2": {
+      "bbox_difference_mm": 0.0002986192703269275
+    },
+    "P-250_insert_wall_1": {
+      "bbox_difference_mm": 0.00029754638671875
+    },
+    "P-250_insert_wall_2": {
+      "bbox_difference_mm": 0.00029754638671875
+    },
+    "P-120_spacer_1": {
+      "bbox_difference_mm": 0.00044786930084228516
+    },
+    "P-120_spacer_2": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-120_spacer_3": {
+      "bbox_difference_mm": 0.00044786930084272925
+    },
+    "P-120_spacer_5": {
+      "bbox_difference_mm": 0.00044786930084272925
+    },
+    "P-120_spacer_4": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-120_spacer_6": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-130_bolt_1": {
+      "bbox_difference_mm": 0.00044786930084228516
+    },
+    "P-130_bolt_2": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-130_bolt_3": {
+      "bbox_difference_mm": 0.000446319580078125
+    },
+    "P-130_bolt_4": {
+      "bbox_difference_mm": 0.00045013427734375
+    },
+    "P-200_enclosure_base": {
+      "bbox_difference_mm": 1.000000082740371e-07
+    },
+    "P-003_fpc_envelope": {
+      "bbox_difference_mm": 0.00022365592549900004
+    },
+    "P-003_active_area": {
+      "bbox_difference_mm": 1.5258789076710855e-06
+    },
+    "P-002_component_keepout": {
+      "bbox_difference_mm": 3.8146972691777137e-07
+    },
+    "P-002_battery_header_keepout": {
+      "bbox_difference_mm": 3.8146972691777137e-07
+    },
+    "P-002_fpc_connector_keepout": {
+      "bbox_difference_mm": 3.8146972691777137e-07
+    },
+    "P-003_display_panel": {
+      "bbox_difference_mm": 1.5258789076710855e-06
+    },
+    "P-002_gpio_socket_keepout": {
+      "bbox_difference_mm": 1.5258789076710855e-06
+    },
+    "P-002_hat_board": {
+      "bbox_difference_mm": 3.8146972514141453e-07
+    },
+    "P-001_left_upper_connector": {
+      "bbox_difference_mm": 1.477050780351874e-06
+    },
+    "P-001_left_lower_connector": {
+      "bbox_difference_mm": 8.605957013685384e-07
+    },
+    "P-001_soc_keepout": {
+      "bbox_difference_mm": 1.477050780351874e-06
+    },
+    "P-001_ram_keepout": {
+      "bbox_difference_mm": 1.477050780351874e-06
+    },
+    "P-001_controller_keepout": {
+      "bbox_difference_mm": 1.7700195300562882e-06
+    },
+    "P-001_wireless_keepout": {
+      "bbox_difference_mm": 6.164550754306219e-07
+    },
+    "P-001_av_connector_keepout": {
+      "bbox_difference_mm": 1.0314941434330649e-06
+    },
+    "P-001_bottom_connector_keepout": {
+      "bbox_difference_mm": 1.623535155204081e-06
+    },
+    "P-001_right_lower_connector": {
+      "bbox_difference_mm": 3.625488275815769e-06
+    },
+    "P-001_right_connector_keepout": {
+      "bbox_difference_mm": 3.625488275815769e-06
+    },
+    "P-001_gpio_header": {
+      "bbox_difference_mm": 1.2023925748394504e-06
+    },
+    "P-001_pi_board": {
+      "bbox_difference_mm": 9.536743217353205e-08
+    },
+    "P-000_desk": {
+      "bbox_difference_mm": 0.0
+    }
+  },
+  "pairs_with_overlapping_bounding_boxes": 61,
+  "intentional_mating_overlaps": [
+    {
+      "pair": [
+        "P-001_gpio_header",
+        "P-002_gpio_socket_keepout"
+      ],
+      "intersection_mm3": 641.6629157999996
+    },
+    {
+      "pair": [
+        "P-002_battery_header_keepout",
+        "P-002_component_keepout"
+      ],
+      "intersection_mm3": 24.0
+    },
+    {
+      "pair": [
+        "P-002_fpc_connector_keepout",
+        "P-003_fpc_envelope"
+      ],
+      "intersection_mm3": 2.907895080663977
+    },
+    {
+      "pair": [
+        "P-130_bolt_1",
+        "P-250_insert_pi_1"
+      ],
+      "intersection_mm3": 4.417864669110625
+    },
+    {
+      "pair": [
+        "P-130_bolt_2",
+        "P-250_insert_pi_2"
+      ],
+      "intersection_mm3": 4.417864669110632
+    },
+    {
+      "pair": [
+        "P-130_bolt_3",
+        "P-250_insert_wall_1"
+      ],
+      "intersection_mm3": 5.301437602932779
+    },
+    {
+      "pair": [
+        "P-130_bolt_4",
+        "P-250_insert_wall_2"
+      ],
+      "intersection_mm3": 5.301437602933201
+    }
+  ],
+  "unintended_collisions": [],
+  "intersection_errors": [],
+  "pass": true,
+  "petg_geometry_estimate": {
+    "body_count": 8,
+    "volume_mm3": 46171.989895333776,
+    "mass_g_at_1_27_g_cm3": 58.6384271670739,
+    "density_source": "backend/python/eng_core/src/eng_core/data/materials.yaml generic PETG density",
+    "limitations": "Geometric estimate only; print infill, supports, insert mass and cost are not included."
+  },
+  "notes": [
+    "Face-only contacts have zero intersection volume and are not collisions.",
+    "GPIO and FPC mating overlaps are intentional and listed separately.",
+    "The battery-header/component keepout overlap is a nested reference envelope, not two physical parts.",
+    "Bolt/insert overlaps represent intentional thread engagement; actual thread ratings are unverified.",
+    "Reference keepouts are approximate; a clear result does not verify supplier geometry."
+  ]
+}
